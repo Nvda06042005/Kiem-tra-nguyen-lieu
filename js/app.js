@@ -220,7 +220,7 @@
   function connBanner(cs) {
     if (cs.phase !== 'local') return '';
     if (cs.fallback === 'schema') {
-      return html`<div class="banner tone-warning" role="status">${icon('database')}<div><strong>Chưa có cơ sở dữ liệu chung trên Supabase.</strong> Đang dùng dữ liệu riêng trên máy này — số liệu nhập lúc này chưa chia sẻ cho máy khác.</div><a class="btn btn-sm" href="#/sync">Cách cài đặt</a></div>`;
+      return html`<div class="banner tone-warning" role="status">${icon('database')}<div><strong>Chưa có cơ sở dữ liệu chung trên Supabase</strong> — cần cài một lần (khoảng 1 phút). Trong lúc chờ, trang dùng dữ liệu riêng trên máy này, chưa chia sẻ cho máy khác.</div><a class="btn btn-sm btn-primary" href="#/sync">${icon('database')}Cài đặt ngay</a></div>`;
     }
     if (cs.fallback === 'user') {
       return html`<div class="banner tone-info" role="status">${icon('hardDrive')}<div><strong>Đang dùng dữ liệu riêng trên máy này</strong> (không đồng bộ với máy khác).</div><button type="button" class="btn btn-sm" data-action="sync-retry">${icon('refresh')}Kết nối lại dữ liệu chung</button></div>`;

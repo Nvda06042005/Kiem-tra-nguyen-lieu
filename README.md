@@ -31,8 +31,8 @@ Khi dùng thật:
 
 ### Cài đặt lần đầu (một lần cho cả nhà máy)
 
-1. **Tạo bảng**: mở Supabase → **SQL Editor** của dự án, dán toàn bộ file `supabase/migrations/20261216000000_relational_schema.sql` rồi bấm **Run**. Chạy lại nhiều lần không sao. Nếu dự án còn kho JSON cũ (`kovanano_workspace`, từ file `20261215000000_shared_workspace.sql`), dữ liệu trong đó được chuyển sang các bảng mới ở lần chạy đầu; các bảng cũ để nguyên, ứng dụng không dùng nữa.
-2. **Mở lại trang web** (hoặc bấm **Kết nối lại** ở trang **Dữ liệu chung**). Kho chung còn trống thì trang Tổng quan hiện thẻ **Khởi tạo kho dữ liệu chung**: tạo 26 bồn trống, nạp dữ liệu mẫu để chạy thử, chép dữ liệu đang có trên máy này, hoặc khôi phục từ file sao lưu.
+1. **Tạo bảng**: mở Supabase → **SQL Editor** của dự án, dán toàn bộ file `supabase/migrations/20261216000000_relational_schema.sql` rồi bấm **Run** (trang **Dữ liệu chung** có nút **Sao chép lệnh SQL** và nút mở thẳng SQL Editor). Supabase có thể hỏi xác nhận vì trong lệnh có `drop … if exists` — chọn chạy tiếp. Chạy lại nhiều lần không sao. Nếu dự án còn kho JSON cũ (`kovanano_workspace`, từ file `20261215000000_shared_workspace.sql`), dữ liệu trong đó được chuyển sang các bảng mới ở lần chạy đầu; các bảng cũ để nguyên, ứng dụng không dùng nữa.
+2. **Quay lại trang web**: trang tự kết nối khi thấy cơ sở dữ liệu đã sẵn sàng (khi quay lại tab, hoặc sau tối đa 1 phút; cũng có nút **Kết nối lại** ở trang **Dữ liệu chung**). Kho chung còn trống thì trang Tổng quan hiện thẻ **Khởi tạo kho dữ liệu chung**: chuyển dữ liệu website cũ còn trên trình duyệt (nếu có), tạo 26 bồn trống, nạp dữ liệu mẫu để chạy thử, chép dữ liệu đang có trên máy này, hoặc khôi phục từ file sao lưu.
 3. Gửi địa chỉ trang cho mọi người trong nhà máy; mỗi máy đặt **Người thao tác** ở **Cài đặt** để nhật ký giao dịch ghi đúng tên.
 
 Không cần cấu hình đăng nhập (Authentication) trên Supabase.
@@ -70,7 +70,7 @@ Không cần cấu hình đăng nhập (Authentication) trên Supabase.
 - **Supabase chưa có bảng** (chưa chạy file SQL): trang vẫn mở được, dùng tạm dữ liệu trên máy này và hiện thông báo kèm nút **Cách cài đặt**.
 - **Mất mạng hoặc máy chủ không trả lời**: trang báo lỗi, có nút **Thử lại** và **Dùng tạm dữ liệu trên máy này**; có mạng lại thì tự kết nối lại.
 - Dữ liệu tạm nằm trong **IndexedDB của trình duyệt trên máy đang dùng** (dự phòng: localStorage), không chia sẻ cho máy khác; xóa dữ liệu duyệt web sẽ mất bản đó. Vào **Cài đặt → Sao lưu** để tải file `.json`; **Khôi phục** từ file sẽ thay toàn bộ dữ liệu hiện có (với dữ liệu chung: thay cho mọi máy).
-- Nếu trình duyệt còn dữ liệu của phiên bản cũ (localStorage `kovaNano_tanks`, `kovaNano_history`), khi đang dùng dữ liệu trên máy trang Tổng quan hiện nút **Nhập dữ liệu cũ**: mỗi bồn trùng mã được tạo một lần đo tồn đầu kỳ và các lần xuất dùng theo lịch sử cũ, giữ đúng số kg mà bản cũ hiển thị. Muốn đưa phần đó lên kho chung: nhập trên máy trước, rồi chọn **Chép dữ liệu đang có trên máy này** khi khởi tạo kho chung.
+- Nếu trình duyệt còn dữ liệu của phiên bản cũ (localStorage `kovaNano_tanks`, `kovaNano_history`), khi đang dùng dữ liệu trên máy trang Tổng quan hiện nút **Nhập dữ liệu cũ**: mỗi bồn trùng mã được tạo một lần đo tồn đầu kỳ và các lần xuất dùng theo lịch sử cũ, giữ đúng số kg mà bản cũ hiển thị. Khi khởi tạo kho chung, thẻ khởi tạo có thêm lựa chọn **Chuyển dữ liệu website cũ trên máy này**: tạo 26 bồn rồi ghi tồn hiện tại và lịch sử sử dụng đó lên kho chung.
 
 ## Triển khai
 

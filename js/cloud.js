@@ -192,6 +192,29 @@
     }
   }
 
+  /**
+   * Đang dùng tạm dữ liệu trên máy vì máy chủ chưa có bảng: hỏi nhẹ máy chủ (không đổi trạng thái);
+   * khi các bảng đã có (vừa chạy file SQL) thì tự kết nối dữ liệu chung. Gọi khi quay lại tab và mỗi phút.
+   */
+  let probing = false;
+  let lastProbe = 0;
+  async function recheck() {
+    if (!sb || probing || state.phase !== 'local' || state.fallback !== 'schema') return false;
+    if (Date.now() - lastProbe < 4000 || document.querySelector('dialog[open]')) return false;
+    probing = true;
+    lastProbe = Date.now();
+    try {
+      const r = await sb.from(T.settings).select('id').range(0, 0);
+      if (r.error || state.phase !== 'local' || state.fallback !== 'schema') return false;
+      await connect();
+      return state.phase === 'online';
+    } catch {
+      return false;
+    } finally {
+      probing = false;
+    }
+  }
+
   async function init() {
     try { // dọn dữ liệu của bản có đăng nhập trước đây (phiên đăng nhập, chế độ đã chọn)
       localStorage.removeItem('kovanano-auth');
@@ -206,6 +229,9 @@
       realtime: { params: { eventsPerSecond: 20 } },
     });
     set({ available: true });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheck(); });
+    window.addEventListener('focus', () => { recheck(); });
+    setInterval(() => { if (document.visibilityState === 'visible') recheck(); }, 60000);
     await connect();
   }
 
@@ -218,7 +244,7 @@
   KN.cloud = {
     CONFIG, MIGRATION, state,
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-    init, retry: connect, useLocal,
+    init, retry: connect, recheck, useLocal,
     get client() { return sb; },
     adapter, mapError,
   };

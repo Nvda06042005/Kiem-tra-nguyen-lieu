@@ -15,14 +15,21 @@
     return `https://supabase.com/dashboard/project/${ref}/sql/new`;
   };
   const sharedEmpty = () => KN.store.shared && !KN.store.tanks().length && !KN.store.materials().length && !KN.store.txAll().length;
+  /** Dữ liệu của website cũ (localStorage kovaNano_tanks / kovaNano_history) còn trên trình duyệt này. */
+  const legacyInfo = () => {
+    const L = KN.store.legacyDetect();
+    return L && L.tanks.length ? L : null;
+  };
 
   /* ---------------- Khởi tạo kho chung khi còn trống ---------------- */
   function setupCard() {
     const sum = KN.store.localSummary;
+    const L = legacyInfo();
     return html`
       <section class="card setup-card">
         <header class="card-head"><div><h2>${icon('cloudUp')}Khởi tạo kho dữ liệu chung</h2><p class="card-sub">Kho chung trên PostgreSQL đang trống. Chọn một cách để bắt đầu — mọi máy mở trang này sẽ thấy cùng dữ liệu.</p></div></header>
         <div class="choice-list">
+          ${L ? html`<button type="button" class="choice" data-setup="legacy">${icon('history')}<strong>Chuyển dữ liệu website cũ trên máy này</strong><span>${L.tanks.length} bồn · ${fmt.n(L.history.length, 0)} dòng lịch sử sử dụng — tạo 26 bồn rồi ghi tồn hiện tại và lịch sử</span></button>` : ''}
           <button type="button" class="choice" data-setup="blank">${icon('tank')}<strong>Tạo 26 bồn trống</strong><span>Bồn 101–126 (gồm FM112, FM124, FM126); nhập kích thước và nguyên liệu sau</span></button>
           <button type="button" class="choice" data-setup="demo">${icon('play')}<strong>Nạp dữ liệu mẫu để chạy thử</strong><span>26 bồn, 8 nguyên liệu, 35 ngày giao dịch giả lập</span></button>
           <button type="button" class="choice" data-setup="copy" ${sum.tanks || sum.materials || sum.tx ? '' : 'disabled'}>${icon('hardDrive')}<strong>Chép dữ liệu đang có trên máy này</strong><span>${sum.tanks} bồn · ${sum.materials} nguyên liệu · ${fmt.n(sum.tx, 0)} giao dịch${sum.demo ? ' (đang là dữ liệu mẫu)' : ''}</span></button>
@@ -41,9 +48,11 @@
       return;
     }
     const sum = st.localSummary;
+    const L = legacyInfo();
     const text = {
+      legacy: L && ['Chuyển dữ liệu website cũ lên kho chung?', html`<p>Tạo 26 bồn (101–126, gồm FM112, FM124, FM126) trong kho chung, rồi ghi cho mỗi bồn trùng mã: tồn hiện tại (một lần đo kiểm) và lịch sử sử dụng từ ${L.tanks.length} bồn, ${fmt.n(L.history.length, 0)} dòng lịch sử của website cũ trên trình duyệt này.</p><p class="muted small">Sau đó vào từng bồn để nhập kích thước và gán nguyên liệu.</p>`, 'Chuyển dữ liệu'],
       copy: ['Chép dữ liệu lên kho chung?', html`<p>${sum.tanks} bồn, ${sum.materials} nguyên liệu và ${fmt.n(sum.tx, 0)} giao dịch trên máy này sẽ được ghi vào PostgreSQL. Mọi máy mở trang sẽ thấy dữ liệu này.</p>`, 'Chép lên kho chung'],
-      blank: ['Tạo 26 bồn trống?', html`<p>Tạo bồn 101–126 (gồm FM112, FM124, FM126) và danh mục nguyên liệu mẫu trong kho chung. Sau đó nhập kích thước, nguyên liệu và đo tồn đầu kỳ cho từng bồn.</p>`, 'Tạo bồn trống'],
+      blank: ['Tạo 26 bồn trống?', html`<p>Tạo bồn 101–126 (gồm FM112, FM124, FM126) trong kho chung. Sau đó thêm nguyên liệu, nhập kích thước và đo tồn đầu kỳ cho từng bồn.</p>`, 'Tạo bồn trống'],
       demo: ['Nạp dữ liệu mẫu vào kho chung?', html`<p>Dữ liệu mẫu (26 bồn, 35 ngày giao dịch) chỉ để chạy thử. Khi dùng thật, xóa giao dịch mẫu trong mục Cài đặt.</p>`, 'Nạp dữ liệu mẫu'],
     }[kind];
     if (!text) return;
@@ -54,6 +63,10 @@
       if (kind === 'copy') {
         const r = await st.copyLocalToShared();
         toast('good', `Đã chép ${r.tanks} bồn, ${r.materials} nguyên liệu, ${fmt.n(r.tx, 0)} giao dịch lên kho chung.`, 6000);
+      } else if (kind === 'legacy') {
+        await st.seed(false);
+        const r = await st.legacyImport();
+        toast('good', `Đã chuyển ${r.tanks} bồn và ${fmt.n(r.usages, 0)} lần xuất dùng từ website cũ lên kho chung${r.skipped ? ` (bỏ qua ${r.skipped} bồn không trùng mã)` : ''}.`, 7000);
       } else {
         await st.seed(kind === 'demo');
         toast('good', kind === 'demo' ? 'Đã nạp dữ liệu mẫu vào kho chung.' : 'Đã tạo 26 bồn trống trong kho chung.');
@@ -84,8 +97,55 @@
     }
   }
 
+  /* ---------------- Chép file SQL cài đặt vào bộ nhớ tạm ---------------- */
+  let sqlText = null;
+  const isSql = (t) => typeof t === 'string' && t.includes('create table if not exists public.kovanano_tx');
+  /** Tải sẵn nội dung file SQL (cùng địa chỉ trang) để nút "Sao chép" chép được ngay khi bấm. */
+  function prefetchSql() {
+    if (sqlText || location.protocol === 'file:') return;
+    fetch(KN.cloud.MIGRATION, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((t) => { if (isSql(t)) sqlText = t; })
+      .catch(() => {});
+  }
+  async function writeClipboard(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+    } catch { /* thử cách dự phòng bên dưới */ }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  async function copySql(btn) {
+    btn.disabled = true;
+    try {
+      if (!sqlText) {
+        const r = await fetch(KN.cloud.MIGRATION, { cache: 'no-cache' });
+        const t = r.ok ? await r.text() : '';
+        if (!isSql(t)) throw new Error('Không tải được file SQL.');
+        sqlText = t;
+      }
+      if (!(await writeClipboard(sqlText))) throw new Error('Trình duyệt không cho chép tự động.');
+      toast('good', `Đã chép lệnh SQL (${fmt.n(sqlText.split('\n').length, 0)} dòng). Bước tiếp: mở SQL Editor, dán (Ctrl+V) rồi bấm Run.`, 8000);
+    } catch (e) {
+      toast('critical', `${e.message} Hãy bấm “mở file”, chọn tất cả (Ctrl+A) rồi chép (Ctrl+C).`, 9000);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   // Nút của thẻ khởi tạo hoạt động ở mọi trang có thẻ này (Tổng quan, Dữ liệu chung).
   document.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-copy-sql]');
+    if (c) { if (!c.disabled) copySql(c); return; }
     const b = e.target.closest('[data-setup]');
     if (b && !b.disabled) runSetup(b.dataset.setup, b);
   });
@@ -135,11 +195,20 @@
   }
 
   function installSteps() {
+    prefetchSql();
     return html`
-      <ol class="steps">
-        <li>Mở <a href="${sqlEditor()}" target="_blank" rel="noopener">SQL Editor của dự án Supabase</a> (${host()}).</li>
-        <li>Dán toàn bộ nội dung file <code>${KN.cloud.MIGRATION}</code> (trong kho mã GitHub) rồi bấm <strong>Run</strong>.</li>
-        <li>Quay lại đây và bấm <strong>Kết nối lại</strong>. Kho chung còn trống thì chọn cách khởi tạo: 26 bồn trống, dữ liệu mẫu, hoặc chép dữ liệu đang có trên máy này.</li>
+      <ol class="steps install-steps">
+        <li>
+          <div class="step-row"><span>Chép lệnh cài đặt:</span><button type="button" class="btn btn-sm btn-primary" data-copy-sql>${icon('copy')}Sao chép lệnh SQL</button></div>
+          <p class="muted small">Toàn bộ file <code>${KN.cloud.MIGRATION}</code> — hoặc <a href="${KN.cloud.MIGRATION}" target="_blank" rel="noopener">mở file</a> rồi chép tay (Ctrl+A, Ctrl+C).</p>
+        </li>
+        <li>
+          <div class="step-row"><a class="btn btn-sm" href="${sqlEditor()}" target="_blank" rel="noopener">${icon('external')}Mở SQL Editor của Supabase</a></div>
+          <p class="muted small">Đăng nhập Supabase nếu được hỏi (tài khoản quản lý dự án ${host().split('.')[0]}). Dán vào ô soạn thảo (Ctrl+V) rồi bấm <strong>Run</strong>. Nếu Supabase hỏi xác nhận vì trong lệnh có “drop”, bấm <strong>Run this query</strong>. Thấy “Success. No rows returned” là xong.</p>
+        </li>
+        <li>
+          <div>Quay lại trang này: trang <strong>tự kết nối</strong> khi cơ sở dữ liệu đã sẵn sàng (hoặc bấm <strong>Kết nối lại</strong>), rồi chọn cách khởi tạo kho chung.</div>
+        </li>
       </ol>`;
   }
 

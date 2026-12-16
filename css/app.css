@@ -853,6 +853,10 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .guide p + p, .guide p + ul, .guide ul + p { margin-top: 8px; }
 .guide ul { padding-left: 20px; }
 .steps { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.install-steps { gap: 14px; margin-top: 12px; }
+.install-steps li::marker { font-weight: 700; }
+.install-steps p { margin: 6px 0 0; }
+.step-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sources { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .sources .ic { width: 13px; height: 13px; vertical-align: -2px; }
 .sub-head { font-size: 14px; font-weight: 600; margin: 20px 0 6px; }
