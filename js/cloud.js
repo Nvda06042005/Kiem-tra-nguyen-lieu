@@ -9,6 +9,7 @@
  *   loading   đang tải dữ liệu chung
  *   online    đang làm việc với dữ liệu chung (PostgreSQL), nhận cập nhật tức thì
  *   local     dùng dữ liệu riêng trên máy này — state.fallback cho biết vì sao:
+ *               'auth' chưa đăng nhập, 'access' tài khoản chưa có trong kovanano_members,
  *               'schema' máy chủ chưa cài bảng (chưa chạy file SQL), 'nolib' không tải được supabase-js,
  *               'user' người dùng chọn tạm làm việc trên máy khi mất kết nối
  *   error     không kết nối được máy chủ (mạng, khóa sai…) → hiện nút Thử lại
@@ -237,7 +238,7 @@
   }
 
   /**
-   * Đang dùng tạm dữ liệu trên máy vì máy chủ chưa có bảng: hỏi nhẹ máy chủ (không đổi trạng thái);
+   * Đã đăng nhập nhưng máy chủ chưa có bảng: hỏi nhẹ máy chủ (không đổi trạng thái);
    * khi các bảng đã có (vừa chạy file SQL) thì tự kết nối dữ liệu chung. Gọi khi quay lại tab và mỗi phút.
    */
   let probing = false;

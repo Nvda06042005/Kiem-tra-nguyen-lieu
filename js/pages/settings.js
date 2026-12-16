@@ -10,7 +10,7 @@
     idb: 'IndexedDB của trình duyệt (bền vững, dung lượng lớn)',
     ls: 'localStorage của trình duyệt (dung lượng giới hạn ~5 MB)',
     memory: 'Bộ nhớ tạm — dữ liệu sẽ mất khi đóng trang!',
-    cloud: 'Dữ liệu dùng chung — PostgreSQL trên Supabase (đồng bộ tức thì giữa các máy, không cần đăng nhập)',
+    cloud: 'Dữ liệu dùng chung — PostgreSQL trên Supabase (đồng bộ tức thì giữa các máy đã đăng nhập tài khoản được cấp quyền)',
   };
 
   function dataCard(info) {

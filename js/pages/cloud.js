@@ -235,7 +235,7 @@
     const sum = KN.store.localSummary;
     const why = {
       schema: html`<div class="callout tone-warning">${icon('database')}<div><strong>Máy chủ Supabase chưa có các bảng dữ liệu.</strong> Cài một lần theo 3 bước dưới đây:</div></div>${installSteps()}`,
-      access: html`<div class="callout tone-warning">${icon('alert')}<div>${cs.error}</div></div>`,
+      access: html`<div class="callout tone-warning">${icon('alert')}<div>${cs.error} Nhờ người quản lý dự án Supabase thêm tài khoản ${cs.email ? html`<strong>${cs.email}</strong>` : 'này'} vào bảng <code>kovanano_members</code>, rồi bấm <strong>Kết nối lại dữ liệu chung</strong>.</div></div>`,
       nolib: html`<div class="callout tone-warning">${icon('alert')}<div>Không tải được thư viện kết nối Supabase (<code>js/vendor/supabase.js</code>). Kiểm tra mạng hoặc tệp đã triển khai, rồi tải lại trang.</div></div>`,
       user: html`<p>Bạn đã chọn tạm làm việc trên máy này vì không kết nối được máy chủ.</p>`,
     }[cs.fallback] || '';

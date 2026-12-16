@@ -32,12 +32,21 @@ Khi dùng thật:
 ### Cài đặt lần đầu (một lần cho cả nhà máy)
 
 1. **Tạo bảng** bằng file `supabase/migrations/20261216000000_relational_schema.sql`. Trang **Dữ liệu chung → Cài đặt cơ sở dữ liệu** có nút sao chép file và mở SQL Editor. Dữ liệu trong kho JSON `kovanano_workspace` được chuyển sang các bảng mới khi chạy trên một kho mới.
-2. **Cấp quyền** bằng cách tạo tài khoản trong **Supabase → Authentication → Users**, rồi thêm UID của tài khoản vào bảng `kovanano_members`.
+2. **Cấp quyền**: tạo tài khoản trong **Supabase → Authentication → Users** (chọn *Auto confirm user*), rồi thêm tài khoản vào danh sách thành viên bằng SQL Editor:
+
+   ```sql
+   insert into public.kovanano_members (user_id)
+   select id from auth.users where email = 'ten@congty.vn'
+   on conflict do nothing;
+   ```
+
+   Thu hồi quyền: `delete from public.kovanano_members where user_id = (select id from auth.users where email = 'ten@congty.vn');`
 3. **Đăng nhập** trong trang **Dữ liệu chung**. Khi kho còn trống, thẻ **Khởi tạo kho dữ liệu chung** cho phép chuyển dữ liệu cũ trên trình duyệt, tạo 26 bồn trống, nạp mẫu hoặc khôi phục từ bản sao lưu.
 
 ### Ai xem và sửa được?
 
-- **Tài khoản được cấp quyền** có thể xem và ghi dữ liệu. PostgreSQL kiểm tra UID của tài khoản với danh sách thành viên.
+- **Tài khoản được cấp quyền** có thể xem và ghi dữ liệu. PostgreSQL kiểm tra UID của tài khoản với danh sách thành viên `kovanano_members`; tài khoản không có trong danh sách thì đăng nhập được nhưng không đọc hay ghi được dữ liệu.
+- Trang web không có nút đăng ký: người quản lý dự án Supabase tạo tài khoản và cấp quyền như bước 2 ở trên.
 - Máy chủ vẫn kiểm tra dữ liệu: không cho số lượng âm, trùng mã bồn/nguyên liệu, ngưỡng cảnh báo vô lý; thời điểm ghi giao dịch do máy chủ đặt.
 - **Nhật ký** `kovanano_audit` ghi mọi lần thêm/sửa/xóa (nội dung trước và sau). Trang web không đọc hay xóa được bảng này; xem trong SQL Editor:
 
@@ -65,7 +74,9 @@ Khi dùng thật:
 
 ### Khi chưa kết nối được dữ liệu chung
 
-- **Supabase chưa có bảng** (chưa chạy file SQL): trang vẫn mở được, dùng tạm dữ liệu trên máy này và hiện thông báo kèm nút **Cách cài đặt**.
+- **Chưa đăng nhập**: trang dùng dữ liệu trên máy này, dải đầu trang có nút **Đăng nhập** dẫn tới trang **Dữ liệu chung**. Phiên đăng nhập được giữ trên trình duyệt, lần sau mở trang là vào thẳng kho chung.
+- **Tài khoản chưa được cấp quyền**: trang báo rõ; thêm tài khoản vào `kovanano_members` (bước 2 ở trên) rồi bấm **Kết nối lại dữ liệu chung**.
+- **Supabase chưa có bảng** (chưa chạy file SQL): sau khi đăng nhập, trang dùng tạm dữ liệu trên máy này và hiện thông báo kèm nút **Cài đặt ngay**.
 - **Mất mạng hoặc máy chủ không trả lời**: trang báo lỗi, có nút **Thử lại** và **Dùng tạm dữ liệu trên máy này**; có mạng lại thì tự kết nối lại.
 - Dữ liệu tạm nằm trong **IndexedDB của trình duyệt trên máy đang dùng** (dự phòng: localStorage), không chia sẻ cho máy khác; xóa dữ liệu duyệt web sẽ mất bản đó. Vào **Cài đặt → Sao lưu** để tải file `.json`; **Khôi phục** từ file sẽ thay toàn bộ dữ liệu hiện có (với dữ liệu chung: thay cho mọi máy).
 - Nếu trình duyệt còn dữ liệu của phiên bản cũ (localStorage `kovaNano_tanks`, `kovaNano_history`), khi đang dùng dữ liệu trên máy trang Tổng quan hiện nút **Nhập dữ liệu cũ**: mỗi bồn trùng mã được tạo một lần đo tồn đầu kỳ và các lần xuất dùng theo lịch sử cũ, giữ đúng số kg mà bản cũ hiển thị. Khi khởi tạo kho chung, thẻ khởi tạo có thêm lựa chọn **Chuyển dữ liệu website cũ trên máy này**: tạo 26 bồn rồi ghi tồn hiện tại và lịch sử sử dụng đó lên kho chung.
@@ -123,7 +134,7 @@ js/ui.js              định dạng số/ngày kiểu Việt Nam, template HTML
 js/dbmap.js           ánh xạ dữ liệu ↔ dòng các bảng PostgreSQL, lập kế hoạch ghi phần thay đổi
 js/store.js           lưu trữ trên máy (IndexedDB/localStorage) và kho chung (ghi lên máy chủ trước, nhận Realtime)
 js/vendor/supabase.js supabase-js (UMD) + giấy phép
-js/cloud.js           kết nối Supabase (không đăng nhập): đọc/ghi bảng, Realtime, thông báo lỗi tiếng Việt
+js/cloud.js           kết nối Supabase: đăng nhập tài khoản thành viên, đọc/ghi bảng, Realtime, thông báo lỗi tiếng Việt
 js/charts.js          biểu đồ SVG (cột theo ngày, đường tồn kho), hình bồn kiểu HMI, ô giám sát bồn
 js/forms.js           hộp thoại nạp/xuất/đo/điều chỉnh, cấu hình bồn, nguyên liệu, barem
 js/pages/*.js         các trang: tổng quan, giám sát, bồn, lịch sử nạp, tiêu thụ, nhật ký, nguyên liệu,
@@ -155,7 +166,7 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
 ## Hướng phát triển
 
 - Xem nhật ký thay đổi (ai sửa gì, lúc nào) và quay lại thời điểm trước ngay trong ứng dụng, thay vì trong SQL Editor.
-- Mã PIN cho các thao tác lớn (xóa toàn bộ, nạp lại dữ liệu mẫu, khôi phục từ file) nếu cần giới hạn người được làm.
+- Phân quyền theo vai trò (chỉ xem, ghi phiếu, quản trị) để giới hạn người được làm các thao tác lớn: xóa toàn bộ, nạp lại dữ liệu mẫu, khôi phục từ file.
 - Đọc mức tự động từ cảm biến (radar/siêu âm/loadcell) qua cổng 4–20 mA/Modbus, ghi thẳng vào `kovanano_tx`.
 - Hiệu chỉnh khối lượng riêng theo nhiệt độ.
 

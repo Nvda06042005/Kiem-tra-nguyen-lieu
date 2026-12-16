@@ -151,7 +151,7 @@
               <h2>9. Lưu trữ & sao lưu</h2>
               <ul>
                 <li>Đăng nhập bằng tài khoản KovaNano đã cấp quyền để dùng chung dữ liệu trên <strong>PostgreSQL (Supabase)</strong>. Các thiết bị đang kết nối nhận những thay đổi mới ngay trên trang.</li>
-                <li>Khi chưa kết nối được (máy chủ chưa cài bảng dữ liệu, mất mạng), trang dùng tạm dữ liệu <strong>trong trình duyệt này</strong> (IndexedDB) và báo ở đầu trang; số liệu đó không chia sẻ cho máy khác. Xem trạng thái và cách cài ở <a href="#/sync">Dữ liệu chung</a>.</li>
+                <li>Khi chưa kết nối được (chưa đăng nhập, tài khoản chưa được cấp quyền, mất mạng), trang dùng tạm dữ liệu <strong>trong trình duyệt này</strong> (IndexedDB) và báo ở đầu trang; số liệu đó không chia sẻ cho máy khác. Đăng nhập và xem trạng thái ở <a href="#/sync">Dữ liệu chung</a>.</li>
                 <li>Mọi lần thêm/sửa/xóa dữ liệu chung đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước (lệnh cần chạy có ở trang Dữ liệu chung).</li>
                 <li>Vẫn nên <strong>sao lưu file .json hằng tuần</strong> (Cài đặt → Sao lưu) và cất ở nơi an toàn; dữ liệu tạm trên máy còn có thể mất khi xóa dữ liệu duyệt web hoặc dùng chế độ ẩn danh.</li>
                 <li>Khôi phục từ file sao lưu sẽ thay toàn bộ dữ liệu hiện tại (với dữ liệu chung: thay cho mọi máy).</li>
