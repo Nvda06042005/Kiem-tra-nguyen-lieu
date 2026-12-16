@@ -1,7 +1,7 @@
 /*
  * KovaNano — Khung ứng dụng: thanh bên, thanh trên, điều hướng theo hash (#/trang/tham-số?truy-vấn),
  * trạng thái kết nối dữ liệu chung, xử lý các nút thao tác chung (data-action) và cập nhật giao diện
- * khi dữ liệu thay đổi (trên máy hoặc từ máy khác qua Realtime). Không cần đăng nhập: mở là vào thẳng.
+ * khi dữ liệu thay đổi trên máy hoặc từ máy khác qua Realtime.
  */
 (function () {
   'use strict';
@@ -219,6 +219,11 @@
   /* ---------------- Phần chung: tên nhà máy, số bồn cần chú ý, trạng thái kết nối ---------------- */
   function connBanner(cs) {
     if (cs.phase !== 'local') return '';
+    if (cs.fallback === 'auth' || cs.fallback === 'access') {
+      const needsLogin = cs.fallback === 'auth';
+      const message = needsLogin ? 'Đăng nhập KovaNano để tự đồng bộ dữ liệu trên các thiết bị.' : cs.error;
+      return html`<div class="banner tone-info" role="status">${icon('user')}<div>${message} Đang dùng dữ liệu trên trình duyệt này.</div><a class="btn btn-sm btn-primary" href="#/sync">${needsLogin ? 'Đăng nhập' : 'Dữ liệu chung'}</a></div>`;
+    }
     if (cs.fallback === 'schema') {
       return html`<div class="banner tone-warning" role="status">${icon('database')}<div><strong>Chưa có cơ sở dữ liệu chung trên Supabase</strong> — cần cài một lần (khoảng 1 phút). Trong lúc chờ, trang dùng dữ liệu riêng trên máy này, chưa chia sẻ cho máy khác.</div><a class="btn btn-sm btn-primary" href="#/sync">${icon('database')}Cài đặt ngay</a></div>`;
     }

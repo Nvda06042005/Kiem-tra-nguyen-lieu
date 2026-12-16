@@ -175,7 +175,7 @@
       <section class="card">
         <header class="card-head"><h2>${icon('users')}Ai xem và sửa được?</h2></header>
         <ul class="plain-list">
-          <li>${icon('check')}<span><strong>Không cần đăng nhập:</strong> ai mở được địa chỉ trang này đều xem và ghi được dữ liệu. Chỉ gửi địa chỉ cho người trong nhà máy.</span></li>
+          <li>${icon('shield')}<span>Kho chỉ mở cho tài khoản KovaNano đã được cấp quyền.</span></li>
           <li>${icon('user')}<span>Mỗi máy đặt tên người thao tác ở <a href="#/settings">Cài đặt</a> để nhật ký giao dịch ghi đúng người thực hiện.</span></li>
           <li>${icon('shield')}<span>Mọi lần thêm/sửa/xóa được ghi nhật ký trên máy chủ (bảng <code>kovanano_audit</code>). Lỡ xóa nhầm, bấm nhầm “Xóa toàn bộ dữ liệu” hay nạp đè dữ liệu mẫu: mở <a href="${sqlEditor()}" target="_blank" rel="noopener">SQL Editor của Supabase</a> và chạy lệnh dưới đây để đưa dữ liệu về đúng như 30 phút trước (đổi số phút cho phù hợp):<code class="code-block">select public.kovanano_rollback_to(now() - interval '30 minutes');</code></span></li>
         </ul>
@@ -189,6 +189,7 @@
         <section class="card">
           <header class="card-head"><h2>${icon('cloud')}Đồng bộ dữ liệu</h2><button type="button" class="btn btn-sm" data-action="sync-refresh">${icon('refresh')}Tải lại</button></header>
           <ul class="status-list" data-slot="sync-rows">${syncRows()}</ul>
+          ${sessionActions()}
         </section>
         ${accessCard()}
       </div>`;
@@ -212,23 +213,44 @@
       </ol>`;
   }
 
+  function sessionActions() {
+    const email = KN.cloud.state.email;
+    return email ? html`<div class="btn-row"><span class="muted">${email}</span><button type="button" class="btn btn-sm" data-sync-sign-out>Đăng xuất</button></div>` : '';
+  }
+
+  function loginCard() {
+    return html`
+      <section class="card">
+        <header class="card-head"><h2>${icon('user')}Đăng nhập kho chung</h2></header>
+        <form data-sync-login>
+          <div class="field"><label for="sync-email">Email</label><input id="sync-email" name="email" type="email" autocomplete="username" required></div>
+          <div class="field"><label for="sync-password">Mật khẩu KovaNano</label><input id="sync-password" name="password" type="password" autocomplete="current-password" required></div>
+          <button type="submit" class="btn btn-primary">Đăng nhập</button>
+        </form>
+      </section>`;
+  }
+
   function localView() {
     const cs = KN.cloud.state;
     const sum = KN.store.localSummary;
     const why = {
       schema: html`<div class="callout tone-warning">${icon('database')}<div><strong>Máy chủ Supabase chưa có các bảng dữ liệu.</strong> Cài một lần theo 3 bước dưới đây:</div></div>${installSteps()}`,
+      access: html`<div class="callout tone-warning">${icon('alert')}<div>${cs.error}</div></div>`,
       nolib: html`<div class="callout tone-warning">${icon('alert')}<div>Không tải được thư viện kết nối Supabase (<code>js/vendor/supabase.js</code>). Kiểm tra mạng hoặc tệp đã triển khai, rồi tải lại trang.</div></div>`,
       user: html`<p>Bạn đã chọn tạm làm việc trên máy này vì không kết nối được máy chủ.</p>`,
     }[cs.fallback] || '';
     return html`
       <div class="grid-2">
+        ${cs.fallback === 'auth' ? loginCard() : ''}
         <section class="card">
           <header class="card-head"><h2>${icon('hardDrive')}Đang dùng dữ liệu trên máy này</h2></header>
           <p>Dữ liệu (${sum.tanks} bồn, ${sum.materials} nguyên liệu, ${fmt.n(sum.tx, 0)} giao dịch) lưu trong trình duyệt này và <strong>chưa chia sẻ</strong> với máy khác.</p>
           ${why}
-          ${cs.available ? html`<div class="btn-row"><button type="button" class="btn btn-primary" data-action="sync-retry">${icon('refresh')}Kết nối lại dữ liệu chung</button></div>` : ''}
+          ${cs.available && cs.fallback !== 'auth' ? html`<div class="btn-row"><button type="button" class="btn btn-primary" data-action="sync-retry">${icon('refresh')}Kết nối lại dữ liệu chung</button></div>` : ''}
+          ${sessionActions()}
+          ${cs.fallback === 'auth' ? html`<details><summary>Cài đặt cơ sở dữ liệu</summary>${installSteps()}</details>` : ''}
         </section>
-        ${accessCard()}
+        ${cs.fallback === 'auth' ? '' : accessCard()}
       </div>`;
   }
 
@@ -238,6 +260,26 @@
       return html`<div class="acct-wrap" data-slot="acct">${KN.store.shared ? onlineView() : localView()}</div>`;
     },
     mount(root) {
+      root.addEventListener('submit', async (event) => {
+        const form = event.target.closest('[data-sync-login]');
+        if (!form) return;
+        event.preventDefault();
+        const { email, password } = form.elements;
+        const button = form.querySelector('button');
+        if (button.disabled) return;
+        button.disabled = true;
+        try { await KN.cloud.signIn(email.value, password.value); }
+        catch (error) { toast('critical', error.message); }
+        finally { password.value = ''; button.disabled = false; }
+      });
+      root.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-sync-sign-out]');
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        try { await KN.cloud.signOut(); }
+        catch (error) { toast('critical', error.message); }
+        finally { button.disabled = false; }
+      });
       this._off = KN.cloud.on(() => {
         const rows = root.querySelector('[data-slot="sync-rows"]');
         if (rows && rows.isConnected) rows.innerHTML = String(syncRows());

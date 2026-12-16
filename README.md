@@ -8,7 +8,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
-- **Dùng chung, cập nhật tức thì, không cần đăng nhập**: mở trang là vào thẳng; mỗi lần nạp/xuất/đo trên một máy hiện ngay trên các máy khác (Realtime). Mọi lần thêm/sửa/xóa được ghi nhật ký trên máy chủ và có thể đưa dữ liệu về đúng như một thời điểm trước.
+- **Dữ liệu dùng chung**: sau khi đăng nhập, lần nạp/xuất/đo trên một máy hiện ngay trên các máy khác qua Supabase Realtime. Máy chủ ghi lịch sử thay đổi để có thể khôi phục dữ liệu về một thời điểm trước.
 - Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện tối (mặc định) và sáng; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 Không cần cài ứng dụng: hình bồn vẽ bằng SVG ngay trong trình duyệt nên không cần Python hay React Native; mở bằng điện thoại vẫn dùng đầy đủ.
@@ -17,7 +17,7 @@ Không cần cài ứng dụng: hình bồn vẽ bằng SVG ngay trong trình du
 
 Mở trang đã triển khai, hoặc chạy trên máy: `python -m http.server 8765 --bind 127.0.0.1` rồi vào `http://127.0.0.1:8765`. (Mở thẳng file `index.html` cũng chạy được ở chế độ trên máy.)
 
-Mở trang là vào thẳng ứng dụng, không có màn hình đăng nhập hay đăng ký. Khi Supabase đã có bảng dữ liệu, mọi máy dùng chung một kho; khi chưa có (chưa chạy file SQL), trang dùng tạm **dữ liệu mẫu trên máy này** (26 bồn 101–126, gồm FM112, FM124, FM126; 8 nguyên liệu; 35 ngày giao dịch) và báo cách cài ở đầu trang.
+Vào **Dữ liệu chung** để đăng nhập bằng tài khoản KovaNano. Trước khi kết nối kho chung, ứng dụng hiển thị bản dữ liệu riêng của trình duyệt. Mỗi dòng ghi trong kho chung chỉ hiện trên các thiết bị đã kết nối cùng kho.
 
 Khi dùng thật:
 
@@ -31,15 +31,13 @@ Khi dùng thật:
 
 ### Cài đặt lần đầu (một lần cho cả nhà máy)
 
-1. **Tạo bảng**: mở Supabase → **SQL Editor** của dự án, dán toàn bộ file `supabase/migrations/20261216000000_relational_schema.sql` rồi bấm **Run** (trang **Dữ liệu chung** có nút **Sao chép lệnh SQL** và nút mở thẳng SQL Editor). Supabase có thể hỏi xác nhận vì trong lệnh có `drop … if exists` — chọn chạy tiếp. Chạy lại nhiều lần không sao. Nếu dự án còn kho JSON cũ (`kovanano_workspace`, từ file `20261215000000_shared_workspace.sql`), dữ liệu trong đó được chuyển sang các bảng mới ở lần chạy đầu; các bảng cũ để nguyên, ứng dụng không dùng nữa.
-2. **Quay lại trang web**: trang tự kết nối khi thấy cơ sở dữ liệu đã sẵn sàng (khi quay lại tab, hoặc sau tối đa 1 phút; cũng có nút **Kết nối lại** ở trang **Dữ liệu chung**). Kho chung còn trống thì trang Tổng quan hiện thẻ **Khởi tạo kho dữ liệu chung**: chuyển dữ liệu website cũ còn trên trình duyệt (nếu có), tạo 26 bồn trống, nạp dữ liệu mẫu để chạy thử, chép dữ liệu đang có trên máy này, hoặc khôi phục từ file sao lưu.
-3. Gửi địa chỉ trang cho mọi người trong nhà máy; mỗi máy đặt **Người thao tác** ở **Cài đặt** để nhật ký giao dịch ghi đúng tên.
-
-Không cần cấu hình đăng nhập (Authentication) trên Supabase.
+1. **Tạo bảng** bằng file `supabase/migrations/20261216000000_relational_schema.sql`. Trang **Dữ liệu chung → Cài đặt cơ sở dữ liệu** có nút sao chép file và mở SQL Editor. Dữ liệu trong kho JSON `kovanano_workspace` được chuyển sang các bảng mới khi chạy trên một kho mới.
+2. **Cấp quyền** bằng cách tạo tài khoản trong **Supabase → Authentication → Users**, rồi thêm UID của tài khoản vào bảng `kovanano_members`.
+3. **Đăng nhập** trong trang **Dữ liệu chung**. Khi kho còn trống, thẻ **Khởi tạo kho dữ liệu chung** cho phép chuyển dữ liệu cũ trên trình duyệt, tạo 26 bồn trống, nạp mẫu hoặc khôi phục từ bản sao lưu.
 
 ### Ai xem và sửa được?
 
-- **Ai có địa chỉ trang đều xem và ghi được dữ liệu** (vai trò `anon` của Supabase với khóa công khai `sb_publishable_…`). Chỉ gửi địa chỉ cho người trong nhà máy; nếu cần giới hạn người sửa, phải thêm lại đăng nhập.
+- **Tài khoản được cấp quyền** có thể xem và ghi dữ liệu. PostgreSQL kiểm tra UID của tài khoản với danh sách thành viên.
 - Máy chủ vẫn kiểm tra dữ liệu: không cho số lượng âm, trùng mã bồn/nguyên liệu, ngưỡng cảnh báo vô lý; thời điểm ghi giao dịch do máy chủ đặt.
 - **Nhật ký** `kovanano_audit` ghi mọi lần thêm/sửa/xóa (nội dung trước và sau). Trang web không đọc hay xóa được bảng này; xem trong SQL Editor:
 

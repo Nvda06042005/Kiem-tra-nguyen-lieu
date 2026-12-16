@@ -1,5 +1,5 @@
 -- =====================================================================================
--- KovaNano — Cơ sở dữ liệu PostgreSQL trên Supabase (dùng chung, KHÔNG cần đăng nhập)
+-- KovaNano — Cơ sở dữ liệu PostgreSQL dùng chung trên Supabase
 --
 --   kovanano_materials  danh mục nguyên liệu (khối lượng riêng, thời gian chờ hàng…)
 --   kovanano_tanks      bồn chứa (hình dạng, kích thước, ngưỡng cảnh báo)
@@ -8,8 +8,7 @@
 --   kovanano_tank_stock (view) tồn hiện tại của từng bồn, tính bằng SQL từ sổ giao dịch
 --   kovanano_audit      nhật ký mọi lần thêm/sửa/xóa — chỉ xem được trong SQL Editor
 --
--- Truy cập: ai mở được trang web đều xem và ghi được dữ liệu (vai trò anon của Supabase,
--- khóa công khai sb_publishable_… trong js/cloud.js) — không có tài khoản, không phân quyền.
+-- Tài khoản đăng nhập cần có UID trong kovanano_members để đọc và ghi dữ liệu.
 -- Lỡ tay xóa, sửa sai, xóa toàn bộ hay nạp đè dữ liệu mẫu: đưa mọi thứ về đúng như lúc trước đó:
 --   select public.kovanano_rollback_to(now() - interval '30 minutes');
 -- Realtime gửi thay đổi tới mọi máy đang mở ứng dụng.
@@ -23,6 +22,10 @@ begin;
 -- -------------------------------------------------------------------------------------
 -- 1. Bảng dữ liệu
 -- -------------------------------------------------------------------------------------
+create table if not exists public.kovanano_members (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+
 create table if not exists public.kovanano_materials (
   id             text primary key check (length(id) between 1 and 64),
   code           text not null check (length(code) between 1 and 40),
@@ -133,17 +136,13 @@ end $$;
 
 revoke execute on function public.kovanano_stamp(), public.kovanano_stamp_tx() from public, anon, authenticated;
 
-drop trigger if exists kovanano_materials_stamp on public.kovanano_materials;
-create trigger kovanano_materials_stamp before insert or update on public.kovanano_materials
+create or replace trigger kovanano_materials_stamp before insert or update on public.kovanano_materials
   for each row execute function public.kovanano_stamp();
-drop trigger if exists kovanano_tanks_stamp on public.kovanano_tanks;
-create trigger kovanano_tanks_stamp before insert or update on public.kovanano_tanks
+create or replace trigger kovanano_tanks_stamp before insert or update on public.kovanano_tanks
   for each row execute function public.kovanano_stamp();
-drop trigger if exists kovanano_settings_stamp on public.kovanano_settings;
-create trigger kovanano_settings_stamp before insert or update on public.kovanano_settings
+create or replace trigger kovanano_settings_stamp before insert or update on public.kovanano_settings
   for each row execute function public.kovanano_stamp();
-drop trigger if exists kovanano_tx_stamp on public.kovanano_tx;
-create trigger kovanano_tx_stamp before insert or update on public.kovanano_tx
+create or replace trigger kovanano_tx_stamp before insert or update on public.kovanano_tx
   for each row execute function public.kovanano_stamp_tx();
 
 -- -------------------------------------------------------------------------------------
@@ -264,8 +263,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['kovanano_materials', 'kovanano_tanks', 'kovanano_tx', 'kovanano_settings'] loop
-    execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
-    execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.kovanano_audit_row()', t || '_audit', t);
+    execute format('create or replace trigger %I after insert or update or delete on public.%I for each row execute function public.kovanano_audit_row()', t || '_audit', t);
   end loop;
 end $$;
 
@@ -345,40 +343,45 @@ revoke execute on function public.kovanano_audit_row(), public.kovanano_rollback
   public.kovanano_rollback_to(timestamptz) from public, anon, authenticated;
 
 -- -------------------------------------------------------------------------------------
--- 5. Quyền truy cập: mở cho mọi người dùng trang web, không cần đăng nhập
+-- 5. Quyền truy cập của thành viên
 -- -------------------------------------------------------------------------------------
+alter table public.kovanano_members   enable row level security;
 alter table public.kovanano_materials enable row level security;
 alter table public.kovanano_tanks     enable row level security;
 alter table public.kovanano_tx        enable row level security;
 alter table public.kovanano_settings  enable row level security;
 alter table public.kovanano_audit     enable row level security;  -- không có chính sách → API không đọc/ghi được
 
-revoke all on public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx,
+revoke all on public.kovanano_members, public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx,
   public.kovanano_settings, public.kovanano_audit from public, anon, authenticated;
-grant select, insert, update, delete on public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx to anon, authenticated;
-grant select, update on public.kovanano_settings to anon, authenticated;
+grant select (user_id) on public.kovanano_members to authenticated;
+grant select, insert, update, delete on public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx to authenticated;
+grant select, update on public.kovanano_settings to authenticated;
 
--- Bỏ các chính sách theo tài khoản/vai trò của bản trước (nếu đã từng chạy).
 do $$
-declare t text; a text;
+declare
+  rule record;
+  guard text;
+  write_guard text;
+  member_guard constant text := 'exists (select 1 from public.kovanano_members where user_id = (select auth.uid()))';
 begin
-  foreach t in array array['kovanano_materials', 'kovanano_tanks', 'kovanano_tx'] loop
-    foreach a in array array['read', 'insert', 'update', 'delete'] loop
-      execute format('drop policy if exists %I on public.%I', t || '_' || a, t);
-    end loop;
+  for rule in select * from (values
+    ('kovanano_members', 'kovanano_read_membership', 'select'),
+    ('kovanano_materials', 'kovanano_materials_open', 'all'),
+    ('kovanano_tanks', 'kovanano_tanks_open', 'all'),
+    ('kovanano_tx', 'kovanano_tx_open', 'all'),
+    ('kovanano_settings', 'kovanano_settings_read', 'select'),
+    ('kovanano_settings', 'kovanano_settings_update', 'update')
+  ) as rules(table_name, policy_name, command) loop
+    guard := case when rule.table_name = 'kovanano_members' then 'user_id = (select auth.uid())' else member_guard end;
+    write_guard := case when rule.command = 'select' then '' else format(' with check (%s)', guard) end;
+    if exists (select 1 from pg_policies where schemaname = 'public' and tablename = rule.table_name and policyname = rule.policy_name) then
+      execute format('alter policy %I on public.%I to authenticated using (%s)%s', rule.policy_name, rule.table_name, guard, write_guard);
+    else
+      execute format('create policy %I on public.%I for %s to authenticated using (%s)%s', rule.policy_name, rule.table_name, rule.command, guard, write_guard);
+    end if;
   end loop;
 end $$;
-
-drop policy if exists kovanano_materials_open on public.kovanano_materials;
-create policy kovanano_materials_open on public.kovanano_materials for all to anon, authenticated using (true) with check (true);
-drop policy if exists kovanano_tanks_open on public.kovanano_tanks;
-create policy kovanano_tanks_open on public.kovanano_tanks for all to anon, authenticated using (true) with check (true);
-drop policy if exists kovanano_tx_open on public.kovanano_tx;
-create policy kovanano_tx_open on public.kovanano_tx for all to anon, authenticated using (true) with check (true);
-drop policy if exists kovanano_settings_read on public.kovanano_settings;
-create policy kovanano_settings_read on public.kovanano_settings for select to anon, authenticated using (true);
-drop policy if exists kovanano_settings_update on public.kovanano_settings;
-create policy kovanano_settings_update on public.kovanano_settings for update to anon, authenticated using (true) with check (true);
 
 -- -------------------------------------------------------------------------------------
 -- 6. View tồn hiện tại theo bồn (tính lại từ sổ giao dịch)
@@ -415,7 +418,7 @@ left join last_measure lm on lm.tank_id = t.id
 left join movement mv on mv.tank_id = t.id;
 
 revoke all on public.kovanano_tank_stock from public, anon, authenticated;
-grant select on public.kovanano_tank_stock to anon, authenticated;
+grant select on public.kovanano_tank_stock to authenticated;
 
 -- -------------------------------------------------------------------------------------
 -- 7. Realtime: gửi thay đổi của các bảng tới ứng dụng
@@ -435,7 +438,7 @@ end $$;
 
 commit;
 
--- Sau khi chạy xong: mở trang web là dùng được ngay, không cần tài khoản.
+-- Sau khi chạy xong, đăng nhập bằng tài khoản đã cấp quyền vào kho chung.
 -- Xem 50 thay đổi gần nhất (giờ Việt Nam):
 --   select at at time zone 'Asia/Ho_Chi_Minh' as luc, table_name, op, row_id,
 --          coalesce(new_row, old_row) ->> 'operator' as nguoi_ghi

@@ -1,7 +1,7 @@
 /*
  * KovaNano — Kết nối Supabase (PostgreSQL): đọc/ghi các bảng dùng chung và nhận thay đổi tức thì (Realtime).
- * Không cần đăng nhập: trang dùng khóa công khai (vai trò anon); quyền đọc/ghi do chính sách trên PostgreSQL
- * quyết định; mọi lần thêm/sửa/xóa được ghi vào bảng kovanano_audit để có thể quay dữ liệu về thời điểm trước
+ * PostgreSQL giới hạn quyền đọc/ghi theo tài khoản thành viên. Các thay đổi được ghi vào
+ * kovanano_audit để có thể quay dữ liệu về thời điểm trước
  * (select public.kovanano_rollback_to(…) trong SQL Editor).
  *
  * Trạng thái (KN.cloud.state.phase):
@@ -26,7 +26,10 @@
   const MIGRATION = 'supabase/migrations/20261216000000_relational_schema.sql';
 
   let sb = null;
-  const state = { phase: 'init', fallback: '', realtime: 'off', saving: 0, lastSync: null, error: null, errorKind: '', available: false };
+  let pendingConnection = null;
+  let signOutCleanup = null;
+  let sessionVersion = 0;
+  const state = { phase: 'init', fallback: '', email: '', realtime: 'off', saving: 0, lastSync: null, error: null, errorKind: '', available: false };
   const listeners = new Set();
 
   function set(patch) {
@@ -46,8 +49,8 @@
       kind = 'schema';
       text = `Cơ sở dữ liệu trên Supabase chưa được cài đặt. Mở SQL Editor của dự án và chạy file ${MIGRATION}.`;
     } else if (code === '42501' || /row-level security|permission denied/i.test(msg)) {
-      kind = 'schema';
-      text = `Máy chủ chưa mở quyền đọc/ghi cho trang web. Mở SQL Editor của Supabase và chạy lại file ${MIGRATION}.`;
+      kind = 'access';
+      text = 'Tài khoản hiện tại chưa có quyền đọc hoặc ghi dữ liệu chung.';
     } else if (/Invalid API key|No API key|apikey/i.test(msg) || code === 'PGRST301' || code === 'PGRST303') {
       kind = 'config';
       text = 'Khóa kết nối Supabase không hợp lệ (đã đổi hoặc bị thu hồi). Cập nhật CONFIG.key trong js/cloud.js bằng khóa “publishable” mới.';
@@ -138,7 +141,6 @@
   function watch(onEvents, onResync) {
     const queue = [];
     let timer = null;
-    let joined = false;
     const flush = () => {
       timer = null;
       const batch = queue.splice(0);
@@ -161,8 +163,7 @@
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           set({ realtime: 'live' });
-          if (joined) onResync(); // kết nối lại → tải lại để không sót thay đổi
-          joined = true;
+          onResync(); // Lấy cả thay đổi phát sinh giữa lúc đọc dữ liệu và lúc kênh kết nối.
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') set({ realtime: 'down' });
         else if (status === 'CLOSED') set({ realtime: 'off' });
       });
@@ -177,19 +178,62 @@
   const adapter = { load, apply, watch };
 
   /* ---------------- Kết nối ---------------- */
-  /** Mở thẳng dữ liệu chung. Máy chủ chưa cài bảng → dùng dữ liệu trên máy (kèm hướng dẫn); lỗi mạng → Thử lại. */
-  async function connect() {
-    if (!sb) return;
+  function showSignedOut() {
+    if (!signOutCleanup) {
+      sessionVersion++;
+      signOutCleanup = KN.store.closeShared().then(() => {
+        set({ phase: 'local', fallback: 'auth', email: '', lastSync: null, error: null, errorKind: '' });
+      }).finally(() => { signOutCleanup = null; });
+    }
+    return signOutCleanup;
+  }
+
+  async function openConnection() {
+    const version = sessionVersion;
     set({ phase: 'loading', error: null, errorKind: '' });
     try {
+      const { session } = check(await sb.auth.getSession());
+      if (version !== sessionVersion) return;
+      if (!session) { await showSignedOut(); return; }
+      const user = session.user;
+      set({ email: user.email || '' });
+      const member = check(await sb.from('kovanano_members').select('user_id').eq('user_id', user.id).maybeSingle());
+      if (version !== sessionVersion) return;
+      if (!member) {
+        await KN.store.closeShared();
+        set({ phase: 'local', fallback: 'access', error: 'Tài khoản này chưa được cấp quyền vào kho dữ liệu chung.', errorKind: 'access' });
+        return;
+      }
       await KN.store.openShared(adapter);
-      set({ phase: 'online', fallback: '' });
+      if (version === sessionVersion) set({ phase: 'online', fallback: '' });
     } catch (e) {
+      if (version !== sessionVersion) return;
       const err = mapError(e);
       console.warn('Không mở được dữ liệu chung:', err.message);
-      if (err.kind === 'schema') set({ phase: 'local', fallback: 'schema', error: err.message, errorKind: err.kind });
+      if (err.kind === 'schema' || err.kind === 'access') set({ phase: 'local', fallback: err.kind, error: err.message, errorKind: err.kind });
       else set({ phase: 'error', error: err.message, errorKind: err.kind });
     }
+  }
+
+  function connect() {
+    if (!sb) return Promise.resolve();
+    if (!pendingConnection) pendingConnection = openConnection().finally(() => { pendingConnection = null; });
+    return pendingConnection;
+  }
+
+  async function signIn(email, password) {
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      if (error.code === 'invalid_credentials') throw new Error('Email hoặc mật khẩu KovaNano chưa đúng.');
+      throw mapError(error);
+    }
+    await connect();
+  }
+
+  async function signOut() {
+    const { error } = await sb.auth.signOut({ scope: 'local' });
+    if (error) throw mapError(error);
+    await showSignedOut();
   }
 
   /**
@@ -216,17 +260,20 @@
   }
 
   async function init() {
-    try { // dọn dữ liệu của bản có đăng nhập trước đây (phiên đăng nhập, chế độ đã chọn)
-      localStorage.removeItem('kovanano-auth');
-      localStorage.removeItem('kovanano.mode');
-    } catch { /* bỏ qua */ }
     if (!window.supabase || typeof window.supabase.createClient !== 'function') {
       set({ phase: 'local', fallback: 'nolib', available: false });
       return;
     }
     sb = window.supabase.createClient(CONFIG.url, CONFIG.key, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'kovanano-auth' },
       realtime: { params: { eventsPerSecond: 20 } },
+    });
+    sb.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') void showSignedOut();
+      if (event === 'SIGNED_IN' && state.phase === 'local' && state.fallback === 'auth') {
+        // Chờ SDK nhả khóa xác thực trước khi đọc phiên từ thiết bị hoặc tab khác.
+        setTimeout(() => { if (state.fallback === 'auth' && state.phase === 'local') void connect(); }, 0);
+      }
     });
     set({ available: true });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheck(); });
@@ -244,7 +291,7 @@
   KN.cloud = {
     CONFIG, MIGRATION, state,
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-    init, retry: connect, recheck, useLocal,
+    init, retry: connect, recheck, useLocal, signIn, signOut,
     get client() { return sb; },
     adapter, mapError,
   };
