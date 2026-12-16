@@ -1,16 +1,18 @@
 -- =====================================================================================
--- KovaNano — Cơ sở dữ liệu PostgreSQL trên Supabase
+-- KovaNano — Cơ sở dữ liệu PostgreSQL trên Supabase (dùng chung, KHÔNG cần đăng nhập)
 --
---   kovanano_members    tài khoản được cấp quyền + vai trò (admin / operator / viewer)
 --   kovanano_materials  danh mục nguyên liệu (khối lượng riêng, thời gian chờ hàng…)
 --   kovanano_tanks      bồn chứa (hình dạng, kích thước, ngưỡng cảnh báo)
 --   kovanano_tx         sổ giao dịch: nạp / xuất dùng / đo kiểm / điều chỉnh
 --   kovanano_settings   thông số tính toán dùng chung
 --   kovanano_tank_stock (view) tồn hiện tại của từng bồn, tính bằng SQL từ sổ giao dịch
+--   kovanano_audit      nhật ký mọi lần thêm/sửa/xóa — chỉ xem được trong SQL Editor
 --
--- Bảo mật bằng Row Level Security: chỉ thành viên đọc được dữ liệu; operator ghi giao dịch
--- (xóa được giao dịch của chính mình trong 24 giờ); admin quản lý bồn, nguyên liệu, cài đặt,
--- tài khoản. Realtime gửi thay đổi tới mọi máy đang mở ứng dụng.
+-- Truy cập: ai mở được trang web đều xem và ghi được dữ liệu (vai trò anon của Supabase,
+-- khóa công khai sb_publishable_… trong js/cloud.js) — không có tài khoản, không phân quyền.
+-- Lỡ tay xóa, sửa sai, xóa toàn bộ hay nạp đè dữ liệu mẫu: đưa mọi thứ về đúng như lúc trước đó:
+--   select public.kovanano_rollback_to(now() - interval '30 minutes');
+-- Realtime gửi thay đổi tới mọi máy đang mở ứng dụng.
 --
 -- Chạy được nhiều lần. Nếu đã có kho JSON cũ (kovanano_workspace), dữ liệu trong đó được
 -- chuyển sang các bảng mới ở lần chạy đầu tiên.
@@ -19,42 +21,7 @@
 begin;
 
 -- -------------------------------------------------------------------------------------
--- 1. Thành viên và vai trò
--- -------------------------------------------------------------------------------------
-create table if not exists public.kovanano_members (
-  user_id uuid primary key references auth.users (id) on delete cascade
-);
-alter table public.kovanano_members add column if not exists role text;
-alter table public.kovanano_members add column if not exists display_name text;
-alter table public.kovanano_members add column if not exists created_at timestamptz not null default now();
--- Thành viên của kho dùng chung phiên bản trước có toàn quyền → giữ quyền quản trị.
-update public.kovanano_members set role = 'admin' where role is null;
-alter table public.kovanano_members alter column role set default 'viewer';
-alter table public.kovanano_members alter column role set not null;
-do $$ begin
-  alter table public.kovanano_members
-    add constraint kovanano_members_role_check check (role in ('admin', 'operator', 'viewer'));
-exception when duplicate_object then null; end $$;
-
--- Hàm đọc vai trò của người đang đăng nhập (security definer: không bị RLS gọi vòng).
-create or replace function public.kovanano_role()
-returns text language sql stable security definer set search_path = ''
-as $$ select m.role from public.kovanano_members m where m.user_id = (select auth.uid()) $$;
-
-create or replace function public.kovanano_is_member()
-returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from public.kovanano_members m where m.user_id = (select auth.uid())) $$;
-
-create or replace function public.kovanano_can_write()
-returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from public.kovanano_members m where m.user_id = (select auth.uid()) and m.role in ('admin', 'operator')) $$;
-
-create or replace function public.kovanano_is_admin()
-returns boolean language sql stable security definer set search_path = ''
-as $$ select exists (select 1 from public.kovanano_members m where m.user_id = (select auth.uid()) and m.role = 'admin') $$;
-
--- -------------------------------------------------------------------------------------
--- 2. Bảng dữ liệu
+-- 1. Bảng dữ liệu
 -- -------------------------------------------------------------------------------------
 create table if not exists public.kovanano_materials (
   id             text primary key check (length(id) between 1 and 64),
@@ -139,7 +106,7 @@ create table if not exists public.kovanano_settings (
 insert into public.kovanano_settings (id) values (1) on conflict (id) do nothing;
 
 -- -------------------------------------------------------------------------------------
--- 3. Trigger: ghi người/thời điểm sửa; người tạo giao dịch không sửa được
+-- 2. Trigger: ghi thời điểm sửa; thời điểm ghi giao dịch do máy chủ đặt
 -- -------------------------------------------------------------------------------------
 create or replace function public.kovanano_stamp()
 returns trigger language plpgsql security invoker set search_path = ''
@@ -180,203 +147,8 @@ create trigger kovanano_tx_stamp before insert or update on public.kovanano_tx
   for each row execute function public.kovanano_stamp_tx();
 
 -- -------------------------------------------------------------------------------------
--- 4. Quyền truy cập (GRANT) + Row Level Security
--- -------------------------------------------------------------------------------------
-alter table public.kovanano_members   enable row level security;
-alter table public.kovanano_materials enable row level security;
-alter table public.kovanano_tanks     enable row level security;
-alter table public.kovanano_tx        enable row level security;
-alter table public.kovanano_settings  enable row level security;
-
-revoke all on public.kovanano_members, public.kovanano_materials, public.kovanano_tanks,
-  public.kovanano_tx, public.kovanano_settings from public, anon, authenticated;
-grant select on public.kovanano_members to authenticated;
-grant select, insert, update, delete on public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx to authenticated;
-grant select, update on public.kovanano_settings to authenticated;
-
-revoke execute on function public.kovanano_role(), public.kovanano_is_member(),
-  public.kovanano_can_write(), public.kovanano_is_admin() from public, anon;
-grant execute on function public.kovanano_role(), public.kovanano_is_member(),
-  public.kovanano_can_write(), public.kovanano_is_admin() to authenticated;
-
--- Thành viên: mỗi người thấy dòng của mình; admin thấy tất cả. Thêm/sửa/xóa qua hàm kovanano_set_role.
-drop policy if exists kovanano_read_membership on public.kovanano_members;
-drop policy if exists kovanano_members_read on public.kovanano_members;
-create policy kovanano_members_read on public.kovanano_members for select to authenticated
-  using (user_id = (select auth.uid()) or (select public.kovanano_is_admin()));
-
--- Nguyên liệu, bồn: mọi thành viên xem; admin thêm/sửa/xóa.
-drop policy if exists kovanano_materials_read on public.kovanano_materials;
-create policy kovanano_materials_read on public.kovanano_materials for select to authenticated
-  using ((select public.kovanano_is_member()));
-drop policy if exists kovanano_materials_insert on public.kovanano_materials;
-create policy kovanano_materials_insert on public.kovanano_materials for insert to authenticated
-  with check ((select public.kovanano_is_admin()));
-drop policy if exists kovanano_materials_update on public.kovanano_materials;
-create policy kovanano_materials_update on public.kovanano_materials for update to authenticated
-  using ((select public.kovanano_is_admin())) with check ((select public.kovanano_is_admin()));
-drop policy if exists kovanano_materials_delete on public.kovanano_materials;
-create policy kovanano_materials_delete on public.kovanano_materials for delete to authenticated
-  using ((select public.kovanano_is_admin()));
-
-drop policy if exists kovanano_tanks_read on public.kovanano_tanks;
-create policy kovanano_tanks_read on public.kovanano_tanks for select to authenticated
-  using ((select public.kovanano_is_member()));
-drop policy if exists kovanano_tanks_insert on public.kovanano_tanks;
-create policy kovanano_tanks_insert on public.kovanano_tanks for insert to authenticated
-  with check ((select public.kovanano_is_admin()));
-drop policy if exists kovanano_tanks_update on public.kovanano_tanks;
-create policy kovanano_tanks_update on public.kovanano_tanks for update to authenticated
-  using ((select public.kovanano_is_admin())) with check ((select public.kovanano_is_admin()));
-drop policy if exists kovanano_tanks_delete on public.kovanano_tanks;
-create policy kovanano_tanks_delete on public.kovanano_tanks for delete to authenticated
-  using ((select public.kovanano_is_admin()));
-
--- Giao dịch: thành viên xem; operator/admin ghi; admin sửa; xóa: admin, hoặc người tạo trong 24 giờ.
-drop policy if exists kovanano_tx_read on public.kovanano_tx;
-create policy kovanano_tx_read on public.kovanano_tx for select to authenticated
-  using ((select public.kovanano_is_member()));
-drop policy if exists kovanano_tx_insert on public.kovanano_tx;
-create policy kovanano_tx_insert on public.kovanano_tx for insert to authenticated
-  with check ((select public.kovanano_can_write()));
-drop policy if exists kovanano_tx_update on public.kovanano_tx;
-create policy kovanano_tx_update on public.kovanano_tx for update to authenticated
-  using ((select public.kovanano_is_admin())) with check ((select public.kovanano_is_admin()));
-drop policy if exists kovanano_tx_delete on public.kovanano_tx;
-create policy kovanano_tx_delete on public.kovanano_tx for delete to authenticated
-  using (
-    (select public.kovanano_is_admin())
-    or ((select public.kovanano_can_write()) and created_by = (select auth.uid()) and inserted_at > now() - interval '24 hours')
-  );
-
--- Cài đặt dùng chung: thành viên xem; admin sửa.
-drop policy if exists kovanano_settings_read on public.kovanano_settings;
-create policy kovanano_settings_read on public.kovanano_settings for select to authenticated
-  using ((select public.kovanano_is_member()));
-drop policy if exists kovanano_settings_update on public.kovanano_settings;
-create policy kovanano_settings_update on public.kovanano_settings for update to authenticated
-  using ((select public.kovanano_is_admin())) with check ((select public.kovanano_is_admin()));
-
--- -------------------------------------------------------------------------------------
--- 5. Quản lý tài khoản (gọi từ ứng dụng bằng tài khoản admin)
--- -------------------------------------------------------------------------------------
-create or replace function public.kovanano_list_users()
-returns table (user_id uuid, email text, display_name text, role text, created_at timestamptz, last_sign_in_at timestamptz)
-language plpgsql stable security definer set search_path = ''
-as $$
-begin
-  if not public.kovanano_is_admin() then
-    raise exception 'Chỉ quản trị viên mới xem được danh sách tài khoản.' using errcode = '42501';
-  end if;
-  return query
-    select u.id, u.email::text,
-           coalesce(nullif(m.display_name, ''), u.raw_user_meta_data ->> 'display_name', '')::text,
-           m.role, u.created_at, u.last_sign_in_at
-    from auth.users u
-    left join public.kovanano_members m on m.user_id = u.id
-    order by (m.role is null) desc, u.created_at;
-end $$;
-
-create or replace function public.kovanano_set_role(target uuid, new_role text)
-returns void language plpgsql volatile security definer set search_path = ''
-as $$
-begin
-  if not public.kovanano_is_admin() then
-    raise exception 'Chỉ quản trị viên mới phân quyền được.' using errcode = '42501';
-  end if;
-  if new_role is not null and new_role not in ('admin', 'operator', 'viewer') then
-    raise exception 'Vai trò không hợp lệ: %', new_role using errcode = '22023';
-  end if;
-  if new_role is distinct from 'admin'
-     and exists (select 1 from public.kovanano_members where user_id = target and role = 'admin')
-     and (select count(*) from public.kovanano_members where role = 'admin') <= 1 then
-    raise exception 'Cần giữ lại ít nhất một quản trị viên.' using errcode = '23514';
-  end if;
-  if new_role is null then
-    delete from public.kovanano_members where user_id = target;
-  else
-    insert into public.kovanano_members (user_id, role) values (target, new_role)
-    on conflict (user_id) do update set role = excluded.role;
-  end if;
-end $$;
-
--- Dùng trong SQL Editor để cấp quyền lần đầu:  select public.kovanano_grant('ban@congty.vn', 'admin');
-create or replace function public.kovanano_grant(user_email text, new_role text default 'admin')
-returns text language plpgsql volatile security definer set search_path = ''
-as $$
-declare uid uuid;
-begin
-  if new_role not in ('admin', 'operator', 'viewer') then
-    raise exception 'Vai trò không hợp lệ: %', new_role;
-  end if;
-  select id into uid from auth.users where lower(email) = lower(trim(user_email));
-  if uid is null then
-    raise exception 'Chưa có tài khoản % — tạo trong Authentication → Users hoặc đăng ký trên ứng dụng trước.', user_email;
-  end if;
-  insert into public.kovanano_members (user_id, role) values (uid, new_role)
-  on conflict (user_id) do update set role = excluded.role;
-  return user_email || ' → ' || new_role;
-end $$;
-
-revoke execute on function public.kovanano_list_users(), public.kovanano_set_role(uuid, text) from public, anon;
-grant execute on function public.kovanano_list_users(), public.kovanano_set_role(uuid, text) to authenticated;
-revoke execute on function public.kovanano_grant(text, text) from public, anon, authenticated;
-
--- -------------------------------------------------------------------------------------
--- 6. View tồn hiện tại theo bồn (tính lại từ sổ giao dịch, áp dụng RLS của người xem)
---    Tồn = lần đo kiểm gần nhất + nạp − xuất ± điều chỉnh phát sinh sau lần đo đó.
--- -------------------------------------------------------------------------------------
-create or replace view public.kovanano_tank_stock with (security_invoker = true) as
-with last_measure as (
-  select distinct on (x.tank_id) x.tank_id, x.id, x.ts, x.created_ms, x.measured_kg
-  from public.kovanano_tx x
-  where x.type = 'measure'
-  order by x.tank_id, x.ts desc, x.created_ms desc, x.id desc
-),
-movement as (
-  select x.tank_id,
-         sum(case x.type when 'refill' then abs(x.qty_kg) when 'usage' then -abs(x.qty_kg) else x.qty_kg end) as kg,
-         count(*) filter (where x.type = 'refill') as refills,
-         max(x.ts) filter (where x.type = 'refill') as last_refill_at
-  from public.kovanano_tx x
-  left join last_measure lm on lm.tank_id = x.tank_id
-  where x.type <> 'measure'
-    and (lm.tank_id is null or (x.ts, x.created_ms, x.id) > (lm.ts, lm.created_ms, lm.id))
-  group by x.tank_id
-)
-select t.id as tank_id, t.code, t.name, t.location,
-       t.material_id, m.code as material_code, m.name as material_name, m.density,
-       lm.ts as last_measure_at, lm.measured_kg as last_measure_kg,
-       mv.last_refill_at,
-       (lm.tank_id is not null or mv.tank_id is not null) as has_data,
-       round(coalesce(lm.measured_kg, 0) + coalesce(mv.kg, 0), 3) as balance_kg,
-       case when m.density > 0 then round((coalesce(lm.measured_kg, 0) + coalesce(mv.kg, 0)) / m.density, 3) end as balance_l
-from public.kovanano_tanks t
-left join public.kovanano_materials m on m.id = t.material_id
-left join last_measure lm on lm.tank_id = t.id
-left join movement mv on mv.tank_id = t.id;
-
-revoke all on public.kovanano_tank_stock from public, anon;
-grant select on public.kovanano_tank_stock to authenticated;
-
--- -------------------------------------------------------------------------------------
--- 7. Realtime: gửi thay đổi của các bảng tới ứng dụng
--- -------------------------------------------------------------------------------------
-do $$
-declare t text;
-begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['kovanano_materials', 'kovanano_tanks', 'kovanano_tx', 'kovanano_settings'] loop
-      if not exists (select 1 from pg_publication_tables
-                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
-        execute format('alter publication supabase_realtime add table public.%I', t);
-      end if;
-    end loop;
-  end if;
-end $$;
-
--- -------------------------------------------------------------------------------------
--- 8. Chuyển dữ liệu từ kho JSON cũ (kovanano_workspace) — chỉ khi các bảng mới còn trống
+-- 3. Chuyển dữ liệu từ kho JSON cũ (kovanano_workspace) — chỉ khi các bảng mới còn trống
+--    Chạy trước khi bật nhật ký (mục 4) nên phần chép sang không tính là một thay đổi.
 -- -------------------------------------------------------------------------------------
 do $$
 declare snap jsonb;
@@ -455,9 +227,220 @@ begin
   on conflict do nothing;
 end $$;
 
+-- -------------------------------------------------------------------------------------
+-- 4. Nhật ký thêm/sửa/xóa + quay dữ liệu về một thời điểm trước
+--    Không đọc/ghi được qua API (trang web); chỉ dùng trong SQL Editor của Supabase.
+-- -------------------------------------------------------------------------------------
+create table if not exists public.kovanano_audit (
+  id         bigint generated always as identity primary key,
+  at         timestamptz not null default now(),
+  table_name text not null,
+  op         text not null check (op in ('INSERT', 'UPDATE', 'DELETE')),
+  row_id     text not null,
+  old_row    jsonb,                                   -- dòng trước khi sửa/xóa (trống khi thêm mới)
+  new_row    jsonb                                    -- dòng sau khi thêm/sửa (trống khi xóa)
+);
+create index if not exists kovanano_audit_at_idx on public.kovanano_audit (at desc);
+create index if not exists kovanano_audit_row_idx on public.kovanano_audit (table_name, row_id);
+
+create or replace function public.kovanano_audit_row()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.kovanano_audit (table_name, op, row_id, new_row)
+    values (tg_table_name, tg_op, new.id::text, to_jsonb(new));
+  elsif tg_op = 'UPDATE' then
+    insert into public.kovanano_audit (table_name, op, row_id, old_row, new_row)
+    values (tg_table_name, tg_op, old.id::text, to_jsonb(old), to_jsonb(new));
+  else
+    insert into public.kovanano_audit (table_name, op, row_id, old_row)
+    values (tg_table_name, tg_op, old.id::text, to_jsonb(old));
+  end if;
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['kovanano_materials', 'kovanano_tanks', 'kovanano_tx', 'kovanano_settings'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
+    execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.kovanano_audit_row()', t || '_audit', t);
+  end loop;
+end $$;
+
+-- (dùng bên trong kovanano_rollback_to) Một bước cho một bảng, dựa trên thay đổi đầu tiên của
+-- từng dòng sau thời điểm `target`:
+--   drop_new = true : xóa các dòng được thêm sau `target` (lúc đó chưa có);
+--   drop_new = false: trả lại nội dung lúc `target` cho các dòng bị sửa/xóa sau đó.
+-- Dòng đã đúng như lúc `target` thì để nguyên. Trả về số dòng đã đổi.
+create or replace function public.kovanano_rollback_table(tbl text, target timestamptz, drop_new boolean)
+returns bigint language plpgsql volatile security definer set search_path = ''
+as $$
+declare
+  e record; cur jsonb; cols text; sets text; c bigint; n bigint := 0;
+  stamps constant text[] := array['updated_at', 'updated_by', 'inserted_at', 'created_by'];
+begin
+  select string_agg(quote_ident(a.attname), ', ' order by a.attnum),
+         string_agg(format('%1$I = excluded.%1$I', a.attname), ', ' order by a.attnum) filter (where a.attname <> 'id')
+    into cols, sets
+    from pg_catalog.pg_attribute a
+   where a.attrelid = format('public.%I', tbl)::regclass and a.attnum > 0 and not a.attisdropped;
+
+  for e in
+    select distinct on (a.row_id) a.row_id, a.op, a.old_row
+      from public.kovanano_audit a
+     where a.table_name = tbl and a.at > target
+     order by a.row_id, a.id
+  loop
+    if drop_new then
+      if e.op = 'INSERT' then
+        execute format('delete from public.%I where id::text = $1', tbl) using e.row_id;
+        get diagnostics c = row_count;
+        n := n + c;
+      end if;
+    elsif e.op <> 'INSERT' then  -- old_row của thay đổi đầu tiên = nội dung lúc `target`
+      execute format('select to_jsonb(t) from public.%I t where t.id::text = $1', tbl) into cur using e.row_id;
+      if cur is null or (cur - stamps) <> (e.old_row - stamps) then
+        execute format('insert into public.%1$I (%2$s) select %2$s from jsonb_populate_record(null::public.%1$I, $1) '
+                       || 'on conflict (id) do update set %3$s', tbl, cols, sets)
+          using e.old_row;
+        n := n + 1;
+      end if;
+    end if;
+  end loop;
+  return n;
+end $$;
+
+-- Đưa toàn bộ dữ liệu về đúng như lúc `target`: bỏ các dòng thêm sau thời điểm đó, trả lại
+-- nội dung cũ cho các dòng bị sửa hoặc xóa. Lần quay lại cũng được ghi nhật ký, nên lỡ chọn
+-- nhầm thời điểm thì quay lại tiếp về lúc ngay trước lần đó.
+--   select public.kovanano_rollback_to(now() - interval '30 minutes');
+--   select public.kovanano_rollback_to('2026-12-16 08:00+07');   -- giờ Việt Nam
+create or replace function public.kovanano_rollback_to(target timestamptz)
+returns text language plpgsql volatile security definer set search_path = ''
+as $$
+declare dx bigint; dt bigint; dm bigint; rm bigint; rt bigint; rx bigint; rs bigint;
+begin
+  if target is null or target >= now() then
+    raise exception 'Cần một thời điểm đã qua, ví dụ: select public.kovanano_rollback_to(now() - interval ''30 minutes'');';
+  end if;
+  -- Trang web vẫn đọc được nhưng phải chờ tới khi quay lại xong mới ghi tiếp.
+  lock table public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx, public.kovanano_settings in exclusive mode;
+
+  dx := public.kovanano_rollback_table('kovanano_tx', target, true);          -- 1) bỏ dòng thêm sau đó
+  dt := public.kovanano_rollback_table('kovanano_tanks', target, true);
+  dm := public.kovanano_rollback_table('kovanano_materials', target, true);
+  rm := public.kovanano_rollback_table('kovanano_materials', target, false);  -- 2) trả lại nội dung cũ
+  rt := public.kovanano_rollback_table('kovanano_tanks', target, false);
+  rx := public.kovanano_rollback_table('kovanano_tx', target, false);
+  rs := public.kovanano_rollback_table('kovanano_settings', target, false);
+
+  return format('Đã đưa dữ liệu về lúc %s (giờ Việt Nam): trả lại %s nguyên liệu, %s bồn, %s giao dịch%s; bỏ %s nguyên liệu, %s bồn, %s giao dịch thêm sau đó.',
+                to_char(target at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI:SS DD/MM/YYYY'),
+                rm, rt, rx, case when rs > 0 then ' và thông số dùng chung' else '' end, dm, dt, dx);
+end $$;
+
+revoke execute on function public.kovanano_audit_row(), public.kovanano_rollback_table(text, timestamptz, boolean),
+  public.kovanano_rollback_to(timestamptz) from public, anon, authenticated;
+
+-- -------------------------------------------------------------------------------------
+-- 5. Quyền truy cập: mở cho mọi người dùng trang web, không cần đăng nhập
+-- -------------------------------------------------------------------------------------
+alter table public.kovanano_materials enable row level security;
+alter table public.kovanano_tanks     enable row level security;
+alter table public.kovanano_tx        enable row level security;
+alter table public.kovanano_settings  enable row level security;
+alter table public.kovanano_audit     enable row level security;  -- không có chính sách → API không đọc/ghi được
+
+revoke all on public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx,
+  public.kovanano_settings, public.kovanano_audit from public, anon, authenticated;
+grant select, insert, update, delete on public.kovanano_materials, public.kovanano_tanks, public.kovanano_tx to anon, authenticated;
+grant select, update on public.kovanano_settings to anon, authenticated;
+
+-- Bỏ các chính sách theo tài khoản/vai trò của bản trước (nếu đã từng chạy).
+do $$
+declare t text; a text;
+begin
+  foreach t in array array['kovanano_materials', 'kovanano_tanks', 'kovanano_tx'] loop
+    foreach a in array array['read', 'insert', 'update', 'delete'] loop
+      execute format('drop policy if exists %I on public.%I', t || '_' || a, t);
+    end loop;
+  end loop;
+end $$;
+
+drop policy if exists kovanano_materials_open on public.kovanano_materials;
+create policy kovanano_materials_open on public.kovanano_materials for all to anon, authenticated using (true) with check (true);
+drop policy if exists kovanano_tanks_open on public.kovanano_tanks;
+create policy kovanano_tanks_open on public.kovanano_tanks for all to anon, authenticated using (true) with check (true);
+drop policy if exists kovanano_tx_open on public.kovanano_tx;
+create policy kovanano_tx_open on public.kovanano_tx for all to anon, authenticated using (true) with check (true);
+drop policy if exists kovanano_settings_read on public.kovanano_settings;
+create policy kovanano_settings_read on public.kovanano_settings for select to anon, authenticated using (true);
+drop policy if exists kovanano_settings_update on public.kovanano_settings;
+create policy kovanano_settings_update on public.kovanano_settings for update to anon, authenticated using (true) with check (true);
+
+-- -------------------------------------------------------------------------------------
+-- 6. View tồn hiện tại theo bồn (tính lại từ sổ giao dịch)
+--    Tồn = lần đo kiểm gần nhất + nạp − xuất ± điều chỉnh phát sinh sau lần đo đó.
+-- -------------------------------------------------------------------------------------
+create or replace view public.kovanano_tank_stock with (security_invoker = true) as
+with last_measure as (
+  select distinct on (x.tank_id) x.tank_id, x.id, x.ts, x.created_ms, x.measured_kg
+  from public.kovanano_tx x
+  where x.type = 'measure'
+  order by x.tank_id, x.ts desc, x.created_ms desc, x.id desc
+),
+movement as (
+  select x.tank_id,
+         sum(case x.type when 'refill' then abs(x.qty_kg) when 'usage' then -abs(x.qty_kg) else x.qty_kg end) as kg,
+         count(*) filter (where x.type = 'refill') as refills,
+         max(x.ts) filter (where x.type = 'refill') as last_refill_at
+  from public.kovanano_tx x
+  left join last_measure lm on lm.tank_id = x.tank_id
+  where x.type <> 'measure'
+    and (lm.tank_id is null or (x.ts, x.created_ms, x.id) > (lm.ts, lm.created_ms, lm.id))
+  group by x.tank_id
+)
+select t.id as tank_id, t.code, t.name, t.location,
+       t.material_id, m.code as material_code, m.name as material_name, m.density,
+       lm.ts as last_measure_at, lm.measured_kg as last_measure_kg,
+       mv.last_refill_at,
+       (lm.tank_id is not null or mv.tank_id is not null) as has_data,
+       round(coalesce(lm.measured_kg, 0) + coalesce(mv.kg, 0), 3) as balance_kg,
+       case when m.density > 0 then round((coalesce(lm.measured_kg, 0) + coalesce(mv.kg, 0)) / m.density, 3) end as balance_l
+from public.kovanano_tanks t
+left join public.kovanano_materials m on m.id = t.material_id
+left join last_measure lm on lm.tank_id = t.id
+left join movement mv on mv.tank_id = t.id;
+
+revoke all on public.kovanano_tank_stock from public, anon, authenticated;
+grant select on public.kovanano_tank_stock to anon, authenticated;
+
+-- -------------------------------------------------------------------------------------
+-- 7. Realtime: gửi thay đổi của các bảng tới ứng dụng
+-- -------------------------------------------------------------------------------------
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['kovanano_materials', 'kovanano_tanks', 'kovanano_tx', 'kovanano_settings'] loop
+      if not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
+
 commit;
 
--- Sau khi chạy xong: tạo tài khoản (Authentication → Users → Add user, hoặc đăng ký trên ứng dụng),
--- rồi cấp quyền quản trị cho tài khoản đầu tiên bằng lệnh:
---   select public.kovanano_grant('email-cua-ban@congty.vn', 'admin');
--- Các tài khoản sau đó được duyệt và phân quyền ngay trong ứng dụng (trang "Tài khoản & đồng bộ").
+-- Sau khi chạy xong: mở trang web là dùng được ngay, không cần tài khoản.
+-- Xem 50 thay đổi gần nhất (giờ Việt Nam):
+--   select at at time zone 'Asia/Ho_Chi_Minh' as luc, table_name, op, row_id,
+--          coalesce(new_row, old_row) ->> 'operator' as nguoi_ghi
+--   from public.kovanano_audit order by id desc limit 50;
+-- Đưa dữ liệu về đúng như 30 phút trước (lần quay lại cũng được ghi nhật ký):
+--   select public.kovanano_rollback_to(now() - interval '30 minutes');
+-- Hoặc về một giờ cụ thể (giờ Việt Nam):
+--   select public.kovanano_rollback_to('2026-12-16 08:00+07');

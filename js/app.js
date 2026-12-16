@@ -1,7 +1,7 @@
 /*
  * KovaNano — Khung ứng dụng: thanh bên, thanh trên, điều hướng theo hash (#/trang/tham-số?truy-vấn),
- * màn hình đăng nhập, trạng thái đồng bộ, xử lý các nút thao tác chung (data-action) theo quyền
- * và cập nhật giao diện khi dữ liệu thay đổi (trên máy hoặc từ máy khác qua Realtime).
+ * trạng thái kết nối dữ liệu chung, xử lý các nút thao tác chung (data-action) và cập nhật giao diện
+ * khi dữ liệu thay đổi (trên máy hoặc từ máy khác qua Realtime). Không cần đăng nhập: mở là vào thẳng.
  */
 (function () {
   'use strict';
@@ -27,19 +27,18 @@
       ['guide', '#/guide', 'book', 'Hướng dẫn & công thức'],
     ]],
     ['Hệ thống', [
-      ['account', '#/account', 'users', 'Tài khoản & đồng bộ'],
+      ['sync', '#/sync', 'cloud', 'Dữ liệu chung'],
       ['settings', '#/settings', 'settings', 'Cài đặt & dữ liệu'],
     ]],
   ];
-  const NAV_OF = { tank: 'tanks', cloud: 'account' };
+  const NAV_OF = { tank: 'tanks', account: 'sync', cloud: 'sync' };
   const THEME_KEY = 'kovanano.ui-theme';
-  /** Trạng thái kết nối cần màn hình đăng nhập/chờ thay cho ứng dụng; BUSY: đang kiểm tra/tải. */
-  const GATED = new Set(['signed-out', 'pending', 'error']);
+  /** Đang khởi động / đang tải dữ liệu chung → hiện vòng chờ thay cho trang. */
   const BUSY = new Set(['init', 'loading']);
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['calculator', 'guide']);
 
-  let appEl, viewEl, titleEl, gateEl;
+  let appEl, viewEl, titleEl;
   let cur = null; // { route, page, el }
   let lastDay = null;
   let lastPhase = null;
@@ -48,8 +47,7 @@
   function shell() {
     return html`
       <a class="skip-link" href="#view" data-action="skip">Bỏ qua tới nội dung chính</a>
-      <div id="gate" hidden></div>
-      <div class="app" id="app" hidden>
+      <div class="app" id="app">
         <aside class="sidebar" id="sidebar" aria-label="Thanh điều hướng">
           <div class="brand">
             <span class="brand-mark" aria-hidden="true">${icon('droplet')}</span>
@@ -71,7 +69,7 @@
               <div class="tb-sub"><time data-slot="clock"></time></div>
             </div>
             <div class="tb-actions">
-              <a class="sync-pill" href="#/account" data-slot="sync"></a>
+              <a class="sync-pill" href="#/sync" data-slot="sync"></a>
               <span class="tb-sep" aria-hidden="true"></span>
               <div class="tb-quick" role="group" aria-label="Ghi nhanh giao dịch">
                 <button type="button" class="btn btn-primary" data-action="refill" aria-label="Ghi phiếu nạp">${icon('refill')}<span class="lbl">Nạp</span></button>
@@ -79,9 +77,9 @@
                 <button type="button" class="btn" data-action="measure" aria-label="Ghi kết quả đo mức">${icon('measure')}<span class="lbl">Đo mức</span></button>
               </div>
               <button type="button" class="btn btn-ghost btn-icon" data-action="theme" data-slot="theme-btn" aria-label="Chuyển giao diện sáng">${icon('sun')}</button>
-              <a class="user-btn" href="#/account" data-slot="user" aria-label="Tài khoản & đồng bộ">${icon('user')}</a>
             </div>
           </header>
+          <div class="conn-slot" data-slot="conn"></div>
           <main id="view" class="view" tabindex="-1"><div class="loading">Đang tải dữ liệu…</div></main>
         </div>
       </div>`;
@@ -127,11 +125,36 @@
     render: () => html`<section class="card">${KN.ui.empty('Không tìm thấy trang', 'Đường dẫn không đúng.', html`<a class="btn" href="#/">${icon('arrowLeft')}Về Tổng quan</a>`)}</section>`,
   };
 
-  /** Chưa vẽ trang khi đang ở màn hình đăng nhập hoặc đang tải dữ liệu chung. */
-  const gated = () => GATED.has(KN.cloud.state.phase) || BUSY.has(KN.cloud.state.phase);
+  /** Có dữ liệu để vẽ trang (dữ liệu chung đã tải, hoặc đang dùng dữ liệu trên máy). */
+  const ready = () => KN.cloud.state.phase === 'online' || KN.cloud.state.phase === 'local';
+
+  /** Đang tải / mất kết nối: vòng chờ hoặc thẻ báo lỗi (có nút Thử lại) thay cho trang. */
+  function drawState(cs) {
+    if (cur && cur.page.unmount) { try { cur.page.unmount(cur.el); } catch (e) { console.error(e); } }
+    cur = null;
+    setKiosk(false);
+    if (cs.phase === 'error') {
+      titleEl.textContent = 'Mất kết nối';
+      document.title = 'Mất kết nối · KovaNano — Quản lý bồn nguyên liệu';
+      viewEl.innerHTML = String(html`
+        <section class="card state-card" role="alert">
+          <span class="state-ic tone-critical">${icon(cs.errorKind === 'config' ? 'alert' : 'cloudOff')}</span>
+          <h2>Không kết nối được dữ liệu chung</h2>
+          <p>${cs.error || 'Lỗi không xác định.'}</p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" data-action="sync-retry">${icon('refresh')}Thử lại</button>
+            <button type="button" class="btn" data-action="use-local">${icon('hardDrive')}Dùng tạm dữ liệu trên máy này</button>
+          </div>
+          <p class="muted small">Dữ liệu trên máy này là bản riêng của trình duyệt, không chia sẻ với máy khác. Trang tự kết nối lại khi có mạng.</p>
+        </section>`);
+    } else {
+      titleEl.textContent = 'KovaNano';
+      viewEl.innerHTML = String(html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span><div>${cs.phase === 'init' ? 'Đang khởi động…' : 'Đang tải dữ liệu chung…'}</div></div>`);
+    }
+  }
 
   function render(opts = {}) {
-    if (gated()) return;
+    if (!ready()) { drawState(KN.cloud.state); return; }
     const route = parseRoute();
     const page = KN.pages[route.name] || NOT_FOUND;
     if (route.name !== 'monitor') setKiosk(false);
@@ -177,7 +200,7 @@
       scheduled = false;
       const evts = pending;
       pending = [];
-      if (!appEl || gated()) return;
+      if (!appEl || !ready()) return;
       refreshChrome();
       if (!cur) return;
       const full = evts.some((e) => e.type === 'reset'
@@ -193,45 +216,56 @@
     });
   }
 
-  /* ---------------- Phần chung: tên nhà máy, số bồn cần chú ý, đồng bộ, tài khoản ---------------- */
+  /* ---------------- Phần chung: tên nhà máy, số bồn cần chú ý, trạng thái kết nối ---------------- */
+  function connBanner(cs) {
+    if (cs.phase !== 'local') return '';
+    if (cs.fallback === 'schema') {
+      return html`<div class="banner tone-warning" role="status">${icon('database')}<div><strong>Chưa có cơ sở dữ liệu chung trên Supabase.</strong> Đang dùng dữ liệu riêng trên máy này — số liệu nhập lúc này chưa chia sẻ cho máy khác.</div><a class="btn btn-sm" href="#/sync">Cách cài đặt</a></div>`;
+    }
+    if (cs.fallback === 'user') {
+      return html`<div class="banner tone-info" role="status">${icon('hardDrive')}<div><strong>Đang dùng dữ liệu riêng trên máy này</strong> (không đồng bộ với máy khác).</div><button type="button" class="btn btn-sm" data-action="sync-retry">${icon('refresh')}Kết nối lại dữ liệu chung</button></div>`;
+    }
+    if (cs.fallback === 'nolib') {
+      return html`<div class="banner tone-warning" role="status">${icon('alert')}<div><strong>Không tải được thư viện kết nối Supabase</strong> (js/vendor/supabase.js) — đang dùng dữ liệu riêng trên máy này. Tải lại trang khi có mạng.</div></div>`;
+    }
+    return '';
+  }
+
   function refreshSync() {
     if (!appEl) return;
     const cs = KN.cloud.state;
-    const shared = KN.store.shared;
     const pill = appEl.querySelector('[data-slot="sync"]');
     if (pill) {
       let cls = '', ic = 'hardDrive', text = 'Trên máy này';
-      let title = 'Dữ liệu chỉ lưu trên trình duyệt này. Bấm để đăng nhập và dùng dữ liệu chung.';
-      if (shared) {
+      let title = 'Đang dùng dữ liệu riêng trên trình duyệt này (không đồng bộ). Bấm để xem chi tiết.';
+      if (cs.phase === 'online') {
         if (cs.saving) { cls = 'is-saving'; ic = 'cloudUp'; text = 'Đang lưu…'; title = 'Đang ghi thay đổi lên máy chủ PostgreSQL.'; }
         else if (cs.realtime === 'live') { cls = 'is-live'; ic = 'cloud'; text = 'Trực tuyến'; title = 'Đang đồng bộ tức thì với dữ liệu chung (PostgreSQL).'; }
         else if (cs.realtime === 'connecting') { cls = 'is-down'; ic = 'cloud'; text = 'Đang kết nối…'; title = 'Đang kết nối kênh cập nhật tức thì.'; }
         else { cls = 'is-down'; ic = 'cloudOff'; text = 'Mất kết nối'; title = 'Mất kết nối cập nhật tức thì — số liệu có thể chưa mới nhất. Bấm để xem chi tiết.'; }
+      } else if (BUSY.has(cs.phase)) {
+        cls = 'is-saving'; ic = 'cloud'; text = 'Đang kết nối…'; title = 'Đang tải dữ liệu chung từ máy chủ PostgreSQL.';
+      } else if (cs.phase === 'error') {
+        cls = 'is-down'; ic = 'cloudOff'; text = 'Mất kết nối'; title = cs.error || 'Không kết nối được dữ liệu chung.';
+      } else if (cs.fallback === 'schema' || cs.fallback === 'nolib') {
+        cls = 'is-down'; title = 'Chưa kết nối được dữ liệu chung — đang dùng dữ liệu riêng trên máy này. Bấm để xem hướng dẫn.';
       }
       pill.className = 'sync-pill' + (cls ? ' ' + cls : '');
       pill.innerHTML = String(html`<span class="sync-dot" aria-hidden="true"></span>${icon(ic)}<span class="lbl">${text}</span>`);
       pill.title = title;
       pill.setAttribute('aria-label', `${text}. ${title}`);
     }
-    const ub = appEl.querySelector('[data-slot="user"]');
-    if (ub) {
-      const role = KN.ui.ROLE_UI[cs.role];
-      if (shared && cs.user) {
-        const name = cs.name || cs.user.email || '?';
-        ub.textContent = name.trim().charAt(0).toUpperCase() || '?';
-        ub.setAttribute('aria-label', `Tài khoản: ${name}${role ? ` (${role[1]})` : ''}`);
-      } else {
-        ub.innerHTML = String(icon('user'));
-        ub.setAttribute('aria-label', 'Tài khoản & đồng bộ');
-      }
-      ub.title = ub.getAttribute('aria-label');
-    }
+    const conn = appEl.querySelector('[data-slot="conn"]');
+    if (conn) conn.innerHTML = String(connBanner(cs));
+    // Chưa có dữ liệu (đang tải / mất kết nối) → ẩn nút ghi nhanh để không ghi nhầm vào dữ liệu trên máy
+    appEl.querySelectorAll('.tb-quick, .tb-sep').forEach((el) => { el.hidden = !ready(); });
     const foot = appEl.querySelector('[data-slot="storage"]');
     if (foot) {
       const s = KN.store.settings;
-      if (shared && cs.user) {
-        const role = KN.ui.ROLE_UI[cs.role];
-        foot.innerHTML = String(html`${icon('cloud')}<span><strong>${cs.name || cs.user.email}</strong>${role ? ` · ${role[1]}` : ''}<br>Dữ liệu chung · PostgreSQL${cs.lastSync ? html`<br>Tải lúc ${fmt.dtShort(cs.lastSync)}` : ''}</span>`);
+      if (KN.store.shared) {
+        foot.innerHTML = String(html`${icon('cloud')}<span><strong>Dữ liệu chung</strong> · PostgreSQL${cs.lastSync ? html`<br>Tải lúc ${fmt.dtShort(cs.lastSync)}` : ''}</span>`);
+      } else if (!ready()) {
+        foot.innerHTML = String(html`${icon(cs.phase === 'error' ? 'cloudOff' : 'cloud')}<span>${cs.phase === 'error' ? 'Chưa kết nối được dữ liệu chung' : 'Đang kết nối dữ liệu chung…'}</span>`);
       } else {
         const where = { idb: 'Lưu trên trình duyệt này', ls: 'Lưu trên trình duyệt (localStorage)', memory: 'Không lưu được — dữ liệu tạm' }[KN.storageMode] || 'Lưu trên trình duyệt này';
         foot.innerHTML = String(html`${icon(KN.storageMode === 'memory' ? 'alert' : 'hardDrive')}<span>${where}<br>${s.lastBackupAt ? `Sao lưu: ${fmt.dtShort(s.lastBackupAt)}` : 'Chưa sao lưu'}</span>`);
@@ -247,7 +281,7 @@
     if (plant) plant.textContent = s.plantName || 'KovaNano';
     const now = Date.now();
     let attn = 0, crit = 0;
-    for (const t of st.tanks()) {
+    for (const t of ready() ? st.tanks() : []) {
       const m = st.metrics(t.id, now);
       if (!m) continue;
       if (['reorder', 'low', 'critical', 'empty', 'over'].includes(m.status)) attn++;
@@ -264,42 +298,13 @@
     refreshSync();
   }
 
-  /* ---------------- Màn hình đăng nhập ↔ ứng dụng ---------------- */
-  function applyGate() {
-    const cs = KN.cloud.state;
-    // Đang ở màn hình đăng nhập mà chuyển sang "đang tải" → giữ màn hình đó (hiện vòng chờ)
-    if (GATED.has(cs.phase) || (BUSY.has(cs.phase) && !gateEl.hidden)) {
-      setKiosk(false);
-      closeNav();
-      if (cur && cur.page.unmount) { try { cur.page.unmount(cur.el); } catch (e) { console.error(e); } }
-      cur = null;
-      appEl.hidden = true;
-      gateEl.hidden = false;
-      KN.gate.render(gateEl, cs);
-      document.title = 'Đăng nhập · KovaNano — Quản lý bồn nguyên liệu';
-      return;
-    }
-    const wasGated = !gateEl.hidden;
-    gateEl.hidden = true;
-    gateEl.replaceChildren();
-    appEl.hidden = false;
-    refreshChrome();
-    if (BUSY.has(cs.phase)) {
-      if (cur && cur.page.unmount) { try { cur.page.unmount(cur.el); } catch (e) { console.error(e); } }
-      cur = null;
-      viewEl.innerHTML = String(html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span><div>${cs.phase === 'init' ? 'Đang tải dữ liệu…' : 'Đang tải dữ liệu chung…'}</div></div>`);
-      return;
-    }
-    render({ initial: !wasGated });
-  }
-
+  /* ---------------- Trạng thái kết nối ---------------- */
   function onCloud(cs) {
     if (!appEl) return;
     if (cs.phase !== lastPhase) {
       lastPhase = cs.phase;
-      applyGate();
-    } else if (!gateEl.hidden) {
-      KN.gate.render(gateEl, cs);
+      refreshChrome();
+      render({ initial: true });
     } else {
       refreshSync();
     }
@@ -314,7 +319,7 @@
     }
     // Sang ngày mới (theo giờ bắt đầu ngày sản xuất) → vẽ lại để "hôm nay" và trung bình được cập nhật
     const day = KN.store.keyOf()(Date.now());
-    if (lastDay && day !== lastDay && !document.querySelector('dialog[open]') && !gated()) { refreshChrome(); render({ keepScroll: true }); }
+    if (lastDay && day !== lastDay && !document.querySelector('dialog[open]') && ready()) { refreshChrome(); render({ keepScroll: true }); }
     lastDay = day;
   }
 
@@ -347,10 +352,6 @@
     const st = KN.store;
     const x = st.txAll().find((t) => t.id === id);
     if (!x) return;
-    if (!KN.canDeleteTx(x)) {
-      toast('warning', 'Bạn không có quyền xóa giao dịch này. Tài khoản vận hành chỉ xóa được giao dịch do chính mình ghi trong 24 giờ.', 6500);
-      return;
-    }
     const t = st.tank(x.tankId);
     const r = st.rowIndex().get(id);
     const block = st.checkDelete([id]);
@@ -362,7 +363,7 @@
     const ok = await confirmBox({
       title: 'Xóa giao dịch?',
       message: html`<p><strong>${KN.ui.txLabel(x.type)}</strong> · bồn ${t ? t.code : '?'} · ${fmt.dt(x.ts)} · ${x.type === 'measure' && r && r.opening ? fmt.kg(qty) : fmt.signed(qty, 'kg')}</p>
-        <p>Tồn của bồn sau thời điểm này sẽ được tính lại${st.shared ? ' trên mọi máy' : ''}. Không thể hoàn tác.</p>`,
+        <p>Tồn của bồn sau thời điểm này sẽ được tính lại${st.shared ? ' trên mọi máy. Xóa nhầm thì chỉ lấy lại được bằng lệnh trên Supabase (xem trang Dữ liệu chung).' : '. Không thể hoàn tác.'}</p>`,
       confirmText: 'Xóa giao dịch',
       danger: true,
     });
@@ -394,30 +395,17 @@
     }
   }
 
-  async function signOut() {
-    const ok = await confirmBox({
-      title: 'Đăng xuất?',
-      message: html`<p>Bạn sẽ quay lại màn hình đăng nhập. Dữ liệu chung vẫn an toàn trên máy chủ.</p>`,
-      confirmText: 'Đăng xuất',
-    });
-    if (!ok) return;
-    try { await KN.cloud.signOut(); } catch (e) { toast('critical', e.message); }
-  }
-
-  const denied = (text) => toast('warning', text, 5500);
-
   function onAction(e) {
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
     const a = el.dataset.action;
     const F = KN.forms;
+    if (!ready() && /^(refill|usage|measure|adjust|tank-|material-|barem|tx-delete|backup|legacy-)/.test(a)) return;
     switch (a) {
       case 'refill': case 'usage': case 'measure': case 'adjust':
-        if (!KN.can('write')) { denied('Tài khoản chỉ xem không ghi được giao dịch. Nhờ quản trị viên cấp quyền Vận hành.'); break; }
         F.openTx(a, el.dataset.tank || (cur && cur.route.name === 'tank' ? cur.route.param : ''));
         break;
       case 'tank-new': case 'tank-edit': case 'material-new': case 'material-edit':
-        if (!KN.can('admin')) { denied('Chỉ quản trị viên được sửa cấu hình bồn và nguyên liệu.'); break; }
         if (a === 'tank-new') F.openTank();
         else if (a === 'tank-edit') F.openTank(el.dataset.tank);
         else if (a === 'material-new') F.openMaterial();
@@ -429,9 +417,8 @@
       case 'legacy-import': legacyImport(); break;
       case 'legacy-dismiss': KN.store.saveSettings({ legacyDismissed: true }); break;
       case 'theme': applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); break;
-      case 'go-online': KN.cloud.goOnline().catch((err) => toast('critical', err.message)); break;
+      case 'sync-retry': el.disabled = true; KN.cloud.retry().finally(() => { el.disabled = false; }); break;
       case 'use-local': KN.cloud.useLocal().catch((err) => toast('critical', err.message)); break;
-      case 'sign-out': signOut(); break;
       case 'sync-refresh':
         el.disabled = true;
         KN.store.refreshShared()
@@ -453,7 +440,6 @@
     appEl = document.getElementById('app');
     viewEl = document.getElementById('view');
     titleEl = document.getElementById('page-title');
-    gateEl = document.getElementById('gate');
     applyTheme(savedTheme());
 
     document.addEventListener('click', onAction);
@@ -467,7 +453,6 @@
       KN.storageMode = await KN.store.init();
     } catch (e) {
       console.error(e);
-      appEl.hidden = false;
       viewEl.innerHTML = html`<section class="card"><div class="callout tone-critical">${icon('octagon')}<div><strong>Không mở được dữ liệu.</strong> ${e.message}<br>Hãy thử tải lại trang hoặc dùng trình duyệt khác (Chrome, Edge, Firefox bản mới).</div></div></section>`;
       return;
     }
@@ -481,9 +466,12 @@
       KN.store.refreshShared().catch((error) => toast('warning', error.message));
     });
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.documentElement.classList.remove('kiosk'); });
+    // Có mạng trở lại → tự kết nối lại dữ liệu chung
+    window.addEventListener('online', () => { if (KN.cloud.state.phase === 'error') KN.cloud.retry(); });
 
     lastPhase = KN.cloud.state.phase;
-    applyGate();
+    refreshChrome();
+    render({ initial: true });
     try {
       await KN.cloud.init();
     } catch (e) {

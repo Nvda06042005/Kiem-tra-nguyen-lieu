@@ -20,6 +20,7 @@
     const st = KN.store;
     const s = st.settings;
     const out = [];
+    if (KN.sharedSetup && KN.sharedSetup.isEmpty()) out.push(KN.sharedSetup.card());
     if (KN.storageMode === 'memory') {
       out.push(html`<div class="banner tone-critical">${icon('octagon')}<div><strong>Trình duyệt không cho phép lưu dữ liệu.</strong> Dữ liệu sẽ mất khi đóng trang. Hãy tắt chế độ ẩn danh hoặc dùng trình duyệt khác.</div></div>`);
     }
@@ -73,6 +74,7 @@
     const list = all
       .filter((m) => ATTN.has(m.status) || (m.daysLeft != null && Number.isFinite(m.daysLeft) && m.daysLeft <= s.forecastWarnDays))
       .sort((a, b) => b.info.rank - a.info.rank || (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9));
+    if (!all.length) return empty('Chưa có bồn nào', 'Khởi tạo kho dữ liệu hoặc thêm bồn ở mục Bồn chứa.');
     if (!list.length) return html`<div class="all-good">${icon('check')}<div><strong>Tất cả bồn ở mức an toàn.</strong><p class="muted">Không có bồn dưới ngưỡng hay sắp hết trong ${s.forecastWarnDays} ngày tới.</p></div></div>`;
     return html`<ul class="alert-list">${list.slice(0, 8).map((m) => html`
       <li class="alert-row">

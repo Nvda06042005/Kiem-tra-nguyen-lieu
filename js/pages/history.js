@@ -33,7 +33,7 @@
     return { rows: out, from, to };
   }
 
-  const delBtn = (x) => (KN.canDeleteTx(x) ? html`<button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${x.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch lúc ${fmt.dt(x.ts)}</span></button>` : '');
+  const delBtn = (x) => html`<button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${x.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch lúc ${fmt.dt(x.ts)}</span></button>`;
   const more = (shown, total) => (total > shown
     ? html`<div class="more-row"><span class="muted">Đang hiển thị ${fmt.n(shown, 0)}/${fmt.n(total, 0)} dòng.</span><button type="button" class="btn btn-sm" data-act="more">Hiển thị thêm ${Math.min(PAGE, total - shown)} dòng</button></div>`
     : '');

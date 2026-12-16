@@ -1,14 +1,17 @@
 /*
- * KovaNano — Kết nối Supabase (PostgreSQL): đăng nhập, vai trò, đọc/ghi các bảng, Realtime.
+ * KovaNano — Kết nối Supabase (PostgreSQL): đọc/ghi các bảng dùng chung và nhận thay đổi tức thì (Realtime).
+ * Không cần đăng nhập: trang dùng khóa công khai (vai trò anon); quyền đọc/ghi do chính sách trên PostgreSQL
+ * quyết định; mọi lần thêm/sửa/xóa được ghi vào bảng kovanano_audit để có thể quay dữ liệu về thời điểm trước
+ * (select public.kovanano_rollback_to(…) trong SQL Editor).
  *
  * Trạng thái (KN.cloud.state.phase):
- *   init        đang kiểm tra phiên đăng nhập
- *   signed-out  chưa đăng nhập → hiện màn hình đăng nhập
- *   local       người dùng chọn làm việc trên máy này (không đồng bộ)
- *   loading     đang tải dữ liệu chung
- *   pending     đã đăng nhập nhưng chưa được quản trị viên cấp quyền
- *   online      đang làm việc với dữ liệu chung (PostgreSQL), nhận cập nhật tức thì
- *   error       không tải được dữ liệu chung (mạng, cơ sở dữ liệu chưa cài…)
+ *   init      đang khởi động
+ *   loading   đang tải dữ liệu chung
+ *   online    đang làm việc với dữ liệu chung (PostgreSQL), nhận cập nhật tức thì
+ *   local     dùng dữ liệu riêng trên máy này — state.fallback cho biết vì sao:
+ *               'schema' máy chủ chưa cài bảng (chưa chạy file SQL), 'nolib' không tải được supabase-js,
+ *               'user' người dùng chọn tạm làm việc trên máy khi mất kết nối
+ *   error     không kết nối được máy chủ (mạng, khóa sai…) → hiện nút Thử lại
  */
 (function () {
   'use strict';
@@ -18,24 +21,16 @@
 
   const CONFIG = {
     url: 'https://zoiuwdhntcnhzhpmtrld.supabase.co',
-    key: 'sb_publishable_7JESTGADmg6OgEgH1nAbqw_6OOOBhSc', // khóa công khai — quyền thật do RLS trên PostgreSQL quyết định
+    key: 'sb_publishable_7JESTGADmg6OgEgH1nAbqw_6OOOBhSc', // khóa công khai — quyền thật do chính sách trên PostgreSQL quyết định
   };
-  const MODE_KEY = 'kovanano.mode';
   const MIGRATION = 'supabase/migrations/20261216000000_relational_schema.sql';
-  const ROLES = {
-    admin: { label: 'Quản trị', desc: 'Toàn quyền: bồn, nguyên liệu, cài đặt, tài khoản' },
-    operator: { label: 'Vận hành', desc: 'Ghi nạp, xuất dùng, đo kiểm, điều chỉnh' },
-    viewer: { label: 'Chỉ xem', desc: 'Xem số liệu, báo cáo, màn hình giám sát' },
-  };
 
   let sb = null;
-  const state = { phase: 'init', user: null, role: null, name: '', realtime: 'off', saving: 0, lastSync: null, error: null, available: false };
+  const state = { phase: 'init', fallback: '', realtime: 'off', saving: 0, lastSync: null, error: null, errorKind: '', available: false };
   const listeners = new Set();
-  const mine = new Set(); // giao dịch do máy này ghi trong phiên (để biết được phép xóa)
 
   function set(patch) {
     Object.assign(state, patch);
-    document.documentElement.dataset.role = KN.store && KN.store.shared ? state.role || 'viewer' : 'local';
     listeners.forEach((fn) => { try { fn(state); } catch (e) { console.error(e); } });
   }
 
@@ -47,20 +42,21 @@
     let text = msg;
     let kind = '';
     if (['PGRST205', 'PGRST204', 'PGRST202', '42P01', '42703', '42883'].includes(code) || /schema cache/i.test(msg)) {
-      // bảng / cột / hàm chưa có: chưa chạy migration (hoặc mới chạy bản cũ)
+      // bảng / cột / hàm chưa có: chưa chạy file SQL (hoặc mới chạy bản cũ)
       kind = 'schema';
-      text = `Cơ sở dữ liệu trên Supabase chưa được cài đặt đầy đủ. Mở SQL Editor của dự án và chạy file ${MIGRATION}.`;
+      text = `Cơ sở dữ liệu trên Supabase chưa được cài đặt. Mở SQL Editor của dự án và chạy file ${MIGRATION}.`;
     } else if (code === '42501' || /row-level security|permission denied/i.test(msg)) {
-      text = /[À-ỹ]/.test(msg) ? msg : 'Tài khoản của bạn không có quyền thực hiện thao tác này.';
+      kind = 'schema';
+      text = `Máy chủ chưa mở quyền đọc/ghi cho trang web. Mở SQL Editor của Supabase và chạy lại file ${MIGRATION}.`;
+    } else if (/Invalid API key|No API key|apikey/i.test(msg) || code === 'PGRST301' || code === 'PGRST303') {
+      kind = 'config';
+      text = 'Khóa kết nối Supabase không hợp lệ (đã đổi hoặc bị thu hồi). Cập nhật CONFIG.key trong js/cloud.js bằng khóa “publishable” mới.';
     } else if (code === '23505') {
       text = 'Mã này đã có trong dữ liệu chung (có thể máy khác vừa thêm). Hãy tải lại dữ liệu và kiểm tra.';
     } else if (code === '23503') {
       text = 'Bồn hoặc nguyên liệu liên quan không còn trong dữ liệu chung (có thể máy khác vừa xóa). Hãy tải lại dữ liệu.';
     } else if (code === '23514') {
       text = /violates check constraint/i.test(msg) ? 'Dữ liệu không hợp lệ theo ràng buộc của cơ sở dữ liệu (' + msg + ').' : msg;
-    } else if (code === 'PGRST301' || code === 'PGRST303' || /JWT|jwt expired/i.test(msg)) {
-      kind = 'auth';
-      text = 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.';
     } else if (/Failed to fetch|NetworkError|Load failed|network|fetch failed/i.test(msg)) {
       kind = 'network';
       text = 'Không kết nối được máy chủ dữ liệu. Kiểm tra mạng rồi thử lại.';
@@ -70,18 +66,6 @@
     err.kind = kind;
     err.kn = true;
     return err;
-  }
-  function authError(e) {
-    const code = (e && (e.code || e.error_code)) || '';
-    const msg = (e && e.message) || '';
-    if (code === 'invalid_credentials' || /Invalid login credentials/i.test(msg)) return new Error('Email hoặc mật khẩu không đúng.');
-    if (code === 'email_not_confirmed' || /Email not confirmed/i.test(msg)) return new Error('Email chưa được xác nhận. Mở thư xác nhận đã gửi tới hộp thư này, bấm liên kết rồi đăng nhập lại.');
-    if (code === 'user_already_exists' || /already registered/i.test(msg)) return new Error('Email này đã có tài khoản. Hãy đăng nhập.');
-    if (code === 'weak_password' || /Password should be/i.test(msg)) return new Error('Mật khẩu quá yếu: cần ít nhất 6 ký tự (nên dùng 8 ký tự trở lên, có chữ và số).');
-    if (code === 'signup_disabled' || /Signups not allowed/i.test(msg)) return new Error('Máy chủ đang tắt chức năng tự đăng ký. Nhờ quản trị viên tạo tài khoản cho bạn.');
-    if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || /rate limit/i.test(msg)) return new Error('Thao tác quá nhiều lần. Hãy đợi vài phút rồi thử lại.');
-    if (code === 'validation_failed' || /invalid format|valid email/i.test(msg)) return new Error('Email không hợp lệ.');
-    return mapError(e);
   }
   const check = (r) => {
     if (r.error) throw mapError(r.error);
@@ -127,32 +111,17 @@
     let steps = 0;
     set({ saving: state.saving + 1 });
     try {
-      const remove = async (table, ids, denied) => {
-        for (const part of chunks(ids, 150)) {
-          const data = check(await sb.from(table).delete().in('id', part).select('id'));
-          if ((data || []).length < part.length) {
-            const err = new Error(denied);
-            err.kn = true;
-            err.code = '42501';
-            throw err;
-          }
-          steps++;
-        }
-      };
-      await remove(T.tx, p.tx.delete, 'Không xóa được giao dịch. Tài khoản vận hành chỉ xóa được giao dịch do chính mình ghi trong 24 giờ; các trường hợp khác cần quản trị viên.');
-      await remove(T.tanks, p.tanks.delete, 'Chỉ quản trị viên mới xóa được bồn.');
-      await remove(T.materials, p.materials.delete, 'Chỉ quản trị viên mới xóa được nguyên liệu.');
+      // Xóa: dòng đã bị máy khác xóa trước thì coi như xong.
+      for (const [table, ids] of [[T.tx, p.tx.delete], [T.tanks, p.tanks.delete], [T.materials, p.materials.delete]]) {
+        for (const part of chunks(ids, 150)) { check(await sb.from(table).delete().in('id', part)); steps++; }
+      }
       for (const part of chunks([...p.materials.insert, ...p.materials.update].map(M.materialToRow), 500)) { check(await sb.from(T.materials).upsert(part)); steps++; }
       for (const part of chunks([...p.tanks.insert, ...p.tanks.update].map(M.tankToRow), 500)) { check(await sb.from(T.tanks).upsert(part)); steps++; }
-      for (const part of chunks(p.tx.insert.map(M.txToRow), 500)) {
-        check(await sb.from(T.tx).insert(part));
-        part.forEach((r) => mine.add(r.id));
-        steps++;
-      }
+      for (const part of chunks(p.tx.insert.map(M.txToRow), 500)) { check(await sb.from(T.tx).insert(part)); steps++; }
       for (const part of chunks(p.tx.update.map(M.txToRow), 500)) { check(await sb.from(T.tx).upsert(part)); steps++; }
       if (p.settings) {
         const data = check(await sb.from(T.settings).update({ data: p.settings }).eq('id', 1).select('id'));
-        if (!data || !data.length) { const err = new Error('Chỉ quản trị viên mới đổi được thông số dùng chung.'); err.kn = true; throw err; }
+        if (!data || !data.length) throw mapError({ code: 'PGRST205', message: 'kovanano_settings: thiếu dòng id = 1' });
         steps++;
       }
       set({ lastSync: Date.now() });
@@ -207,169 +176,50 @@
 
   const adapter = { load, apply, watch };
 
-  /* ---------------- Đăng nhập & phiên ---------------- */
-  function rememberMode(mode) {
-    try { if (mode) localStorage.setItem(MODE_KEY, mode); else localStorage.removeItem(MODE_KEY); } catch { /* bỏ qua */ }
-  }
-  function preferLocal() {
-    try { return localStorage.getItem(MODE_KEY) === 'local'; } catch { return false; }
-  }
-  const nameOf = (user) => (user && ((user.user_metadata && user.user_metadata.display_name) || (user.email || '').split('@')[0])) || '';
-
-  async function enter(session) {
-    set({ phase: 'loading', user: session.user, name: nameOf(session.user), error: null, role: null });
+  /* ---------------- Kết nối ---------------- */
+  /** Mở thẳng dữ liệu chung. Máy chủ chưa cài bảng → dùng dữ liệu trên máy (kèm hướng dẫn); lỗi mạng → Thử lại. */
+  async function connect() {
+    if (!sb) return;
+    set({ phase: 'loading', error: null, errorKind: '' });
     try {
-      const me = check(await sb.from('kovanano_members').select('role, display_name').eq('user_id', session.user.id).maybeSingle());
-      if (!me) {
-        if (KN.store.shared) await KN.store.closeShared();
-        set({ phase: 'pending', role: null });
-        return;
-      }
-      set({ role: me.role, name: me.display_name || nameOf(session.user) });
       await KN.store.openShared(adapter);
-      rememberMode('cloud');
-      set({ phase: 'online' });
+      set({ phase: 'online', fallback: '' });
     } catch (e) {
       const err = mapError(e);
-      set({ phase: 'error', error: err.message, errorKind: err.kind });
-    }
-  }
-
-  /** Lỗi Supabase gắn vào địa chỉ khi mở liên kết xác nhận email (vd. #error_code=otp_expired). */
-  function authLinkError() {
-    const p = new URLSearchParams((location.hash || '').replace(/^#/, ''));
-    const desc = p.get('error_description');
-    if (!desc && !p.get('error')) return null;
-    if (p.get('error_code') === 'otp_expired' || /expired|invalid/i.test(desc || '')) {
-      return 'Liên kết xác nhận email đã hết hạn hoặc đã được dùng. Hãy đăng nhập; nếu chưa xác nhận được, đăng ký lại cùng email để nhận thư mới.';
-    }
-    return `Không xác nhận được liên kết trong email (${desc || p.get('error')}).`;
-  }
-  /** Xóa mã đăng nhập/lỗi khỏi thanh địa chỉ sau khi supabase-js đã đọc. */
-  function cleanAuthHash() {
-    if (/(^|[#&])(access_token|refresh_token|error_description|error_code)=/.test(location.hash || '')) {
-      history.replaceState(null, '', location.pathname + location.search + '#/');
+      console.warn('Không mở được dữ liệu chung:', err.message);
+      if (err.kind === 'schema') set({ phase: 'local', fallback: 'schema', error: err.message, errorKind: err.kind });
+      else set({ phase: 'error', error: err.message, errorKind: err.kind });
     }
   }
 
   async function init() {
+    try { // dọn dữ liệu của bản có đăng nhập trước đây (phiên đăng nhập, chế độ đã chọn)
+      localStorage.removeItem('kovanano-auth');
+      localStorage.removeItem('kovanano.mode');
+    } catch { /* bỏ qua */ }
     if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-      set({ phase: 'local', available: false });
+      set({ phase: 'local', fallback: 'nolib', available: false });
       return;
     }
-    const linkError = authLinkError();
     sb = window.supabase.createClient(CONFIG.url, CONFIG.key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'kovanano-auth' },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       realtime: { params: { eventsPerSecond: 20 } },
     });
     set({ available: true });
-    sb.auth.onAuthStateChange((event) => {
-      // Không gọi Supabase trực tiếp trong callback (khuyến cáo của supabase-js) → đẩy sang lượt sau.
-      if (event === 'SIGNED_OUT' && state.phase !== 'signed-out' && state.phase !== 'local') {
-        setTimeout(async () => {
-          await KN.store.closeShared();
-          set({ phase: preferLocal() ? 'local' : 'signed-out', user: null, role: null });
-        }, 0);
-      }
-    });
-    let session = null;
-    try {
-      ({ data: { session } } = await sb.auth.getSession());
-    } catch (e) { console.warn(e); }
-    cleanAuthHash();
-    if (session) await enter(session);
-    else if (linkError) set({ phase: 'signed-out', notice: linkError });
-    else set({ phase: preferLocal() ? 'local' : 'signed-out' });
+    await connect();
   }
 
-  async function signIn(email, password) {
-    const { data, error } = await sb.auth.signInWithPassword({ email: String(email).trim(), password });
-    if (error) throw authError(error);
-    await enter(data.session);
-  }
-
-  async function signUp(email, password, displayName) {
-    const redirect = /^https?:/.test(location.protocol) ? location.origin + location.pathname : undefined;
-    const { data, error } = await sb.auth.signUp({
-      email: String(email).trim(),
-      password,
-      options: { data: { display_name: String(displayName || '').trim() }, emailRedirectTo: redirect },
-    });
-    if (error) throw authError(error);
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      throw new Error('Email này đã có tài khoản. Hãy đăng nhập.');
-    }
-    if (data.session) { await enter(data.session); return { signedIn: true }; }
-    return { confirmEmail: true };
-  }
-
-  async function signOut() {
-    await KN.store.closeShared();
-    rememberMode(null);
-    set({ phase: 'signed-out', user: null, role: null, error: null });
-    const { error } = await sb.auth.signOut({ scope: 'local' });
-    if (error) console.warn(error);
-  }
-
-  /** Làm việc với dữ liệu trên máy (không đồng bộ). */
+  /** Tạm làm việc với dữ liệu riêng trên máy này (khi không kết nối được máy chủ). */
   async function useLocal() {
     await KN.store.closeShared();
-    rememberMode('local');
-    set({ phase: 'local', error: null });
-  }
-
-  /** Từ chế độ trên máy → mở màn hình đăng nhập (hoặc vào thẳng nếu còn phiên). */
-  async function goOnline() {
-    rememberMode(null);
-    if (!sb) return;
-    const { data: { session } } = await sb.auth.getSession();
-    if (session) await enter(session);
-    else set({ phase: 'signed-out' });
-  }
-
-  async function retry() {
-    if (!sb) return;
-    const { data: { session } } = await sb.auth.getSession();
-    if (session) await enter(session);
-    else set({ phase: 'signed-out' });
-  }
-
-  async function listUsers() {
-    const { data, error } = await sb.rpc('kovanano_list_users');
-    if (error) throw mapError(error);
-    return data || [];
-  }
-  async function setRole(userId, role) {
-    const { error } = await sb.rpc('kovanano_set_role', { target: userId, new_role: role || null });
-    if (error) throw mapError(error);
-  }
-
-  /* ---------------- Quyền trên giao diện ---------------- */
-  /** perm: 'write' (ghi giao dịch) | 'admin' (bồn, nguyên liệu, cài đặt, nhập/xóa dữ liệu). Trên máy: toàn quyền. */
-  function can(perm) {
-    if (!KN.store || !KN.store.shared) return true;
-    const r = state.role;
-    if (perm === 'admin') return r === 'admin';
-    if (perm === 'write') return r === 'admin' || r === 'operator';
-    return !!r;
-  }
-  function canDeleteTx(x) {
-    if (!KN.store || !KN.store.shared) return true;
-    if (state.role === 'admin') return true;
-    if (state.role !== 'operator' || !x) return false;
-    const me = state.user && state.user.id;
-    const own = x.createdBy ? x.createdBy === me : mine.has(x.id);
-    const at = x.insertedAt || (mine.has(x.id) ? Date.now() : 0);
-    return own && Date.now() - at < 24 * 3600e3;
+    set({ phase: 'local', fallback: 'user', error: null, errorKind: '' });
   }
 
   KN.cloud = {
-    CONFIG, ROLES, MIGRATION, state,
+    CONFIG, MIGRATION, state,
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-    init, signIn, signUp, signOut, useLocal, goOnline, retry, listUsers, setRole,
+    init, retry: connect, useLocal,
     get client() { return sb; },
     adapter, mapError,
   };
-  KN.can = can;
-  KN.canDeleteTx = canDeleteTx;
 })();

@@ -157,14 +157,7 @@
     const w = Math.max(0, Math.min(100, pct || 0));
     return html`<span class="meter fill-${TONE_FILL[status] || 'accent'}" role="img" aria-label="${fmt.pct(pct)} dung tích"><span style="width:${w.toFixed(1)}%"></span></span>`;
   }
-  /** Nhãn vai trò tài khoản (Quản trị / Vận hành / Chỉ xem / Chờ cấp quyền). */
-  const ROLE_UI = {
-    admin: ['shield', 'Quản trị'], operator: ['activity', 'Vận hành'], viewer: ['eye', 'Chỉ xem'], pending: ['clock', 'Chờ cấp quyền'],
-  };
-  function roleBadge(role) {
-    const [ic, label] = ROLE_UI[role] || ROLE_UI.pending;
-    return html`<span class="role-badge role-${ROLE_UI[role] ? role : 'pending'}">${icon(ic)}<span>${label}</span></span>`;
-  }
+  /** Tên loại giao dịch (nạp / xuất dùng / đo kiểm / điều chỉnh) và nhãn kèm biểu tượng. */
   const txLabel = (type) => (C.TX_TYPES[type] || { label: type }).label;
   const TX_ICON = { refill: 'refill', usage: 'usage', measure: 'measure', adjust: 'adjust' };
   function txChip(type) {
@@ -449,7 +442,7 @@
   }
 
   KN.ui = {
-    html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, roleBadge, ROLE_UI,
+    html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL,
     toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeControls, bindRange,
     tankOptions, materialOptions, modal, confirmBox, toast, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,

@@ -10,7 +10,7 @@
     idb: 'IndexedDB của trình duyệt (bền vững, dung lượng lớn)',
     ls: 'localStorage của trình duyệt (dung lượng giới hạn ~5 MB)',
     memory: 'Bộ nhớ tạm — dữ liệu sẽ mất khi đóng trang!',
-    cloud: 'Dữ liệu dùng chung — PostgreSQL trên Supabase (đồng bộ tức thì giữa các máy)',
+    cloud: 'Dữ liệu dùng chung — PostgreSQL trên Supabase (đồng bộ tức thì giữa các máy, không cần đăng nhập)',
   };
 
   function dataCard(info) {
@@ -40,16 +40,16 @@
         <p>Tìm thấy ${legacy.tanks.length} bồn và ${legacy.history.length} dòng lịch sử của phiên bản cũ trên trình duyệt này. Nhập vào sẽ tạo tồn đầu kỳ và các lần xuất dùng tương ứng cho các bồn trùng mã (thay thế giao dịch hiện có của các bồn đó).</p>
         <div class="btn-row"><button type="button" class="btn" data-action="legacy-import">${icon('database')}Nhập dữ liệu phiên bản cũ</button></div>` : ''}
 
-      <h3 class="sub-head admin-only">Dữ liệu mẫu</h3>
+      <h3 class="sub-head">Dữ liệu mẫu</h3>
       <div class="btn-row">
         ${demoN ? html`<button type="button" class="btn" data-act="clear-demo">${icon('trash')}Xóa ${fmt.n(demoN, 0)} giao dịch mẫu (giữ bồn & nguyên liệu)</button>` : ''}
         <button type="button" class="btn btn-ghost" data-act="load-demo">${icon('rotate')}Nạp lại dữ liệu mẫu</button>
       </div>
-      <p class="muted small admin-only">Dữ liệu mẫu: 26 bồn (101–126, gồm FM112, FM124, FM126) với 35 ngày giao dịch giả lập để chạy thử. “Nạp lại” sẽ thay toàn bộ dữ liệu hiện có.</p>
+      <p class="muted small">Dữ liệu mẫu: 26 bồn (101–126, gồm FM112, FM124, FM126) với 35 ngày giao dịch giả lập để chạy thử. “Nạp lại” sẽ thay toàn bộ dữ liệu hiện có.</p>
 
-      <h3 class="sub-head text-critical admin-only">Bắt đầu lại từ đầu</h3>
+      <h3 class="sub-head text-critical">Bắt đầu lại từ đầu</h3>
       <div class="btn-row"><button type="button" class="btn btn-danger-ghost" data-act="reset">${icon('trash')}Xóa toàn bộ dữ liệu, tạo 26 bồn trống</button></div>
-      ${st.shared && !KN.can('admin') ? html`<p class="muted small">${icon('shield')} Khôi phục, dữ liệu mẫu và xóa dữ liệu chung chỉ dành cho quản trị viên.</p>` : ''}`;
+      ${st.shared ? html`<p class="muted small">${icon('shield')} Đây là dữ liệu chung của mọi máy. Bấm nhầm thì đưa được dữ liệu về như trước bằng lệnh trong SQL Editor của Supabase (xem trang <a href="#/sync">Dữ liệu chung</a>):<code class="code-block">select public.kovanano_rollback_to(now() - interval '30 minutes');</code></p>` : ''}`;
   }
 
   KN.pages.settings = {
@@ -58,14 +58,13 @@
       const s = KN.store.settings;
       const hours = Array.from({ length: 24 }, (_, h) => h);
       const dark = document.documentElement.dataset.theme !== 'light';
-      const lock = KN.store.shared && !KN.can('admin');
-      const lockNote = lock ? html`<div class="callout tone-info">${icon('shield')}<div>Thông số này dùng chung cho cả nhà máy — chỉ quản trị viên được thay đổi.</div></div>` : '';
+      const sharedNote = KN.store.shared ? html`<p class="muted small">${icon('cloud')} Thông số này dùng chung cho mọi máy trong nhà máy.</p>` : '';
       return html`
         <div class="grid-2">
           <section class="card">
             <header class="card-head"><h2>Thông tin chung</h2></header>
             <form data-form="general" novalidate autocomplete="off">
-              <div class="field"><label for="st-plant">Tên nhà máy / xưởng</label><input id="st-plant" name="plantName" value="${s.plantName || ''}" maxlength="80" ${lock ? 'disabled' : ''}><div class="help">Hiển thị trên đầu trang và trong file Excel.${lock ? ' Chỉ quản trị viên đổi được.' : ''}</div></div>
+              <div class="field"><label for="st-plant">Tên nhà máy / xưởng</label><input id="st-plant" name="plantName" value="${s.plantName || ''}" maxlength="80"><div class="help">Hiển thị trên đầu trang và trong file Excel.</div></div>
               <div class="field"><label for="st-op">Người thao tác mặc định (trên máy này)</label><input id="st-op" name="operator" value="${s.operator || ''}" maxlength="80"><div class="help">Tự điền vào ô “Người thực hiện” khi ghi giao dịch.</div></div>
               <fieldset class="seg-field">
                 <legend>Giao diện (trên máy này)</legend>
@@ -80,8 +79,7 @@
           <section class="card">
             <header class="card-head"><h2>Thông số tính toán</h2></header>
             <form data-form="calc" novalidate autocomplete="off">
-              ${lockNote}
-              <fieldset class="seg-field" ${lock ? 'disabled' : ''}>
+              ${sharedNote}
               <div class="form-grid">
                 <div class="field"><label for="st-win">Số ngày tính TB tiêu thụ</label>
                   <select id="st-win" name="avgWindowDays">${[7, 14, 21, 28, 30, 60, 90].map((d) => html`<option value="${d}" ${s.avgWindowDays === d ? 'selected' : ''}>${d} ngày</option>`)}</select>
@@ -96,8 +94,7 @@
                   <input id="st-warn" name="forecastWarnDays" type="text" inputmode="decimal" value="${KN.forms.fnum(s.forecastWarnDays)}">
                   <div class="help">Hiện ở Tổng quan khi số ngày đủ dùng ít hơn hoặc bằng mức này.</div><div class="field-error" data-err="forecastWarnDays"></div></div>
               </div>
-              </fieldset>
-              <div class="btn-row"><button type="submit" class="btn btn-primary" ${lock ? 'disabled' : ''}>Lưu thông số</button></div>
+              <div class="btn-row"><button type="submit" class="btn btn-primary">Lưu thông số</button></div>
             </form>
           </section>
         </div>
@@ -118,8 +115,7 @@
       root.querySelector('[data-form="general"]').addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = e.target.elements;
-        const patch = { operator: f.operator.value.trim() };
-        if (!f.plantName.disabled) patch.plantName = f.plantName.value.trim() || 'KovaNano';
+        const patch = { operator: f.operator.value.trim(), plantName: f.plantName.value.trim() || 'KovaNano' };
         KN.app.applyTheme(f.theme.value);
         try {
           await st.saveSettings(patch);
@@ -193,7 +189,7 @@
           await st.seed(true);
           toast('good', 'Đã nạp dữ liệu mẫu.');
         } else if (act === 'reset') {
-          const ok = await confirmBox({ title: 'Xóa toàn bộ dữ liệu?', message: html`<p>Thao tác này xóa bồn, nguyên liệu và giao dịch ${st.shared ? 'trong kho Supabase dùng chung' : 'trên trình duyệt này'}, rồi tạo lại 26 bồn trống (101–126) để bạn cấu hình.</p><p><strong>Không thể hoàn tác.</strong> Hãy sao lưu trước.</p>`, confirmText: 'Xóa toàn bộ', danger: true });
+          const ok = await confirmBox({ title: 'Xóa toàn bộ dữ liệu?', message: html`<p>Thao tác này xóa bồn, nguyên liệu và giao dịch ${st.shared ? 'trong kho Supabase dùng chung' : 'trên trình duyệt này'}, rồi tạo lại 26 bồn trống (101–126) để bạn cấu hình.</p>${st.shared ? html`<p><strong>Mọi máy đều mất dữ liệu này.</strong> Muốn lấy lại phải chạy lệnh trên Supabase — hãy sao lưu trước.</p>` : html`<p><strong>Không thể hoàn tác.</strong> Hãy sao lưu trước.</p>`}`, confirmText: 'Xóa toàn bộ', danger: true });
           if (!ok) return;
           await st.seed(false);
           toast('good', 'Đã xóa toàn bộ dữ liệu.');

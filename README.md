@@ -8,7 +8,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
-- **Dùng chung, cập nhật tức thì**: đăng nhập bằng email; mỗi lần nạp/xuất/đo trên một máy hiện ngay trên các máy khác (Realtime). Phân quyền Quản trị · Vận hành · Chỉ xem, kiểm tra trên máy chủ bằng Row Level Security.
+- **Dùng chung, cập nhật tức thì, không cần đăng nhập**: mở trang là vào thẳng; mỗi lần nạp/xuất/đo trên một máy hiện ngay trên các máy khác (Realtime). Mọi lần thêm/sửa/xóa được ghi nhật ký trên máy chủ và có thể đưa dữ liệu về đúng như một thời điểm trước.
 - Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện tối (mặc định) và sáng; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 Không cần cài ứng dụng: hình bồn vẽ bằng SVG ngay trong trình duyệt nên không cần Python hay React Native; mở bằng điện thoại vẫn dùng đầy đủ.
@@ -17,7 +17,7 @@ Không cần cài ứng dụng: hình bồn vẽ bằng SVG ngay trong trình du
 
 Mở trang đã triển khai, hoặc chạy trên máy: `python -m http.server 8765 --bind 127.0.0.1` rồi vào `http://127.0.0.1:8765`. (Mở thẳng file `index.html` cũng chạy được ở chế độ trên máy.)
 
-Màn hình đầu tiên là **Đăng nhập**. Chọn **Dùng trên máy này (không đồng bộ)** để chạy thử: lần đầu hệ thống tạo **dữ liệu mẫu** (26 bồn 101–126, gồm FM112, FM124, FM126; 8 nguyên liệu; 35 ngày giao dịch).
+Mở trang là vào thẳng ứng dụng, không có màn hình đăng nhập hay đăng ký. Khi Supabase đã có bảng dữ liệu, mọi máy dùng chung một kho; khi chưa có (chưa chạy file SQL), trang dùng tạm **dữ liệu mẫu trên máy này** (26 bồn 101–126, gồm FM112, FM124, FM126; 8 nguyên liệu; 35 ngày giao dịch) và báo cách cài ở đầu trang.
 
 Khi dùng thật:
 
@@ -29,49 +29,55 @@ Khi dùng thật:
 
 ## Dữ liệu dùng chung (PostgreSQL trên Supabase)
 
-### Cài đặt lần đầu
+### Cài đặt lần đầu (một lần cho cả nhà máy)
 
-1. **Tạo bảng**: mở Supabase → **SQL Editor** của dự án, dán toàn bộ file `supabase/migrations/20261216000000_relational_schema.sql` rồi bấm **Run**. Chạy lại nhiều lần không sao; nếu dự án còn kho JSON cũ (`kovanano_workspace`, từ file `20261215000000_shared_workspace.sql`), dữ liệu trong đó được chuyển sang các bảng mới ở lần chạy đầu và thành viên cũ giữ quyền quản trị.
-2. **Địa chỉ trang**: **Authentication → URL Configuration**: đặt **Site URL** là địa chỉ chính (ví dụ trang Vercel) và thêm vào **Redirect URLs** mọi địa chỉ đang dùng (Vercel, Render, `http://127.0.0.1:8765/**` khi thử trên máy). Liên kết xác nhận trong email chỉ quay về các địa chỉ này.
-3. **Tài khoản quản trị đầu tiên**: trên trang web chọn **Tạo tài khoản**, mở email xác nhận, rồi chạy trong SQL Editor:
+1. **Tạo bảng**: mở Supabase → **SQL Editor** của dự án, dán toàn bộ file `supabase/migrations/20261216000000_relational_schema.sql` rồi bấm **Run**. Chạy lại nhiều lần không sao. Nếu dự án còn kho JSON cũ (`kovanano_workspace`, từ file `20261215000000_shared_workspace.sql`), dữ liệu trong đó được chuyển sang các bảng mới ở lần chạy đầu; các bảng cũ để nguyên, ứng dụng không dùng nữa.
+2. **Mở lại trang web** (hoặc bấm **Kết nối lại** ở trang **Dữ liệu chung**). Kho chung còn trống thì trang Tổng quan hiện thẻ **Khởi tạo kho dữ liệu chung**: tạo 26 bồn trống, nạp dữ liệu mẫu để chạy thử, chép dữ liệu đang có trên máy này, hoặc khôi phục từ file sao lưu.
+3. Gửi địa chỉ trang cho mọi người trong nhà máy; mỗi máy đặt **Người thao tác** ở **Cài đặt** để nhật ký giao dịch ghi đúng tên.
 
-   ```sql
-   select public.kovanano_grant('email-cua-ban@congty.vn', 'admin');
-   ```
+Không cần cấu hình đăng nhập (Authentication) trên Supabase.
 
-4. Đăng nhập → **Tài khoản & đồng bộ → Khởi tạo kho dữ liệu chung**: chép dữ liệu đang có trên máy, tạo 26 bồn trống, nạp dữ liệu mẫu, hoặc khôi phục từ file sao lưu.
-5. Người khác tự **Tạo tài khoản**; quản trị viên cấp vai trò ở **Tài khoản & đồng bộ → Thành viên** (tài khoản chờ cấp quyền hiện đầu danh sách).
+### Ai xem và sửa được?
 
-### Vai trò
+- **Ai có địa chỉ trang đều xem và ghi được dữ liệu** (vai trò `anon` của Supabase với khóa công khai `sb_publishable_…`). Chỉ gửi địa chỉ cho người trong nhà máy; nếu cần giới hạn người sửa, phải thêm lại đăng nhập.
+- Máy chủ vẫn kiểm tra dữ liệu: không cho số lượng âm, trùng mã bồn/nguyên liệu, ngưỡng cảnh báo vô lý; thời điểm ghi giao dịch do máy chủ đặt.
+- **Nhật ký** `kovanano_audit` ghi mọi lần thêm/sửa/xóa (nội dung trước và sau). Trang web không đọc hay xóa được bảng này; xem trong SQL Editor:
 
-| Vai trò | Được làm |
-|---|---|
-| Quản trị (`admin`) | Toàn quyền: bồn, nguyên liệu, cài đặt dùng chung, nhập/xóa dữ liệu, cấp và thu hồi quyền |
-| Vận hành (`operator`) | Ghi nạp, xuất dùng, đo kiểm, điều chỉnh; xóa giao dịch do chính mình ghi trong 24 giờ |
-| Chỉ xem (`viewer`) | Xem số liệu, báo cáo, màn hình giám sát |
+  ```sql
+  select at at time zone 'Asia/Ho_Chi_Minh' as luc, table_name, op, row_id,
+         coalesce(new_row, old_row) ->> 'operator' as nguoi_ghi
+  from public.kovanano_audit order by id desc limit 50;
+  ```
 
-Tài khoản đã đăng ký nhưng chưa được cấp vai trò không đọc được dữ liệu nào. Quyền được kiểm tra trong PostgreSQL (Row Level Security); giao diện chỉ ẩn các nút không dùng được.
+- **Lỡ xóa nhầm, bấm nhầm “Xóa toàn bộ dữ liệu”, nạp đè dữ liệu mẫu hay khôi phục nhầm file**: đưa toàn bộ dữ liệu về đúng như một thời điểm trước, ví dụ 30 phút trước hoặc 8 giờ sáng (giờ Việt Nam):
+
+  ```sql
+  select public.kovanano_rollback_to(now() - interval '30 minutes');
+  select public.kovanano_rollback_to('2026-12-16 08:00+07');
+  ```
+
+  Mọi thay đổi sau thời điểm đó bị bỏ, kể cả giao dịch đúng được ghi trong khoảng ấy — nên chọn thời điểm ngay trước lúc bấm nhầm. Lần quay lại cũng được ghi nhật ký: lỡ chọn sai giờ thì chạy lại lệnh với thời điểm ngay trước lần quay đó. Các máy đang mở trang tự cập nhật qua Realtime; máy nào chưa thấy thay đổi thì tải lại trang.
 
 ### Ghi chú vận hành
 
-- Một thao tác chỉ hiện là đã lưu khi PostgreSQL ghi thành công; lỗi (mất mạng, không đủ quyền) thì số liệu không đổi và có thông báo. Máy khác nhận thay đổi ngay qua Realtime; nếu chấm trạng thái trên thanh trên không còn xanh, bấm **Tải lại** ở trang Tài khoản & đồng bộ.
+- Một thao tác chỉ hiện là đã lưu khi PostgreSQL ghi thành công; lỗi (mất mạng, dữ liệu không hợp lệ) thì số liệu không đổi và có thông báo. Máy khác nhận thay đổi ngay qua Realtime; nếu chấm trạng thái trên thanh trên không còn xanh, bấm **Tải lại** ở trang **Dữ liệu chung**.
 - View `kovanano_tank_stock` cho tồn hiện tại từng bồn, tiện truy vấn bằng SQL.
-- `js/cloud.js` chứa URL dự án và khóa `sb_publishable_…`: đây là khóa công khai, quyền thật do RLS quyết định. **Không bao giờ** đưa khóa `service_role`/`sb_secret_…` hay mật khẩu cơ sở dữ liệu vào mã nguồn.
+- `js/cloud.js` chứa URL dự án và khóa `sb_publishable_…`: đây là khóa công khai, quyền đọc/ghi do chính sách RLS trong file SQL quyết định. **Không bao giờ** đưa khóa `service_role`/`sb_secret_…` hay mật khẩu cơ sở dữ liệu vào mã nguồn.
 - Đổi sang dự án Supabase khác: sửa `CONFIG.url`, `CONFIG.key` trong `js/cloud.js` **và** địa chỉ trong `connect-src` của `vercel.json`.
 
-### Chế độ trên máy (không đồng bộ)
+### Khi chưa kết nối được dữ liệu chung
 
-- Dữ liệu nằm trong **IndexedDB của trình duyệt trên máy đang dùng** (dự phòng: localStorage). Mỗi địa chỉ web có một bản riêng; xóa dữ liệu duyệt web sẽ mất bản đó.
-- Vào **Cài đặt → Sao lưu** hằng tuần để tải file `.json`, cất ở nơi an toàn. **Khôi phục** từ file sẽ thay toàn bộ dữ liệu hiện có.
-- Nếu trình duyệt còn dữ liệu của phiên bản cũ (localStorage `kovaNano_tanks`, `kovaNano_history`), trang Tổng quan hiện nút **Nhập dữ liệu cũ**: mỗi bồn trùng mã được tạo một lần đo tồn đầu kỳ và các lần xuất dùng theo lịch sử cũ, giữ đúng số kg mà bản cũ hiển thị.
+- **Supabase chưa có bảng** (chưa chạy file SQL): trang vẫn mở được, dùng tạm dữ liệu trên máy này và hiện thông báo kèm nút **Cách cài đặt**.
+- **Mất mạng hoặc máy chủ không trả lời**: trang báo lỗi, có nút **Thử lại** và **Dùng tạm dữ liệu trên máy này**; có mạng lại thì tự kết nối lại.
+- Dữ liệu tạm nằm trong **IndexedDB của trình duyệt trên máy đang dùng** (dự phòng: localStorage), không chia sẻ cho máy khác; xóa dữ liệu duyệt web sẽ mất bản đó. Vào **Cài đặt → Sao lưu** để tải file `.json`; **Khôi phục** từ file sẽ thay toàn bộ dữ liệu hiện có (với dữ liệu chung: thay cho mọi máy).
+- Nếu trình duyệt còn dữ liệu của phiên bản cũ (localStorage `kovaNano_tanks`, `kovaNano_history`), khi đang dùng dữ liệu trên máy trang Tổng quan hiện nút **Nhập dữ liệu cũ**: mỗi bồn trùng mã được tạo một lần đo tồn đầu kỳ và các lần xuất dùng theo lịch sử cũ, giữ đúng số kg mà bản cũ hiển thị. Muốn đưa phần đó lên kho chung: nhập trên máy trước, rồi chọn **Chép dữ liệu đang có trên máy này** khi khởi tạo kho chung.
 
 ## Triển khai
 
 Trang tĩnh, không cần build: phục vụ nguyên thư mục gốc.
 
 - **Vercel**: nối kho GitHub, Framework Preset **Other**, để trống Build Command, Output Directory là thư mục gốc. `vercel.json` thêm Content-Security-Policy (chỉ cho kết nối tới dự án Supabase), các header bảo mật và cache lâu cho phông chữ.
-- **Render** (Static Site): Build Command để trống, Publish Directory `.`; mỗi lần đẩy lên nhánh `main` thì tự triển khai lại.
-- Sau khi có địa chỉ, thêm vào **Redirect URLs** của Supabase (mục Cài đặt lần đầu, bước 2).
+- **Render** (Static Site): Build Command để trống, Publish Directory `.`; mỗi lần đẩy lên nhánh `main` thì tự triển khai lại. Render không đọc `vercel.json` nên không có các header bảo mật ở trên.
 
 ## Cách tính
 
@@ -119,14 +125,13 @@ js/ui.js              định dạng số/ngày kiểu Việt Nam, template HTML
 js/dbmap.js           ánh xạ dữ liệu ↔ dòng các bảng PostgreSQL, lập kế hoạch ghi phần thay đổi
 js/store.js           lưu trữ trên máy (IndexedDB/localStorage) và kho chung (ghi lên máy chủ trước, nhận Realtime)
 js/vendor/supabase.js supabase-js (UMD) + giấy phép
-js/cloud.js           kết nối Supabase: đăng nhập, vai trò, đọc/ghi bảng, Realtime, thông báo lỗi tiếng Việt
+js/cloud.js           kết nối Supabase (không đăng nhập): đọc/ghi bảng, Realtime, thông báo lỗi tiếng Việt
 js/charts.js          biểu đồ SVG (cột theo ngày, đường tồn kho), hình bồn kiểu HMI, ô giám sát bồn
-js/gate.js            màn hình đăng nhập / đăng ký / chờ cấp quyền / lỗi cài đặt
 js/forms.js           hộp thoại nạp/xuất/đo/điều chỉnh, cấu hình bồn, nguyên liệu, barem
 js/pages/*.js         các trang: tổng quan, giám sát, bồn, lịch sử nạp, tiêu thụ, nhật ký, nguyên liệu,
-                      tính bồn, hướng dẫn, tài khoản & đồng bộ, cài đặt
-js/app.js             thanh bên, thanh trên, điều hướng theo #/đường-dẫn, phân quyền thao tác
-supabase/migrations/  SQL tạo bảng, RLS, hàm phân quyền, view tồn kho, Realtime
+                      tính bồn, hướng dẫn, dữ liệu chung (pages/cloud.js), cài đặt
+js/app.js             thanh bên, thanh trên, điều hướng theo #/đường-dẫn, trạng thái kết nối
+supabase/migrations/  SQL tạo bảng, quyền truy cập (RLS), nhật ký + quay lại thời điểm trước, view tồn kho, Realtime
 tests/                kiểm thử Node: công thức, dữ liệu mẫu, đồng bộ kho chung
 ```
 
@@ -137,7 +142,7 @@ tests/                kiểm thử Node: công thức, dữ liệu mẫu, đồn
 - `tanks`: `{ id, code, name, materialId, location, shape: vcyl|hcyl|rect|table, D, H, L, W, bottom, coneH, coneD, dishZ, heads, headZ, table, maxFillPct, lowPct, critPct, deadVolumeL, refHeightMm }`.
 - `tx` (giao dịch): `{ id, tankId, type: refill|usage|measure|adjust, ts, qtyKg, qtyL, measuredKg, heightMm, volumeL, density, materialId, materialName, lot, supplier, docNo, batchNo, product, reason, operator, note }`.
 
-Trên PostgreSQL mỗi loại là một bảng: `kovanano_materials`, `kovanano_tanks`, `kovanano_tx` (thêm `created_by`, `inserted_at` do máy chủ ghi), `kovanano_settings` (thông số dùng chung) và `kovanano_members` (vai trò). Thông số riêng từng máy (người thao tác mặc định, giao diện) chỉ lưu trên máy đó.
+Trên PostgreSQL mỗi loại là một bảng: `kovanano_materials`, `kovanano_tanks`, `kovanano_tx` (thêm `inserted_at` do máy chủ ghi), `kovanano_settings` (thông số dùng chung), cộng nhật ký `kovanano_audit`. Thông số riêng từng máy (người thao tác mặc định, giao diện) chỉ lưu trên máy đó.
 
 Tồn kho không lưu sẵn mà luôn được tính lại từ giao dịch, nên sửa/xóa một giao dịch cũ thì mọi số liệu phía sau tự đúng. Hệ thống không cho lưu giao dịch làm tồn âm hoặc vượt dung tích.
 
@@ -151,7 +156,8 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
 
 ## Hướng phát triển
 
-- Lịch sử sửa đổi (ai sửa gì, lúc nào) cho bồn và nguyên liệu.
+- Xem nhật ký thay đổi (ai sửa gì, lúc nào) và quay lại thời điểm trước ngay trong ứng dụng, thay vì trong SQL Editor.
+- Mã PIN cho các thao tác lớn (xóa toàn bộ, nạp lại dữ liệu mẫu, khôi phục từ file) nếu cần giới hạn người được làm.
 - Đọc mức tự động từ cảm biến (radar/siêu âm/loadcell) qua cổng 4–20 mA/Modbus, ghi thẳng vào `kovanano_tx`.
 - Hiệu chỉnh khối lượng riêng theo nhiệt độ.
 
@@ -168,5 +174,5 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
 - MyTankInfo — [Modules](https://www.mytankinfo.com/modules)
 - Industrial Monitor Direct — [Liquid stock traceability: commingling is not FIFO](https://industrialmonitordirect.com/blogs/knowledgebase/liquid-stock-traceability-commingling-is-not-fifo); Quality Assurance Magazine — [Strategies for bulk material traceability and recall](https://www.qualityassurancemag.com/article/-aib-cover-story--strategies-for-bulk-material-traceability-and-recall)
 - Thiết kế giao diện: [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (phong cách Data-Dense Dashboard / Real-Time Monitoring, phông Fira Sans + Fira Code)
-- Supabase — [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Realtime: Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes), [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+- Supabase — [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Realtime: Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)
 - [Vercel — cấu hình vercel.json](https://vercel.com/docs/project-configuration); [Render — Static Sites](https://render.com/docs/static-sites)

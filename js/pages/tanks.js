@@ -358,7 +358,7 @@
                   <td class="nowrap">${fmt.dtShort(r.tx.ts)}</td><td>${txChip(r.tx.type)}</td>
                   <td class="num">${fmt.signed(txQty(r), '', 1)}</td><td class="num">${fmt.n(r.after, 1)}</td>
                   <td class="clip" title="${txDetail(r.tx, r)}">${txDetail(r.tx, r)}</td>
-                  <td class="actions">${KN.canDeleteTx(r.tx) ? html`<button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${r.tx.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch ${fmt.dt(r.tx.ts)}</span></button>` : ''}</td>
+                  <td class="actions"><button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${r.tx.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch ${fmt.dt(r.tx.ts)}</span></button></td>
                 </tr>`)}</tbody></table></div>`
             : empty('Chưa có giao dịch', 'Bắt đầu bằng "Đo kiểm" để ghi tồn đầu kỳ của bồn.', html`<button type="button" class="btn btn-primary" data-action="measure" data-tank="${t.id}">${icon('measure')}Đo kiểm</button>`)}
         </section>

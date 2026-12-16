@@ -150,9 +150,11 @@
             <section class="card" id="g-data">
               <h2>9. Lưu trữ & sao lưu</h2>
               <ul>
-                <li>Mặc định, dữ liệu lưu <strong>trong trình duyệt này</strong> (IndexedDB). Vào <a href="#/cloud">Dữ liệu dùng chung</a> để đăng nhập và mở kho Supabase trên các thiết bị.</li>
-                <li>Xóa dữ liệu duyệt web / dùng chế độ ẩn danh có thể làm mất dữ liệu → <strong>sao lưu file .json hằng tuần</strong> (Cài đặt → Sao lưu) và cất ở nơi an toàn.</li>
-                <li>Khôi phục từ file sao lưu sẽ thay toàn bộ dữ liệu hiện tại.</li>
+                <li>Dữ liệu lưu chung trên <strong>PostgreSQL (Supabase)</strong>: mọi máy mở trang này thấy cùng số liệu, thay đổi trên một máy hiện ngay trên các máy khác. Không cần đăng nhập — chỉ gửi địa chỉ trang cho người trong nhà máy.</li>
+                <li>Khi chưa kết nối được (máy chủ chưa cài bảng dữ liệu, mất mạng), trang dùng tạm dữ liệu <strong>trong trình duyệt này</strong> (IndexedDB) và báo ở đầu trang; số liệu đó không chia sẻ cho máy khác. Xem trạng thái và cách cài ở <a href="#/sync">Dữ liệu chung</a>.</li>
+                <li>Mọi lần thêm/sửa/xóa dữ liệu chung đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước (lệnh cần chạy có ở trang Dữ liệu chung).</li>
+                <li>Vẫn nên <strong>sao lưu file .json hằng tuần</strong> (Cài đặt → Sao lưu) và cất ở nơi an toàn; dữ liệu tạm trên máy còn có thể mất khi xóa dữ liệu duyệt web hoặc dùng chế độ ẩn danh.</li>
+                <li>Khôi phục từ file sao lưu sẽ thay toàn bộ dữ liệu hiện tại (với dữ liệu chung: thay cho mọi máy).</li>
                 <li>Mọi bảng đều xuất được Excel (.xlsx) để báo cáo.</li>
               </ul>
             </section>
