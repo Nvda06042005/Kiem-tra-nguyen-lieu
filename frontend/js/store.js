@@ -1,0 +1,573 @@
+/*
+ * KovaNano — Trạng thái dữ liệu trên trang.
+ *
+ * Dữ liệu nằm trong PostgreSQL (qua API, KN.api.adapter); trang giữ một bản trong bộ nhớ để tính toán và vẽ.
+ * Mỗi thao tác ghi: chạy thử trên bộ nhớ → lập kế hoạch thêm/sửa/xóa từng dòng → gửi máy chủ →
+ * chỉ hiện kết quả khi máy chủ xác nhận. Thay đổi từ máy khác đến qua kênh cập nhật tức thì.
+ * Không lưu dữ liệu trên trình duyệt: chưa kết nối máy chủ thì không xem và không ghi được.
+ *
+ * adapter: { load() → {version, settings, materials, tanks, tx},
+ *            apply(plan) → {version, rows, deleted, settings},
+ *            watch(onChange, onResync, currentVersion) → unwatch }
+ */
+(function () {
+  'use strict';
+  const C = window.KNCalc;
+  const KN = (window.KN = window.KN || {});
+  const M = window.KNDbMap;
+
+  /** Định dạng file sao lưu (giữ nguyên để khôi phục được file của các phiên bản trước). */
+  const SCHEMA = 3;
+  const DEFAULT_SETTINGS = {
+    plantName: 'KovaNano',
+    avgWindowDays: 14,
+    dayStartHour: 0,
+    varianceTolPct: 1,
+    forecastWarnDays: 3,
+  };
+  const TANK_DEFAULTS = {
+    name: '', materialId: '', location: '', note: '',
+    shape: 'vcyl', D: 1200, H: 1500, bottom: 'flat', coneH: 300, coneD: 0, dishZ: 0,
+    L: 2000, W: 1000, heads: 'flat', headZ: 0, table: [],
+    maxFillPct: 95, lowPct: 20, critPct: 10, deadVolumeL: 0, refHeightMm: 0,
+  };
+  const NOT_CONNECTED = 'Chưa kết nối máy chủ dữ liệu nên chưa ghi được. Kiểm tra mạng rồi thử lại.';
+
+  /* ------------------------------------------------------------------ *
+   *  Trạng thái trong bộ nhớ
+   * ------------------------------------------------------------------ */
+  const S = { settings: { ...DEFAULT_SETTINGS }, materials: [], tanks: [], tx: [] };
+  let session = null;      // { adapter, unwatch } khi đã kết nối máy chủ
+  let serverVersion = 0;   // phiên bản dữ liệu máy chủ đã có trên trang (ảnh chụp + các thay đổi đã nhận)
+  let deferredChanges = null;
+  let writes = Promise.resolve();
+  let version = 0;         // tăng mỗi lần dữ liệu trên trang đổi (dùng cho cache)
+  const byTank = new Map();
+  const replayCache = new Map();
+  const metricCache = new Map();
+  const geoCache = new WeakMap();
+  const listeners = new Set();
+  let keyFnCache = { hour: null, fn: null };
+
+  const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const withTankDefaults = (t) => ({ ...TANK_DEFAULTS, ...t });
+  const settingsOf = (data) => ({ ...DEFAULT_SETTINGS, ...M.sharedSettings(data || {}) });
+
+  function queueWrite(run) {
+    const result = writes.then(run);
+    writes = result.catch(() => {});
+    return result;
+  }
+
+  function useData(data) {
+    S.settings = data.settings;
+    S.materials = data.materials;
+    S.tanks = data.tanks;
+    S.tx = data.tx;
+    keyFnCache = { hour: null, fn: null };
+    reindex();
+  }
+
+  /** Ảnh chụp nông của trạng thái: các thao tác luôn tạo đối tượng mới thay vì sửa tại chỗ. */
+  const refs = () => ({ settings: S.settings, materials: S.materials.slice(), tanks: S.tanks.slice(), tx: S.tx.slice() });
+
+  function useServer(data) {
+    useData({
+      settings: settingsOf(data.settings),
+      materials: data.materials || [],
+      tanks: (data.tanks || []).map(withTankDefaults),
+      tx: data.tx || [],
+    });
+    serverVersion = Number(data.version) || 0;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Kết nối máy chủ
+   * ------------------------------------------------------------------ */
+  function stop() {
+    const ws = session;
+    session = null;
+    if (ws && ws.unwatch) { try { ws.unwatch(); } catch (e) { console.error(e); } }
+  }
+
+  /** Tải toàn bộ dữ liệu rồi mở kênh cập nhật tức thì. */
+  function open(adapter) {
+    return queueWrite(async () => {
+      stop();
+      const data = await adapter.load();
+      const ws = { adapter, unwatch: null };
+      session = ws;
+      useServer(data);
+      emit({ type: 'reset' });
+      ws.unwatch = adapter.watch((evt) => onRemote(ws, evt), () => resync(ws), () => serverVersion);
+    });
+  }
+
+  /** Đăng xuất / mất phiên: đóng kênh và xóa dữ liệu khỏi trang. */
+  function close() {
+    return queueWrite(() => {
+      const had = session || S.tanks.length || S.materials.length || S.tx.length;
+      stop();
+      useData({ settings: { ...DEFAULT_SETTINGS }, materials: [], tanks: [], tx: [] });
+      serverVersion = 0;
+      if (had) emit({ type: 'reset' });
+    });
+  }
+
+  async function reload(ws, evt) {
+    const data = await ws.adapter.load();
+    if (ws !== session) return false;
+    useServer(data);
+    emit(evt || { type: 'remote', full: true });
+    return true;
+  }
+
+  function refresh() {
+    return queueWrite(() => (session ? reload(session, { type: 'remote', full: true }) : false));
+  }
+
+  function resync(ws) {
+    queueWrite(() => (ws === session ? reload(ws, { type: 'remote', full: true }) : false))
+      .catch((e) => console.warn('Không tải lại được dữ liệu:', e));
+  }
+
+  /**
+   * Gộp các dòng máy chủ gửi về (kết quả ghi hoặc thay đổi từ máy khác) vào trạng thái.
+   * Dòng giống hệt dòng đang có thì giữ nguyên đối tượng cũ (không làm mất cache).
+   * → { settings: boolean } nếu có thay đổi, null nếu không.
+   */
+  function merge(evt) {
+    let any = false;
+    let settings = false;
+    for (const kind of ['materials', 'tanks', 'tx']) {
+      const gone = (evt.deleted && evt.deleted[kind]) || [];
+      const rows = (evt.rows && evt.rows[kind]) || [];
+      if (!gone.length && !rows.length) continue;
+      const map = new Map(S[kind].map((x) => [x.id, x]));
+      for (const id of gone) if (map.delete(id)) any = true;
+      for (const r of rows) {
+        const row = kind === 'tanks' ? withTankDefaults(r) : r;
+        const cur = map.get(row.id);
+        // giao dịch: nhận thêm người tạo / thời điểm lưu do máy chủ ghi
+        if (cur && M.canon(kind, cur) === M.canon(kind, row) && (kind !== 'tx' || cur.createdBy === row.createdBy)) continue;
+        map.set(row.id, row);
+        any = true;
+      }
+      S[kind] = [...map.values()];
+    }
+    if (evt.settings) {
+      const next = settingsOf(evt.settings);
+      if (M.stable(next) !== M.stable(S.settings)) {
+        S.settings = next;
+        keyFnCache = { hour: null, fn: null };
+        any = settings = true;
+      }
+    }
+    return any ? { settings } : null;
+  }
+
+  /**
+   * Thay đổi do máy khác (hoặc chính máy này) ghi, nhận qua kênh cập nhật tức thì — theo đúng thứ tự ghi
+   * trên máy chủ. Thay đổi đã có trong ảnh chụp vừa tải (phiên bản ≤ serverVersion) thì bỏ qua.
+   */
+  function onRemote(ws, evt) {
+    queueWrite(() => {
+      if (ws !== session || !(evt.version > serverVersion)) return;
+      serverVersion = evt.version;
+      const changed = merge(evt);
+      if (!changed) return;
+      reindex();
+      emit({ type: 'remote', settings: changed.settings, by: evt.by || null });
+    });
+  }
+
+  /**
+   * Bọc một thao tác ghi: chạy thử trên bộ nhớ, lập kế hoạch thay đổi (thêm/sửa/xóa từng dòng),
+   * ghi xuống PostgreSQL trong một giao dịch; chỉ hiển thị kết quả khi máy chủ xác nhận.
+   */
+  function mutate(operation) {
+    return (...args) => queueWrite(async () => {
+      const ws = session;
+      if (!ws) throw new Error(NOT_CONNECTED);
+      const before = refs();
+      const events = [];
+      deferredChanges = events;
+      let result;
+      let after = null;
+      try {
+        result = await operation(...args);
+        after = refs();
+      } finally {
+        deferredChanges = null;
+        useData(before);
+      }
+      if (!events.length) return result;
+      const plan = M.plan(before, after);
+      let res = null;
+      if (plan.size) {
+        try {
+          res = await ws.adapter.apply(plan);
+        } catch (error) {
+          // Máy khác vừa sửa/xóa đúng dữ liệu này → tải lại để số liệu trên màn hình khớp máy chủ
+          if (error && error.status === 409) resync(ws);
+          throw error;
+        }
+      }
+      if (ws !== session) return result; // đã đăng xuất trong lúc chờ máy chủ
+      useData(after);
+      if (res && merge(res)) reindex();
+      events.forEach(emit);
+      return result;
+    });
+  }
+
+  function reindex() {
+    byTank.clear();
+    for (const t of S.tx) {
+      if (!byTank.has(t.tankId)) byTank.set(t.tankId, []);
+      byTank.get(t.tankId).push(t);
+    }
+    for (const arr of byTank.values()) arr.sort(C.txCompare);
+    replayCache.clear();
+    metricCache.clear();
+  }
+
+  function emit(what) {
+    if (deferredChanges) {
+      deferredChanges.push(what);
+      return;
+    }
+    version++;
+    metricCache.clear();
+    listeners.forEach((fn) => {
+      try { fn(what); } catch (e) { console.error(e); }
+    });
+  }
+
+  const keyOf = () => {
+    const h = S.settings.dayStartHour || 0;
+    if (keyFnCache.hour !== h) keyFnCache = { hour: h, fn: C.makeKeyFn(h) };
+    return keyFnCache.fn;
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  Truy vấn
+   * ------------------------------------------------------------------ */
+  const tanks = () => S.tanks;
+  const tank = (id) => S.tanks.find((t) => t.id === id) || null;
+  const materials = () => S.materials;
+  const material = (id) => S.materials.find((m) => m.id === id) || null;
+  const txAll = () => S.tx;
+  const txOfTank = (id) => byTank.get(id) || [];
+  const tanksSorted = () => [...S.tanks].sort((a, b) => String(a.code).localeCompare(String(b.code), 'vi', { numeric: true }));
+
+  function geoOf(t) {
+    if (!t) return C.geometry({});
+    let g = geoCache.get(t);
+    if (!g) { g = C.geometry(t); geoCache.set(t, g); }
+    return g;
+  }
+
+  function replayOf(tankId) {
+    let r = replayCache.get(tankId);
+    if (!r) { r = C.replay(txOfTank(tankId)); replayCache.set(tankId, r); }
+    return r;
+  }
+
+  function densityOf(t) {
+    const m = t && material(t.materialId);
+    return m && m.density > 0 ? m.density : 1;
+  }
+
+  /** Chỉ mục id giao dịch → dòng sổ (tồn trước/sau, chênh lệch...). Cache theo phiên bản dữ liệu. */
+  let rowIndexCache = { ver: -1, map: null };
+  function rowIndex() {
+    if (rowIndexCache.ver === version && rowIndexCache.map) return rowIndexCache.map;
+    const map = new Map();
+    for (const t of S.tanks) for (const r of replayOf(t.id).rows) map.set(r.tx.id, r);
+    rowIndexCache = { ver: version, map };
+    return map;
+  }
+
+  /** Sổ cân đối theo ngày cho danh sách bồn trong [fromKey, toKey] → { per: Map, total: [] }. */
+  function ledgers(tankIds, fromKey, toKey) {
+    const kf = keyOf();
+    const per = new Map();
+    for (const id of tankIds) per.set(id, C.dailyLedger(replayOf(id).rows, fromKey, toKey, kf));
+    const total = per.size ? C.sumLedgers([...per.values()]) : C.dailyLedger([], fromKey, toKey, kf);
+    return { per, total };
+  }
+
+  /** Ngày (khoá) của giao dịch sớm nhất. */
+  function firstKey() {
+    let min = Infinity;
+    for (const x of S.tx) { const t = Date.parse(x.ts); if (t < min) min = t; }
+    return Number.isFinite(min) ? keyOf()(min) : null;
+  }
+
+  /** Chỉ số tổng hợp của 1 bồn (có cache). */
+  function metrics(tankId, now = Date.now()) {
+    const t = tank(tankId);
+    if (!t) return null;
+    const kf = keyOf();
+    const day = kf(now);
+    const c = metricCache.get(tankId);
+    if (c && c.ver === version && c.day === day && Math.abs(c.now - now) < 60000) return c.m;
+    const mat = material(t.materialId);
+    const { rows, balance } = replayOf(tankId);
+    const geo = geoOf(t);
+    const m = C.tankMetrics(t, geo, rows, balance, {
+      density: densityOf(t),
+      leadTimeDays: mat ? mat.leadTimeDays : 0,
+      safetyDays: mat ? mat.safetyDays : 0,
+      windowDays: S.settings.avgWindowDays,
+      keyOf: kf,
+      now,
+    });
+    m.tank = t;
+    m.material = mat;
+    m.geo = geo;
+    m.info = C.STATUS[m.status];
+    metricCache.set(tankId, { ver: version, day, now, m });
+    return m;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Giao dịch
+   * ------------------------------------------------------------------ */
+  /**
+   * Kiểm tra 1 giao dịch trước khi lưu: mô phỏng chèn vào sổ & phát lại.
+   * Trả về { errors[], warnings[], row (dòng sổ của giao dịch), metricsAfter }.
+   */
+  function checkTx(tx) {
+    const errors = [];
+    const warnings = [];
+    const t = tank(tx.tankId);
+    if (!t) return { errors: ['Chưa chọn bồn.'], warnings };
+    const ms = Date.parse(tx.ts);
+    if (!Number.isFinite(ms)) errors.push('Thời gian không hợp lệ.');
+    else if (ms > Date.now() + 5 * 60e3) errors.push('Thời gian không được ở tương lai.');
+    if (tx.type === 'refill' || tx.type === 'usage') {
+      if (!(tx.qtyKg > 0)) errors.push('Số lượng phải lớn hơn 0.');
+    } else if (tx.type === 'adjust') {
+      if (!tx.qtyKg) errors.push('Lượng điều chỉnh phải khác 0.');
+    } else if (tx.type === 'measure') {
+      if (!(tx.measuredKg >= 0)) errors.push('Giá trị đo không hợp lệ.');
+    } else errors.push('Loại giao dịch không hợp lệ.');
+    if (errors.length) return { errors, warnings };
+
+    const geo = geoOf(t);
+    const dens = densityOf(t);
+    const probe = { ...tx, id: tx.id || '__probe__', createdAt: tx.createdAt || Date.now() + 1 };
+    const list = txOfTank(t.id).filter((x) => x.id !== probe.id).concat([probe]).sort(C.txCompare);
+    const { rows } = C.replay(list);
+    const idx = rows.findIndex((r) => r.tx === probe);
+    const row = rows[idx];
+    const capKg = geo.valid ? geo.capacityL * dens : Infinity;
+    const maxKg = geo.valid ? (geo.capacityL * (t.maxFillPct || 95) * dens) / 100 : Infinity;
+    const neg = rows.find((r) => r.after < -1e-6);
+    if (neg) {
+      const when = new Date(neg.tx.ts).toLocaleString('vi-VN');
+      errors.push(
+        neg.tx === probe
+          ? `Lượng xuất vượt tồn sổ sách tại thời điểm đó (còn ${KN.fmt ? KN.fmt.kg(row.before) : row.before.toFixed(2)}). Hãy kiểm tra lại số lượng hoặc ghi "Đo kiểm" để cập nhật tồn thực tế.`
+          : `Giao dịch này làm tồn bị âm ở thời điểm sau đó (${when}). Kiểm tra lại số lượng/thời gian.`
+      );
+    }
+    if (tx.type === 'refill' || (tx.type === 'adjust' && tx.qtyKg > 0)) {
+      if (row.after > capKg * 1.002) errors.push(`Vượt dung tích bồn (${KN.fmt ? KN.fmt.kg(capKg) : capKg}). Tối đa còn nạp được ${KN.fmt ? KN.fmt.kg(Math.max(0, capKg - row.before)) : ''}.`);
+      else if (row.after > maxKg * 1.0005) warnings.push(`Sau khi nạp, bồn vượt mức nạp an toàn ${t.maxFillPct || 95}% (${KN.fmt ? KN.fmt.kg(maxKg) : maxKg}).`);
+    }
+    if (tx.type === 'measure' && row && !row.opening && row.before > 0) {
+      const pct = (row.variance / row.before) * 100;
+      if (Math.abs(pct) >= (S.settings.varianceTolPct || 1)) {
+        const pctText = KN.fmt ? KN.fmt.signed(pct, '%', 2) : pct.toFixed(2) + '%';
+        const tolText = KN.fmt ? KN.fmt.n(S.settings.varianceTolPct, 2) : S.settings.varianceTolPct;
+        warnings.push(`Chênh lệch so với sổ sách ${pctText} — vượt ngưỡng ${tolText}%. Kiểm tra rò rỉ, sai số đo hoặc giao dịch chưa ghi.`);
+      }
+    }
+    if (tx.type === 'measure' && geo.valid && tx.measuredKg > capKg * 1.002) errors.push('Giá trị đo vượt dung tích bồn.');
+    return { errors, warnings, row };
+  }
+
+  function normalizeTx(tx) {
+    const t = tank(tx.tankId);
+    const mat = t ? material(t.materialId) : null;
+    const out = { ...tx };
+    out.id = out.id || uid('x');
+    out.createdAt = out.createdAt || Date.now();
+    out.ts = new Date(out.ts).toISOString();
+    out.density = out.density || densityOf(t);
+    out.materialId = out.materialId != null ? out.materialId : (mat ? mat.id : '');
+    out.materialName = out.materialName != null ? out.materialName : (mat ? mat.name : '');
+    for (const k of ['lot', 'supplier', 'docNo', 'batchNo', 'product', 'operator', 'note', 'reason']) {
+      if (out[k] != null) out[k] = String(out[k]).trim();
+      if (!out[k]) delete out[k];
+    }
+    return out;
+  }
+
+  function addTx(tx) {
+    const x = normalizeTx(tx);
+    const chk = checkTx(x);
+    if (chk.errors.length) throw new Error(chk.errors.join('\n'));
+    S.tx = S.tx.concat([x]);
+    reindex();
+    emit({ type: 'tx', tankId: x.tankId });
+    return x;
+  }
+
+  function deleteTx(ids) {
+    const set = new Set(Array.isArray(ids) ? ids : [ids]);
+    S.tx = S.tx.filter((x) => !set.has(x.id));
+    reindex();
+    emit({ type: 'tx-delete' });
+  }
+
+  /** Kiểm tra nếu xóa các giao dịch thì sổ có bị âm không. */
+  function checkDelete(ids) {
+    const set = new Set(ids);
+    const tankIds = new Set(S.tx.filter((x) => set.has(x.id)).map((x) => x.tankId));
+    for (const id of tankIds) {
+      const { rows } = C.replay(txOfTank(id).filter((x) => !set.has(x.id)));
+      const neg = rows.find((r) => r.after < -1e-6);
+      if (neg) return `Xóa giao dịch này sẽ làm tồn bồn ${tank(id)?.code || ''} bị âm vào ${new Date(neg.tx.ts).toLocaleString('vi-VN')}.`;
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Bồn, nguyên liệu, cài đặt
+   * ------------------------------------------------------------------ */
+  function saveTank(input) {
+    const code = String(input.code || '').trim();
+    if (!code) throw new Error('Mã bồn không được để trống.');
+    const dup = S.tanks.find((t) => t.id !== input.id && String(t.code).toLowerCase() === code.toLowerCase());
+    if (dup) throw new Error(`Mã bồn "${code}" đã tồn tại.`);
+    const geo = C.geometry(input);
+    if (!geo.valid) throw new Error(geo.errors.join('\n') || 'Kích thước bồn không hợp lệ.');
+    const lo = +input.lowPct, cr = +input.critPct, mx = +input.maxFillPct;
+    if (!(mx > 0 && mx <= 100)) throw new Error('Mức nạp tối đa phải trong khoảng 1–100%.');
+    if (!(cr >= 0 && lo >= cr && lo < mx)) throw new Error('Ngưỡng phải thỏa: 0 ≤ rất thấp ≤ thấp < mức nạp tối đa.');
+    const now = Date.now();
+    const old = input.id ? tank(input.id) : null;
+    const t = { ...TANK_DEFAULTS, ...(old || {}), ...input, code, updatedAt: now };
+    t.name = String(t.name || '').trim() || `Bồn ${code}`;
+    if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
+    else S.tanks = S.tanks.map((x) => (x === old ? t : x));
+    emit({ type: 'tank', tankId: t.id });
+    return t;
+  }
+
+  function deleteTank(id) {
+    S.tanks = S.tanks.filter((t) => t.id !== id);
+    S.tx = S.tx.filter((x) => x.tankId !== id);
+    reindex();
+    emit({ type: 'tank-delete', tankId: id });
+  }
+
+  function saveMaterial(input) {
+    const name = String(input.name || '').trim();
+    const code = String(input.code || '').trim();
+    if (!name) throw new Error('Tên nguyên liệu không được để trống.');
+    if (!code) throw new Error('Mã nguyên liệu không được để trống.');
+    if (S.materials.find((m) => m.id !== input.id && m.code.toLowerCase() === code.toLowerCase())) throw new Error(`Mã nguyên liệu "${code}" đã tồn tại.`);
+    const density = +input.density;
+    if (!(density > 0 && density < 25)) throw new Error('Khối lượng riêng phải > 0 (kg/L).');
+    const old = input.id ? material(input.id) : null;
+    const m = {
+      ...(old || {}), ...input, code, name, density,
+      leadTimeDays: Math.max(0, +input.leadTimeDays || 0),
+      safetyDays: Math.max(0, +input.safetyDays || 0),
+      updatedAt: Date.now(),
+    };
+    if (!old) { m.id = input.id || uid('m'); m.createdAt = Date.now(); S.materials = S.materials.concat([m]); }
+    else S.materials = S.materials.map((x) => (x === old ? m : x));
+    emit({ type: 'material' });
+    return m;
+  }
+
+  function deleteMaterial(id) {
+    const used = S.tanks.filter((t) => t.materialId === id);
+    if (used.length) throw new Error(`Nguyên liệu đang được gán cho bồn: ${used.map((t) => t.code).join(', ')}. Hãy đổi nguyên liệu của các bồn này trước.`);
+    S.materials = S.materials.filter((m) => m.id !== id);
+    emit({ type: 'material' });
+  }
+
+  /** Thông số dùng chung (chỉ quản trị viên ghi được — máy chủ kiểm tra). */
+  function saveSettings(patch) {
+    S.settings = settingsOf({ ...S.settings, ...patch });
+    if ('dayStartHour' in patch) keyFnCache = { hour: null, fn: null };
+    emit({ type: 'settings', patch });
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Sao lưu / khôi phục bằng file .json
+   * ------------------------------------------------------------------ */
+  function exportData() {
+    return {
+      app: 'KovaNano-TMS',
+      schema: SCHEMA,
+      exportedAt: new Date().toISOString(),
+      settings: clone(S.settings),
+      materials: clone(S.materials),
+      tanks: clone(S.tanks),
+      tx: clone(S.tx),
+    };
+  }
+
+  /** Đọc file sao lưu (của bản này hoặc các bản trước); bỏ dòng hỏng và giao dịch mẫu của bản cũ. */
+  function parseBackup(obj) {
+    if (!obj || typeof obj !== 'object' || obj.app !== 'KovaNano-TMS') throw new Error('File không phải bản sao lưu của hệ thống này.');
+    const mats = (Array.isArray(obj.materials) ? obj.materials : [])
+      .filter((m) => m && m.id && m.name)
+      .map((m) => ({ ...m, code: String(m.code || m.id), name: String(m.name), density: +m.density > 0 ? +m.density : 1 }));
+    const matIds = new Set(mats.map((m) => m.id));
+    const tks = (Array.isArray(obj.tanks) ? obj.tanks : [])
+      .filter((t) => t && t.id && t.code && C.SHAPES[t.shape])
+      .map((t) => ({ ...TANK_DEFAULTS, ...t, code: String(t.code), materialId: matIds.has(t.materialId) ? t.materialId : '' }));
+    const tankIds = new Set(tks.map((t) => t.id));
+    let dropped = 0;
+    let demo = 0;
+    const tx = (Array.isArray(obj.tx) ? obj.tx : []).filter((x) => {
+      if (x && x.demo) { demo++; return false; }
+      const ok = x && x.id && tankIds.has(x.tankId) && C.TX_TYPES[x.type] && Number.isFinite(Date.parse(x.ts));
+      if (!ok) dropped++;
+      return ok;
+    }).map((x) => {
+      const out = { ...x, ts: new Date(x.ts).toISOString() };
+      delete out.demo;
+      return out;
+    });
+    return { settings: M.sharedSettings(obj.settings || {}), materials: mats, tanks: tks, tx, dropped, demo };
+  }
+
+  /** Khôi phục file sao lưu: thay toàn bộ dữ liệu trên máy chủ (cho mọi máy) trong một lần ghi. */
+  function importData(obj) {
+    const { settings, materials: mats, tanks: tks, tx, dropped, demo } = parseBackup(obj);
+    useData({ settings: settingsOf({ ...S.settings, ...settings }), materials: mats, tanks: tks, tx });
+    emit({ type: 'reset' });
+    return { materials: mats.length, tanks: tks.length, tx: tx.length, dropped, demo };
+  }
+
+  KN.store = {
+    SCHEMA, DEFAULT_SETTINGS, TANK_DEFAULTS,
+    on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    get version() { return version; },
+    get serverVersion() { return serverVersion; },
+    get settings() { return S.settings; },
+    get connected() { return Boolean(session); },
+    open, close, refresh,
+    keyOf,
+    tanks, tanksSorted, tank, materials, material, txAll, txOfTank,
+    geoOf, replayOf, densityOf, metrics, rowIndex, ledgers, firstKey,
+    checkTx, normalizeTx, checkDelete, parseBackup,
+    addTx: mutate(addTx), deleteTx: mutate(deleteTx),
+    saveTank: mutate(saveTank), deleteTank: mutate(deleteTank),
+    saveMaterial: mutate(saveMaterial), deleteMaterial: mutate(deleteMaterial), saveSettings: mutate(saveSettings),
+    exportData, importData: mutate(importData),
+    idle: () => writes,
+    uid,
+  };
+})();

@@ -1,0 +1,11 @@
+{
+  "name": "kovanano-frontend",
+  "private": true,
+  "description": "Giao diện KovaNano (HTML/CSS/JS thuần, không cần build). Chỉ dùng npm để chạy kiểm thử.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

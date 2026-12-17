@@ -1,0 +1,89 @@
+name: CI
+
+# Mỗi lần đẩy mã / mở pull request: kiểm thử máy chủ API trên PostgreSQL tạm (không đụng Supabase thật)
+# và kiểm thử giao diện. Không dùng mật khẩu, token hay khóa bí mật nào. Xem docs/TRIEN_KHAI.md.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (NestJS) + migrations trên PostgreSQL tạm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      POSTGRES_BIN: /usr/lib/postgresql/16/bin
+      REQUIRE_POSTGRES: '1'
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cài Node.js (cùng bản với Render)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.21.0
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: PostgreSQL 16 cho kiểm thử (initdb / pg_ctl)
+        run: |
+          if [ ! -x "$POSTGRES_BIN/initdb" ]; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql-16
+          fi
+          "$POSTGRES_BIN/initdb" --version
+      - name: Cài thư viện (theo package-lock.json)
+        run: npm ci --no-audit --no-fund
+      - name: Biên dịch
+        run: npm run build
+      - name: Kiểm tra file migration
+        run: npm run migrate -- check
+      - name: Kiểm thử (PostgreSQL tạm, xóa sau khi chạy)
+        run: npm test
+
+  frontend:
+    name: Giao diện (tính toán, đồng bộ, cấu hình)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cài Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.21.0
+      - name: Kiểm tra cú pháp JavaScript
+        run: find frontend/js -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Kiểm thử
+        working-directory: frontend
+        run: npm test
+      - name: Địa chỉ API của giao diện khớp CSP trên Vercel và CORS trên Render
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const api = /PRODUCTION_API = '([^']+)'/.exec(fs.readFileSync('frontend/js/config.js', 'utf8'))[1];
+          const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+          const csp = vercel.headers.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy').value;
+          const problems = [];
+          if (vercel.outputDirectory !== 'frontend') problems.push('vercel.json: outputDirectory phải là "frontend"');
+          if (!csp.split(';').some((d) => d.trim().startsWith('connect-src') && d.split(/\s+/).includes(api))) problems.push(`vercel.json: connect-src thiếu ${api}`);
+          const render = fs.readFileSync('render.yaml', 'utf8');
+          if (!render.includes('name: ' + new URL(api).hostname.split('.')[0])) problems.push(`render.yaml: không có dịch vụ ứng với ${api}`);
+          if (problems.length) { problems.forEach((p) => console.log('::error::' + p)); process.exit(1); }
+          console.log('OK', api);
+          NODE

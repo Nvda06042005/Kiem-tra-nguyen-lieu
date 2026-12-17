@@ -1,0 +1,89 @@
+# Cơ sở dữ liệu PostgreSQL (Supabase) và migration
+
+Chỉ máy chủ API (`backend/`) kết nối cơ sở dữ liệu, bằng biến `DATABASE_URL` (chuỗi **Session pooler** của Supabase —
+cách lấy ở `docs/TRIEN_KHAI.md`). Trang web không có khóa hay quyền gì với cơ sở dữ liệu.
+
+## Migration
+
+Mỗi thay đổi cấu trúc là một file SQL trong `database/migrations/`, đặt tên `NNN_ten_thay_doi.sql` (số tăng dần).
+Máy chủ API **tự chạy các file chưa chạy mỗi lần khởi động** (khi Render triển khai bản mới), theo thứ tự số:
+
+- Tất cả file chưa chạy được chạy trong **một transaction**: lỗi một file thì không file nào được áp dụng, máy chủ báo lỗi
+  trong log và không mở dịch vụ với cấu trúc dở dang.
+- Bảng `kovanano_schema_migrations` lưu tên và mã kiểm tra (SHA-256) của từng file đã chạy. **Không sửa hay xóa file đã chạy**:
+  nội dung khác đi thì máy chủ từ chối khởi động. Cần đổi gì thì viết file mới.
+- File mới phải có số lớn hơn mọi file đã chạy (chèn số nhỏ hơn vào giữa sẽ bị từ chối).
+- Nhiều máy chủ khởi động cùng lúc thì xếp hàng trên một khóa (advisory lock), không chạy trùng.
+
+```bash
+cd backend
+npm run build
+npm run migrate -- new them_cot_ghi_chu   # tạo database/migrations/006_them_cot_ghi_chu.sql
+npm run migrate -- check                   # kiểm tra tên/thứ tự file (không cần cơ sở dữ liệu)
+npm run migrate -- status                  # xem file nào đã chạy trên DATABASE_URL (chỉ đọc)
+npm run migrate -- up                      # chạy ngay các file còn thiếu (máy chủ cũng tự chạy khi khởi động)
+```
+
+Viết SQL chạy được cả trên PostgreSQL thường (kiểm thử dùng PostgreSQL tạm) lẫn Supabase; phần riêng của Supabase
+(`auth`, `anon`, `authenticated`, `supabase_realtime`) phải kiểm tra tồn tại trước khi động tới. Bảng mới: bật RLS,
+không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger nhật ký nếu là dữ liệu kho.
+
+| File | Nội dung |
+|---|---|
+| `001_core_tables.sql` | Nguyên liệu, bồn, giao dịch, thông số dùng chung; trigger ghi người sửa / thời điểm. |
+| `002_audit_log.sql` | Nhật ký `kovanano_audit`, hàm `kovanano_rollback_to`, view `kovanano_tank_stock`. |
+| `003_user_accounts.sql` | Tài khoản `kovanano_users` (vai trò admin / operator / viewer). |
+| `004_api_only_access.sql` | Gỡ phần của bản cũ dùng Supabase trực tiếp (kho JSON, Supabase Auth, Realtime, quyền anon/authenticated). |
+| `005_fresh_start.sql` | Xóa dữ liệu các bản trước (còn trong nhật ký), tạo sẵn 26 bồn 101–126 (112, 124, 126 mã FM). |
+
+## Việc làm trong SQL Editor của Supabase
+
+Supabase Dashboard → dự án KovaNano → **SQL Editor** → **New query**. Các lệnh dưới đây chỉ dành cho quản trị viên.
+
+### Xem nhanh
+
+```sql
+select * from public.kovanano_tank_stock order by code;               -- tồn kho từng bồn
+select username, full_name, role, is_active, last_login_at
+  from public.kovanano_users order by role, username;                 -- tài khoản
+select at, table_name, op, row_id, actor
+  from public.kovanano_audit order by id desc limit 50;               -- 50 thay đổi gần nhất
+select name, applied_at from public.kovanano_schema_migrations order by version;
+```
+
+### Quay dữ liệu về thời điểm trước
+
+Lỡ xóa nhầm hoặc khôi phục nhầm file sao lưu: đưa nguyên liệu, bồn, giao dịch và thông số dùng chung về đúng như ở thời điểm chọn.
+
+```sql
+select public.kovanano_rollback_to(now() - interval '30 minutes');
+select public.kovanano_rollback_to('2026-12-16 08:00+07');            -- giờ Việt Nam
+```
+
+- Mọi thay đổi **sau** thời điểm đó bị bỏ (kể cả thay đổi đúng). Tài khoản người dùng không bị ảnh hưởng.
+- Lần quay cũng được ghi nhật ký: chọn nhầm thời điểm thì quay tiếp về lúc ngay trước lần quay đó.
+- Các trang đang mở tự tải lại số liệu trong khoảng 15 giây.
+
+### Lấy lại quyền quản trị
+
+Một quản trị viên quên mật khẩu: quản trị viên khác đặt lại ở trang **Người dùng**. Không còn quản trị viên nào đăng nhập
+được thì đặt mật khẩu tạm bằng SQL (bản băm bcrypt tạo bởi `pgcrypto`, có sẵn trong Supabase):
+
+```sql
+update public.kovanano_users
+   set password_hash = extensions.crypt('Mat-khau-tam-2026', extensions.gen_salt('bf', 10)),
+       must_change_password = true,
+       is_active = true,
+       token_version = token_version + 1,
+       updated_at = now()
+ where username = 'admin';
+```
+
+Đăng nhập bằng mật khẩu tạm đó rồi đặt mật khẩu mới. Nếu trang báo sai mật khẩu quá 5 lần, chờ 15 phút hoặc khởi động lại
+dịch vụ `kova-nl-api` trên Render (**Manual Deploy → Deploy latest commit** cũng được) — bộ đếm sai mật khẩu nằm trong bộ nhớ
+máy chủ.
+
+## Kiểm tra
+
+`cd backend && npm test` dựng PostgreSQL tạm (cần `initdb`/`pg_ctl`; đặt `POSTGRES_BIN` nếu không có trong PATH), chạy toàn
+bộ migration trên cơ sở dữ liệu trống, kiểm tra từ chối file bị sửa / chèn giữa, rồi kiểm thử API. Không đụng Supabase thật.

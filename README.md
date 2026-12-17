@@ -1,6 +1,7 @@
 # KovaNano — Hệ thống kiểm tra nguyên liệu trong bồn
 
-Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xuất, dữ liệu dùng chung trên PostgreSQL (Supabase):
+Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xuất. Mọi số liệu lưu thẳng vào cơ sở dữ liệu PostgreSQL
+(Supabase) qua máy chủ API; mọi máy đang mở trang thấy thay đổi ngay.
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu.
 - **Màn hình giám sát** kiểu phòng điều khiển (HMI/SCADA): bồn kim loại có ống thủy báo mức, đèn số % · m³ · kg, cờ trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng.
@@ -8,85 +9,62 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
-- **Dữ liệu dùng chung**: sau khi đăng nhập, lần nạp/xuất/đo trên một máy hiện ngay trên các máy khác qua Supabase Realtime. Máy chủ ghi lịch sử thay đổi để có thể khôi phục dữ liệu về một thời điểm trước.
+- **Tài khoản và phân quyền**: quản trị viên tạo tài khoản (Quản trị / Vận hành / Chỉ xem); nhật ký ghi rõ ai thêm/sửa/xóa gì, lúc nào, và quay được dữ liệu về một thời điểm trước.
 - Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện tối (mặc định) và sáng; dùng được trên máy tính, máy tính bảng, điện thoại.
 
-Không cần cài ứng dụng: hình bồn vẽ bằng SVG ngay trong trình duyệt nên không cần Python hay React Native; mở bằng điện thoại vẫn dùng đầy đủ.
+## Trang web
 
-## Chạy thử
+| | Địa chỉ |
+|---|---|
+| Giao diện (Vercel) | https://kova-nl.vercel.app |
+| Máy chủ API (Render) | https://kova-nl-api.onrender.com — kiểm tra: `/api/health` |
+| Cơ sở dữ liệu | PostgreSQL trên Supabase (chỉ máy chủ API kết nối) |
 
-Mở trang đã triển khai, hoặc chạy trên máy: `python -m http.server 8765 --bind 127.0.0.1` rồi vào `http://127.0.0.1:8765`. (Mở thẳng file `index.html` cũng chạy được ở chế độ trên máy.)
+Máy chủ dùng gói miễn phí của Render: sau 15 phút không ai dùng thì "ngủ", lần mở trang tiếp theo chờ khoảng 1 phút.
 
-Vào **Dữ liệu chung** để đăng nhập bằng tài khoản KovaNano. Trước khi kết nối kho chung, ứng dụng hiển thị bản dữ liệu riêng của trình duyệt. Mỗi dòng ghi trong kho chung chỉ hiện trên các thiết bị đã kết nối cùng kho.
+## Cấu trúc
+
+```
+frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build (Vercel phục vụ thư mục này)
+  js/config.js       địa chỉ máy chủ API
+  js/api.js          đăng nhập, gọi API, kênh cập nhật tức thì (SSE)
+  js/store.js        số liệu đang mở: đọc/ghi qua máy chủ, nhận thay đổi của máy khác
+  js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, dự báo
+  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, nguyên liệu, tính bồn,
+                     hướng dẫn, tài khoản & máy chủ, người dùng, cài đặt & sao lưu)
+  tests/             kiểm thử Node: công thức, đồng bộ dữ liệu
+backend/           máy chủ API NestJS: đăng nhập, tài khoản, dữ liệu kho, cập nhật tức thì, migration
+  test/              kiểm thử trên PostgreSQL tạm
+database/
+  migrations/        file SQL cấu trúc cơ sở dữ liệu (máy chủ tự chạy khi khởi động)
+  HUONG_DAN_SUPABASE.md
+docs/              KIEN_TRUC.md (kiến trúc), TRIEN_KHAI.md (triển khai), API.md
+render.yaml        dịch vụ API trên Render · vercel.json: trang web trên Vercel · .github/workflows/ci.yml: kiểm thử tự động
+```
+
+## Chạy trên máy
+
+```bash
+cd backend && cp .env.example .env   # đặt DATABASE_URL (PostgreSQL trên máy thêm ?sslmode=disable) và ADMIN_PASSWORD
+npm ci && npm run dev                # API ở http://localhost:8000, tự chạy migration, tạo tài khoản admin
+
+cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi API trên máy)
+```
+
+Đăng nhập `admin` với `ADMIN_PASSWORD`, đặt mật khẩu mới, rồi tạo tài khoản cho mọi người ở trang **Người dùng**.
 
 Khi dùng thật:
 
-1. **Nguyên liệu**: sửa/thêm nguyên liệu với khối lượng riêng (kg/L), thời gian chờ hàng, số ngày dự phòng.
-2. **Bồn chứa → Sửa cấu hình**: nhập hình dạng và kích thước *bên trong* (mm) hoặc dán barem kiểm định; đặt mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết; **Vị trí** dạng `Khu A – …` để màn hình giám sát chia tab theo khu.
-3. **Cài đặt → Xóa giao dịch mẫu** (giữ cấu hình bồn), hoặc **Xóa toàn bộ dữ liệu** để bắt đầu với 26 bồn trống.
-4. **Đo kiểm** từng bồn một lần để ghi tồn đầu kỳ.
-5. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất, **Đo mức** định kỳ (nên cùng một giờ mỗi ngày).
-
-## Dữ liệu dùng chung (PostgreSQL trên Supabase)
-
-### Cài đặt lần đầu (một lần cho cả nhà máy)
-
-1. **Tạo bảng** bằng file `supabase/migrations/20261216000000_relational_schema.sql`. Trang **Dữ liệu chung → Cài đặt cơ sở dữ liệu** có nút sao chép file và mở SQL Editor. Dữ liệu trong kho JSON `kovanano_workspace` được chuyển sang các bảng mới khi chạy trên một kho mới.
-2. **Cấp quyền**: tạo tài khoản trong **Supabase → Authentication → Users** (chọn *Auto confirm user*), rồi thêm tài khoản vào danh sách thành viên bằng SQL Editor:
-
-   ```sql
-   insert into public.kovanano_members (user_id)
-   select id from auth.users where email = 'ten@congty.vn'
-   on conflict do nothing;
-   ```
-
-   Thu hồi quyền: `delete from public.kovanano_members where user_id = (select id from auth.users where email = 'ten@congty.vn');`
-3. **Đăng nhập** trong trang **Dữ liệu chung**. Khi kho còn trống, thẻ **Khởi tạo kho dữ liệu chung** cho phép chuyển dữ liệu cũ trên trình duyệt, tạo 26 bồn trống, nạp mẫu hoặc khôi phục từ bản sao lưu.
-
-### Ai xem và sửa được?
-
-- **Tài khoản được cấp quyền** có thể xem và ghi dữ liệu. PostgreSQL kiểm tra UID của tài khoản với danh sách thành viên `kovanano_members`; tài khoản không có trong danh sách thì đăng nhập được nhưng không đọc hay ghi được dữ liệu.
-- Trang web không có nút đăng ký: người quản lý dự án Supabase tạo tài khoản và cấp quyền như bước 2 ở trên.
-- Máy chủ vẫn kiểm tra dữ liệu: không cho số lượng âm, trùng mã bồn/nguyên liệu, ngưỡng cảnh báo vô lý; thời điểm ghi giao dịch do máy chủ đặt.
-- **Nhật ký** `kovanano_audit` ghi mọi lần thêm/sửa/xóa (nội dung trước và sau). Trang web không đọc hay xóa được bảng này; xem trong SQL Editor:
-
-  ```sql
-  select at at time zone 'Asia/Ho_Chi_Minh' as luc, table_name, op, row_id,
-         coalesce(new_row, old_row) ->> 'operator' as nguoi_ghi
-  from public.kovanano_audit order by id desc limit 50;
-  ```
-
-- **Lỡ xóa nhầm, bấm nhầm “Xóa toàn bộ dữ liệu”, nạp đè dữ liệu mẫu hay khôi phục nhầm file**: đưa toàn bộ dữ liệu về đúng như một thời điểm trước, ví dụ 30 phút trước hoặc 8 giờ sáng (giờ Việt Nam):
-
-  ```sql
-  select public.kovanano_rollback_to(now() - interval '30 minutes');
-  select public.kovanano_rollback_to('2026-12-16 08:00+07');
-  ```
-
-  Mọi thay đổi sau thời điểm đó bị bỏ, kể cả giao dịch đúng được ghi trong khoảng ấy — nên chọn thời điểm ngay trước lúc bấm nhầm. Lần quay lại cũng được ghi nhật ký: lỡ chọn sai giờ thì chạy lại lệnh với thời điểm ngay trước lần quay đó. Các máy đang mở trang tự cập nhật qua Realtime; máy nào chưa thấy thay đổi thì tải lại trang.
-
-### Ghi chú vận hành
-
-- Một thao tác chỉ hiện là đã lưu khi PostgreSQL ghi thành công; lỗi (mất mạng, dữ liệu không hợp lệ) thì số liệu không đổi và có thông báo. Máy khác nhận thay đổi ngay qua Realtime; nếu chấm trạng thái trên thanh trên không còn xanh, bấm **Tải lại** ở trang **Dữ liệu chung**.
-- View `kovanano_tank_stock` cho tồn hiện tại từng bồn, tiện truy vấn bằng SQL.
-- `js/cloud.js` chứa URL dự án và khóa `sb_publishable_…`: đây là khóa công khai, quyền đọc/ghi do chính sách RLS trong file SQL quyết định. **Không bao giờ** đưa khóa `service_role`/`sb_secret_…` hay mật khẩu cơ sở dữ liệu vào mã nguồn.
-- Đổi sang dự án Supabase khác: sửa `CONFIG.url`, `CONFIG.key` trong `js/cloud.js` **và** địa chỉ trong `connect-src` của `vercel.json`.
-
-### Khi chưa kết nối được dữ liệu chung
-
-- **Chưa đăng nhập**: trang dùng dữ liệu trên máy này, dải đầu trang có nút **Đăng nhập** dẫn tới trang **Dữ liệu chung**. Phiên đăng nhập được giữ trên trình duyệt, lần sau mở trang là vào thẳng kho chung.
-- **Tài khoản chưa được cấp quyền**: trang báo rõ; thêm tài khoản vào `kovanano_members` (bước 2 ở trên) rồi bấm **Kết nối lại dữ liệu chung**.
-- **Supabase chưa có bảng** (chưa chạy file SQL): sau khi đăng nhập, trang dùng tạm dữ liệu trên máy này và hiện thông báo kèm nút **Cài đặt ngay**.
-- **Mất mạng hoặc máy chủ không trả lời**: trang báo lỗi, có nút **Thử lại** và **Dùng tạm dữ liệu trên máy này**; có mạng lại thì tự kết nối lại.
-- Dữ liệu tạm nằm trong **IndexedDB của trình duyệt trên máy đang dùng** (dự phòng: localStorage), không chia sẻ cho máy khác; xóa dữ liệu duyệt web sẽ mất bản đó. Vào **Cài đặt → Sao lưu** để tải file `.json`; **Khôi phục** từ file sẽ thay toàn bộ dữ liệu hiện có (với dữ liệu chung: thay cho mọi máy).
-- Nếu trình duyệt còn dữ liệu của phiên bản cũ (localStorage `kovaNano_tanks`, `kovaNano_history`), khi đang dùng dữ liệu trên máy trang Tổng quan hiện nút **Nhập dữ liệu cũ**: mỗi bồn trùng mã được tạo một lần đo tồn đầu kỳ và các lần xuất dùng theo lịch sử cũ, giữ đúng số kg mà bản cũ hiển thị. Khi khởi tạo kho chung, thẻ khởi tạo có thêm lựa chọn **Chuyển dữ liệu website cũ trên máy này**: tạo 26 bồn rồi ghi tồn hiện tại và lịch sử sử dụng đó lên kho chung.
+1. **Nguyên liệu**: thêm nguyên liệu với khối lượng riêng (kg/L), thời gian chờ hàng, số ngày dự phòng.
+2. **Bồn chứa → Sửa cấu hình**: 26 bồn 101–126 có sẵn; nhập hình dạng và kích thước *bên trong* (mm) hoặc dán barem kiểm định; đặt mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết; **Vị trí** dạng `Khu A – …` để màn hình giám sát chia tab theo khu.
+3. **Đo kiểm** từng bồn một lần để ghi tồn đầu kỳ.
+4. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất, **Đo mức** định kỳ (nên cùng một giờ mỗi ngày).
 
 ## Triển khai
 
-Trang tĩnh, không cần build: phục vụ nguyên thư mục gốc.
-
-- **Vercel**: nối kho GitHub, Framework Preset **Other**, để trống Build Command, Output Directory là thư mục gốc. `vercel.json` thêm Content-Security-Policy (chỉ cho kết nối tới dự án Supabase), các header bảo mật và cache lâu cho phông chữ.
-- **Render** (Static Site): Build Command để trống, Publish Directory `.`; mỗi lần đẩy lên nhánh `main` thì tự triển khai lại. Render không đọc `vercel.json` nên không có các header bảo mật ở trên.
+Đẩy lên nhánh `main` là Vercel (giao diện) và Render (máy chủ API, chạy migration mới) tự cập nhật. Cài lần đầu, biến môi
+trường, giới hạn gói miễn phí và xử lý sự cố: [docs/TRIEN_KHAI.md](docs/TRIEN_KHAI.md). Cơ sở dữ liệu, nhật ký, quay dữ liệu
+về thời điểm trước, lấy lại quyền quản trị: [database/HUONG_DAN_SUPABASE.md](database/HUONG_DAN_SUPABASE.md).
 
 ## Cách tính
 
@@ -116,58 +94,32 @@ Sổ kho của mỗi bồn ghi theo sự kiện (nạp +, xuất −, điều ch
 
 Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (Cài đặt). Giải thích đầy đủ và trạng thái cảnh báo: trang **Hướng dẫn & công thức** trong ứng dụng.
 
-## Cấu trúc mã nguồn
+## Dữ liệu
 
-Trang tĩnh, JavaScript thuần, không cần build. Thư viện ngoài duy nhất là supabase-js (đã kèm sẵn trong `js/vendor/`); xuất Excel bằng bộ ghi XLSX tự viết; phông Fira Sans/Fira Code tự lưu trữ (SIL OFL 1.1, `assets/fonts/OFL.txt`).
+| Bảng | Nội dung |
+|---|---|
+| `kovanano_materials` | `id, code, name, density, lead_time_days, safety_days, note` |
+| `kovanano_tanks` | `id, code, name, material_id, location, shape (vcyl/hcyl/rect/table), geometry {D, H, L, W, bottom, coneH, coneD, dishZ, heads, headZ, table}, max_fill_pct, low_pct, crit_pct, dead_volume_l, ref_height_mm` |
+| `kovanano_tx` | giao dịch `refill / usage / measure / adjust`: `tank_id, ts, qty_kg, qty_l, measured_kg, height_mm, volume_l, density, material_id, lot, supplier, doc_no, batch_no, product, reason, operator, note` + `created_by`, `inserted_at` do máy chủ ghi |
+| `kovanano_settings` | thông số dùng chung: tên nhà máy, số ngày tính trung bình, giờ bắt đầu ngày sản xuất, ngưỡng chênh lệch đo, số ngày cảnh báo sắp hết |
+| `kovanano_users`, `kovanano_audit` | tài khoản; nhật ký mọi lần thêm/sửa/xóa |
 
-```
-index.html            khung trang, thứ tự nạp script
-vercel.json           cấu hình Vercel: CSP, header bảo mật, cache phông chữ
-css/fonts.css         khai báo phông Fira Sans (giao diện) và Fira Code (số, đèn LED)
-css/app.css           giao diện tối/sáng kiểu phòng điều khiển, responsive, in ấn
-assets/fonts/         tệp phông .woff2 + giấy phép
-js/boot.js            chạy trước khi vẽ trang: áp dụng giao diện tối/sáng
-js/calc.js            tính toán thuần: hình học bồn, barem, sổ kho, tiêu thụ, dự báo (dùng được trong Node)
-js/xlsx.js            ghi file Excel .xlsx (ZIP + XML)
-js/demo.js            sinh dữ liệu mẫu có thể lặp lại
-js/ui.js              định dạng số/ngày kiểu Việt Nam, template HTML an toàn, biểu tượng, hộp thoại, thông báo
-js/dbmap.js           ánh xạ dữ liệu ↔ dòng các bảng PostgreSQL, lập kế hoạch ghi phần thay đổi
-js/store.js           lưu trữ trên máy (IndexedDB/localStorage) và kho chung (ghi lên máy chủ trước, nhận Realtime)
-js/vendor/supabase.js supabase-js (UMD) + giấy phép
-js/cloud.js           kết nối Supabase: đăng nhập tài khoản thành viên, đọc/ghi bảng, Realtime, thông báo lỗi tiếng Việt
-js/charts.js          biểu đồ SVG (cột theo ngày, đường tồn kho), hình bồn kiểu HMI, ô giám sát bồn
-js/forms.js           hộp thoại nạp/xuất/đo/điều chỉnh, cấu hình bồn, nguyên liệu, barem
-js/pages/*.js         các trang: tổng quan, giám sát, bồn, lịch sử nạp, tiêu thụ, nhật ký, nguyên liệu,
-                      tính bồn, hướng dẫn, dữ liệu chung (pages/cloud.js), cài đặt
-js/app.js             thanh bên, thanh trên, điều hướng theo #/đường-dẫn, trạng thái kết nối
-supabase/migrations/  SQL tạo bảng, quyền truy cập (RLS), nhật ký + quay lại thời điểm trước, view tồn kho, Realtime
-tests/                kiểm thử Node: công thức, dữ liệu mẫu, đồng bộ kho chung
-```
-
-### Dữ liệu
-
-- `settings`: tên nhà máy, người thao tác mặc định, số ngày tính trung bình, giờ bắt đầu ngày sản xuất, ngưỡng chênh lệch đo, số ngày cảnh báo sắp hết, giao diện.
-- `materials`: `{ id, code, name, density, leadTimeDays, safetyDays, note }`.
-- `tanks`: `{ id, code, name, materialId, location, shape: vcyl|hcyl|rect|table, D, H, L, W, bottom, coneH, coneD, dishZ, heads, headZ, table, maxFillPct, lowPct, critPct, deadVolumeL, refHeightMm }`.
-- `tx` (giao dịch): `{ id, tankId, type: refill|usage|measure|adjust, ts, qtyKg, qtyL, measuredKg, heightMm, volumeL, density, materialId, materialName, lot, supplier, docNo, batchNo, product, reason, operator, note }`.
-
-Trên PostgreSQL mỗi loại là một bảng: `kovanano_materials`, `kovanano_tanks`, `kovanano_tx` (thêm `inserted_at` do máy chủ ghi), `kovanano_settings` (thông số dùng chung), cộng nhật ký `kovanano_audit`. Thông số riêng từng máy (người thao tác mặc định, giao diện) chỉ lưu trên máy đó.
-
-Tồn kho không lưu sẵn mà luôn được tính lại từ giao dịch, nên sửa/xóa một giao dịch cũ thì mọi số liệu phía sau tự đúng. Hệ thống không cho lưu giao dịch làm tồn âm hoặc vượt dung tích.
+Tồn kho không lưu sẵn mà luôn được tính lại từ giao dịch, nên sửa/xóa một giao dịch cũ thì mọi số liệu phía sau tự đúng.
+Hệ thống không cho lưu giao dịch làm tồn âm hoặc vượt dung tích. Chi tiết: [docs/KIEN_TRUC.md](docs/KIEN_TRUC.md), [docs/API.md](docs/API.md).
 
 ## Kiểm thử
 
-```
-node --test tests/*.test.js
+```bash
+cd frontend && npm test   # công thức, ánh xạ dữ liệu, hai máy cùng ghi
+cd backend && npm test    # migration, đăng nhập, quyền, ghi dữ liệu, cập nhật tức thì — trên PostgreSQL tạm
 ```
 
-Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ ngang D 2.000 × L 4.000 đầu elip 2:1 = 14.660,8 L; đáy côn D 1.500, thân 2.000, côn 800 = 4.005,5 L), tính đối xứng V(h) + V(D − h), quy đổi ngược, barem, sổ cân đối ngày, trung bình tiêu thụ, FIFO, trạng thái cảnh báo, đọc số kiểu Việt Nam, và tính đúng đắn của dữ liệu mẫu. Phần kho chung kiểm tra ánh xạ dòng SQL đi và về, kế hoạch ghi chỉ gồm phần thay đổi, hai máy dùng chung nhận thay đổi của nhau, và lỗi khi ghi lên máy chủ thì số liệu không đổi.
+Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ ngang D 2.000 × L 4.000 đầu elip 2:1 = 14.660,8 L; đáy côn D 1.500, thân 2.000, côn 800 = 4.005,5 L), tính đối xứng V(h) + V(D − h), quy đổi ngược, barem, sổ cân đối ngày, trung bình tiêu thụ, FIFO, trạng thái cảnh báo, đọc số kiểu Việt Nam. Máy chủ: migration trên cơ sở dữ liệu trống và từ chối file bị sửa, mật khẩu tạm bắt đổi, khóa tài khoản đăng xuất ngay, vai trò chỉ xem không ghi được, ghi nhiều bảng trong một transaction, sự kiện cập nhật tức thì. GitHub Actions chạy cả hai mỗi lần đẩy mã.
 
 ## Hướng phát triển
 
 - Xem nhật ký thay đổi (ai sửa gì, lúc nào) và quay lại thời điểm trước ngay trong ứng dụng, thay vì trong SQL Editor.
-- Phân quyền theo vai trò (chỉ xem, ghi phiếu, quản trị) để giới hạn người được làm các thao tác lớn: xóa toàn bộ, nạp lại dữ liệu mẫu, khôi phục từ file.
-- Đọc mức tự động từ cảm biến (radar/siêu âm/loadcell) qua cổng 4–20 mA/Modbus, ghi thẳng vào `kovanano_tx`.
+- Đọc mức tự động từ cảm biến (radar/siêu âm/loadcell) qua cổng 4–20 mA/Modbus, gửi vào API.
 - Hiệu chỉnh khối lượng riêng theo nhiệt độ.
 
 ## Nguồn tham khảo
@@ -183,5 +135,6 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
 - MyTankInfo — [Modules](https://www.mytankinfo.com/modules)
 - Industrial Monitor Direct — [Liquid stock traceability: commingling is not FIFO](https://industrialmonitordirect.com/blogs/knowledgebase/liquid-stock-traceability-commingling-is-not-fifo); Quality Assurance Magazine — [Strategies for bulk material traceability and recall](https://www.qualityassurancemag.com/article/-aib-cover-story--strategies-for-bulk-material-traceability-and-recall)
 - Thiết kế giao diện: [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (phong cách Data-Dense Dashboard / Real-Time Monitoring, phông Fira Sans + Fira Code)
-- Supabase — [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [Realtime: Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)
-- [Vercel — cấu hình vercel.json](https://vercel.com/docs/project-configuration); [Render — Static Sites](https://render.com/docs/static-sites)
+- [NestJS](https://docs.nestjs.com/); [node-postgres](https://node-postgres.com/); MDN — [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
+- Supabase — [Connect to your database (Session pooler)](https://supabase.com/docs/guides/database/connecting-to-postgres), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- [Vercel — cấu hình vercel.json](https://vercel.com/docs/project-configuration); Render — [Blueprint (render.yaml)](https://render.com/docs/blueprint-spec), [Deploy for Free](https://render.com/docs/free)

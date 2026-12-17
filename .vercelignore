@@ -1,0 +1,8 @@
+# Vercel chỉ phục vụ giao diện trong frontend/ (xem vercel.json) — không tải mã máy chủ, tài liệu, kiểm thử lên
+backend/
+database/
+docs/
+.github/
+render.yaml
+frontend/tests/
+frontend/package.json

@@ -1,0 +1,294 @@
+/*
+ * Kiểm thử trạng thái dữ liệu trên trang (js/store.js) với máy chủ giả lập theo đúng cách API thật làm:
+ * nhận kế hoạch ghi dạng dòng (M.planRows), ghi trong một lần, trả về dòng chuẩn kèm phiên bản,
+ * phát thay đổi cho mọi máy đang mở trang (kể cả máy vừa ghi) theo thứ tự ghi.
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const M = require('../js/dbmap.js');
+
+const scripts = ['calc.js', 'dbmap.js', 'store.js'].map((file) => fs.readFileSync(path.join(__dirname, '../js', file), 'utf8'));
+const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const KINDS = ['materials', 'tanks', 'tx'];
+const ALLOWED = {
+  materials: ['id', 'code', 'name', 'density', 'lead_time_days', 'safety_days', 'note', 'extra'],
+  tanks: ['id', 'code', 'name', 'material_id', 'location', 'note', 'shape', 'geometry', 'max_fill_pct', 'low_pct', 'crit_pct', 'dead_volume_l', 'ref_height_mm', 'extra'],
+  tx: ['id', 'tank_id', 'type', 'ts', 'qty_kg', 'qty_l', 'measured_kg', 'density', 'unit', 'height_mm', 'volume_l', 'input', 'material_id', 'material_name',
+    'lot', 'supplier', 'doc_no', 'batch_no', 'product', 'reason', 'operator', 'note', 'created_ms', 'extra'],
+};
+
+function device() {
+  const context = vm.createContext({ console, setTimeout, clearTimeout });
+  vm.runInContext('window = globalThis', context);
+  scripts.forEach((script) => vm.runInContext(script, context));
+  const store = context.KN.store;
+  const events = [];
+  store.on((e) => events.push(e));
+  return { store, events };
+}
+
+/** Máy chủ giả lập: bảng theo dòng (tên cột SQL), 26 bồn tạo sẵn như migration 005. */
+function server() {
+  const db = { materials: new Map(), tanks: new Map(), tx: new Map(), settings: {} };
+  let version = 26;
+  const subs = new Set();
+  const calls = [];
+  const bodies = [];
+  for (let i = 101; i <= 126; i++) {
+    const code = [112, 124, 126].includes(i) ? 'FM' + i : String(i);
+    db.tanks.set('t' + code, {
+      id: 't' + code, code, name: 'Bồn ' + code, material_id: null, location: '', note: '', shape: 'vcyl',
+      geometry: { D: 1200, H: 1500, L: 2000, W: 1000, bottom: 'flat', coneH: 300, coneD: 0, dishZ: 0, heads: 'flat', headZ: 0, table: [] },
+      max_fill_pct: 95, low_pct: 20, crit_pct: 10, dead_volume_l: 0, ref_height_mm: 0, extra: { createdAt: 1, updatedAt: 1 },
+    });
+  }
+  const rowsOf = () => ({ materials: [...db.materials.values()], tanks: [...db.tanks.values()], tx: [...db.tx.values()] });
+
+  function write(body, user) {
+    const rows = { materials: [], tanks: [], tx: [] };
+    const deleted = { materials: [], tanks: [], tx: [] };
+    const part = (k) => body[k] || {};
+    for (const id of part('tx').delete || []) if (db.tx.delete(id)) deleted.tx.push(id);
+    for (const id of part('tanks').delete || []) {
+      for (const [xid, r] of db.tx) if (r.tank_id === id) { db.tx.delete(xid); deleted.tx.push(xid); }
+      if (db.tanks.delete(id)) deleted.tanks.push(id);
+    }
+    for (const id of part('materials').delete || []) {
+      for (const t of db.tanks.values()) if (t.material_id === id) { t.material_id = null; rows.tanks.push(clone(t)); }
+      if (db.materials.delete(id)) deleted.materials.push(id);
+    }
+    for (const kind of KINDS) {
+      for (const op of ['insert', 'update']) {
+        for (const row of part(kind)[op] || []) {
+          for (const key of Object.keys(row)) if (!ALLOWED[kind].includes(key)) throw Object.assign(new Error(`Cột "${key}" không có trong bảng`), { status: 422 });
+          const old = db[kind].get(row.id);
+          if (kind === 'tx' && op === 'insert' && old) throw Object.assign(new Error('Giao dịch này đã được lưu'), { status: 409 });
+          const saved = { ...clone(row) };
+          if (kind === 'tx') Object.assign(saved, { created_by: old ? old.created_by : user.id, inserted_at: old ? old.inserted_at : new Date().toISOString() });
+          db[kind].set(row.id, saved);
+          rows[kind].push(clone(saved));
+        }
+      }
+    }
+    let settings = null;
+    if (body.settings) { db.settings = clone(body.settings); settings = clone(db.settings); }
+    version += KINDS.reduce((n, k) => n + rows[k].length + deleted[k].length, 0) + (settings ? 1 : 0);
+    return { version, by: { id: user.id, name: user.name }, rows, deleted, settings };
+  }
+
+  function broadcast(change, delay) {
+    for (const s of subs) setTimeout(() => s.onChange(clone(change)), delay);
+  }
+
+  /** Kết nối của một máy. opts: { user, delay (ms trước khi phát thay đổi), reject(body) → lỗi } */
+  function adapter(opts = {}) {
+    const user = opts.user || { id: 'u-' + Math.random().toString(36).slice(2, 8), name: 'Người dùng' };
+    return {
+      async load() {
+        calls.push('load');
+        return { version, settings: clone(db.settings), ...M.fromRows(clone(rowsOf())) };
+      },
+      async apply(plan) {
+        calls.push('apply');
+        const body = JSON.parse(JSON.stringify(M.planRows(plan))); // đúng nội dung gửi qua mạng
+        bodies.push(body);
+        if (opts.reject) { const e = opts.reject(body); if (e) throw e; }
+        const change = write(body, user);
+        broadcast(change, opts.delay || 0);
+        return { version: change.version, by: change.by, rows: M.fromRows(change.rows), deleted: change.deleted, settings: change.settings };
+      },
+      watch(onChange, onResync, currentVersion) {
+        const s = { onChange: (evt) => onChange({ ...evt, rows: M.fromRows(evt.rows) }), onResync };
+        subs.add(s);
+        // "hello": phiên bản trên máy chủ khác phiên bản trang đang có → tải lại
+        setTimeout(() => { if (currentVersion() !== version) onResync(); }, 0);
+        return () => subs.delete(s);
+      },
+    };
+  }
+  return { db, adapter, calls, bodies, get version() { return version; }, external(fn) { fn(db); version += 1; for (const s of subs) setTimeout(() => s.onResync(), 0); } };
+}
+
+const material = { code: 'NL01', name: 'Nhựa PU', density: 1.1, leadTimeDays: 5, safetyDays: 2 };
+
+test('chưa kết nối máy chủ thì không ghi được; mở kết nối thì có 26 bồn tạo sẵn', async () => {
+  const { store } = device();
+  await assert.rejects(store.saveMaterial(material), /Chưa kết nối máy chủ/);
+  assert.equal(store.connected, false);
+  const srv = server();
+  await store.open(srv.adapter());
+  assert.equal(store.connected, true);
+  assert.equal(store.tanks().length, 26);
+  assert.equal(store.tanksSorted()[0].code, '101');
+  assert.equal(store.serverVersion, 26);
+  assert.equal(store.tank('t101').D, 1200);
+});
+
+test('hai máy: ghi trên máy A hiện ngay trên máy B, số liệu khớp; máy A không bị nháy khi nhận lại thay đổi của chính mình', async () => {
+  const srv = server();
+  const A = device();
+  const B = device();
+  await A.store.open(srv.adapter({ user: { id: 'ua', name: 'Ca sáng' } }));
+  await B.store.open(srv.adapter({ user: { id: 'ub', name: 'Ca chiều' } }));
+  await tick();
+
+  const m = await A.store.saveMaterial(material);
+  await A.store.saveTank({ ...A.store.tank('t101'), materialId: m.id, location: 'Khu A' });
+  const x = await A.store.addTx({ type: 'measure', tankId: 't101', ts: new Date(Date.now() - 3600e3).toISOString(), measuredKg: 500 });
+  await A.store.addTx({ type: 'usage', tankId: 't101', ts: new Date(Date.now() - 600e3).toISOString(), qtyKg: 120, unit: 'kg' });
+  // dòng chuẩn từ máy chủ: người tạo giao dịch
+  assert.equal(A.store.txAll().find((t) => t.id === x.id).createdBy, 'ua');
+  const aEvents = A.events.length;
+  await tick(20);
+  assert.equal(A.events.length, aEvents, 'nhận lại thay đổi của chính mình không phát sự kiện mới');
+
+  assert.equal(B.store.materials().length, 1);
+  assert.equal(B.store.tank('t101').materialId, m.id);
+  assert.equal(B.store.txAll().length, 2);
+  assert.ok(B.events.some((e) => e.type === 'remote'));
+  const ma = A.store.metrics('t101');
+  const mb = B.store.metrics('t101');
+  assert.equal(mb.balanceKg, 380);
+  assert.equal(ma.balanceKg, mb.balanceKg);
+  assert.equal(B.store.serverVersion, srv.version);
+  // nội dung gửi lên đúng tên cột, không có cột do máy chủ ghi
+  for (const body of srv.bodies) for (const kind of KINDS) for (const row of [...((body[kind] || {}).insert || []), ...((body[kind] || {}).update || [])]) {
+    assert.ok(!('demo' in row) && !('created_by' in row) && !('inserted_at' in row));
+  }
+});
+
+test('ghi cùng lúc: thay đổi của máy khác đến sau kết quả ghi của mình vẫn hội tụ về đúng dữ liệu máy chủ', async () => {
+  const srv = server();
+  const A = device();
+  const B = device();
+  // máy chủ phát thay đổi của B chậm (B ghi trước, A ghi sau nhưng nhận kết quả của mình trước)
+  await A.store.open(srv.adapter({ user: { id: 'ua', name: 'A' } }));
+  await B.store.open(srv.adapter({ user: { id: 'ub', name: 'B' }, delay: 30 }));
+  await tick();
+  await B.store.saveTank({ ...B.store.tank('t102'), name: 'Bồn của B' });
+  await A.store.saveTank({ ...A.store.tank('t102'), name: 'Bồn của A' });
+  assert.equal(A.store.tank('t102').name, 'Bồn của A');
+  await tick(60);
+  assert.equal(srv.db.tanks.get('t102').name, 'Bồn của A');
+  assert.equal(A.store.tank('t102').name, 'Bồn của A');
+  assert.equal(B.store.tank('t102').name, 'Bồn của A');
+});
+
+test('máy chủ từ chối (xung đột, không có quyền): số liệu trên trang giữ nguyên; xung đột thì tải lại', async () => {
+  const srv = server();
+  const A = device();
+  let reject = null;
+  await A.store.open(srv.adapter({ reject: (body) => reject && reject(body) }));
+  await tick();
+  reject = () => Object.assign(new Error('Tài khoản chỉ xem không ghi được dữ liệu.'), { status: 403 });
+  await assert.rejects(A.store.saveMaterial(material), /chỉ xem/);
+  assert.equal(A.store.materials().length, 0);
+
+  const loads = srv.calls.filter((c) => c === 'load').length;
+  reject = () => Object.assign(new Error('Bồn hoặc nguyên liệu liên quan không còn'), { status: 409 });
+  await assert.rejects(A.store.addTx({ type: 'measure', tankId: 't103', ts: new Date().toISOString(), measuredKg: 10 }), /không còn/);
+  assert.equal(A.store.txAll().length, 0);
+  await A.store.idle();
+  assert.equal(srv.calls.filter((c) => c === 'load').length, loads + 1, 'xung đột → tải lại toàn bộ');
+});
+
+test('xóa bồn kéo theo giao dịch; xóa nguyên liệu đang gán thì báo lỗi trước khi gửi', async () => {
+  const srv = server();
+  const A = device();
+  const B = device();
+  await A.store.open(srv.adapter());
+  await B.store.open(srv.adapter());
+  await tick();
+  const m = await A.store.saveMaterial(material);
+  await A.store.saveTank({ ...A.store.tank('t104'), materialId: m.id });
+  await A.store.addTx({ type: 'measure', tankId: 't104', ts: new Date().toISOString(), measuredKg: 50 });
+  const applies = srv.calls.filter((c) => c === 'apply').length;
+  await assert.rejects(A.store.deleteMaterial(m.id), /đang được gán/);
+  assert.equal(srv.calls.filter((c) => c === 'apply').length, applies);
+  await A.store.deleteTank('t104');
+  assert.equal(srv.db.tx.size, 0);
+  await tick(20);
+  assert.equal(B.store.tank('t104'), null);
+  assert.equal(B.store.txAll().length, 0);
+});
+
+test('thông số dùng chung: chỉ gửi khóa dùng chung; máy khác nhận và tính lại', async () => {
+  const srv = server();
+  const A = device();
+  const B = device();
+  await A.store.open(srv.adapter());
+  await B.store.open(srv.adapter());
+  await tick();
+  await A.store.saveSettings({ plantName: 'Xưởng Bình Dương', avgWindowDays: 30, operator: 'không gửi', theme: 'light' });
+  const body = srv.bodies[srv.bodies.length - 1];
+  assert.deepEqual(Object.keys(body), ['settings']);
+  assert.equal(body.settings.plantName, 'Xưởng Bình Dương');
+  assert.ok(!('operator' in body.settings) && !('theme' in body.settings));
+  await tick(20);
+  assert.equal(B.store.settings.avgWindowDays, 30);
+  assert.ok(B.events.some((e) => e.type === 'remote' && e.settings));
+});
+
+test('khôi phục file sao lưu của bản cũ: bỏ giao dịch mẫu và tùy chọn riêng từng máy, ghi trong một lần', async () => {
+  const srv = server();
+  const A = device();
+  await A.store.open(srv.adapter());
+  await tick();
+  const backup = {
+    app: 'KovaNano-TMS', schema: 3, exportedAt: '2026-12-01T00:00:00.000Z',
+    settings: { plantName: 'Cũ', operator: 'Ai đó', theme: 'dark', demoActive: true, legacyDismissed: true, lastBackupAt: '2026-11-01' },
+    materials: [{ id: 'm1', code: 'NL1', name: 'Dầu', density: 0.9 }],
+    tanks: [{ id: 'tA', code: 'A1', shape: 'vcyl', D: 1000, H: 1000, materialId: 'm1' }],
+    tx: [
+      { id: 'x1', tankId: 'tA', type: 'measure', ts: '2026-11-30T01:00:00.000Z', measuredKg: 300, createdAt: 1 },
+      { id: 'x2', tankId: 'tA', type: 'usage', ts: '2026-11-30T05:00:00.000Z', qtyKg: 20, createdAt: 2, demo: true },
+      { id: 'x3', tankId: 'khong-co', type: 'usage', ts: '2026-11-30T06:00:00.000Z', qtyKg: 5, createdAt: 3 },
+    ],
+  };
+  const applies = srv.calls.filter((c) => c === 'apply').length;
+  const r = await A.store.importData(backup);
+  assert.deepEqual({ ...r }, { materials: 1, tanks: 1, tx: 1, dropped: 1, demo: 1 });
+  assert.equal(srv.calls.filter((c) => c === 'apply').length, applies + 1);
+  assert.equal(srv.db.tanks.size, 1);
+  assert.deepEqual([...srv.db.tx.keys()], ['x1']);
+  assert.equal(srv.db.settings.plantName, 'Cũ');
+  assert.ok(!('operator' in srv.db.settings) && !('demoActive' in srv.db.settings));
+  assert.equal(A.store.metrics('tA').balanceKg, 300);
+});
+
+test('thay đổi ngoài API (sửa bằng SQL) → máy chủ báo tải lại; đăng xuất thì xóa dữ liệu khỏi trang', async () => {
+  const srv = server();
+  const A = device();
+  await A.store.open(srv.adapter());
+  await tick();
+  srv.external((db) => { db.tanks.get('t105').name = 'Sửa trong SQL Editor'; });
+  await tick(20);
+  await A.store.idle();
+  assert.equal(A.store.tank('t105').name, 'Sửa trong SQL Editor');
+  await A.store.close();
+  assert.equal(A.store.connected, false);
+  assert.equal(A.store.tanks().length, 0);
+  await assert.rejects(A.store.saveTank({ code: 'X1', shape: 'vcyl', D: 1000, H: 1000 }), /Chưa kết nối máy chủ/);
+});
+
+test('ánh xạ dòng: planRows/fromRows giữ nguyên dữ liệu qua máy chủ', () => {
+  const tx = { id: 'x1', tankId: 't1', type: 'refill', ts: '2026-12-16T01:02:03.456Z', qtyKg: 12.345678, unit: 'kg', lot: 'L01', createdAt: 1765846923456, demo: true, custom: { a: 1 } };
+  const plan = { materials: { insert: [], update: [], delete: ['m9'] }, tanks: { insert: [], update: [], delete: [] }, tx: { insert: [tx], update: [], delete: [] }, settings: { plantName: 'X', theme: 'dark' } };
+  const body = M.planRows(plan);
+  assert.deepEqual(Object.keys(body).sort(), ['materials', 'settings', 'tx']);
+  assert.deepEqual(body.materials, { delete: ['m9'] });
+  assert.deepEqual(body.settings, { plantName: 'X' });
+  const row = body.tx.insert[0];
+  assert.equal(row.created_ms, 1765846923456);
+  assert.equal(row.qty_kg, 12.345678);
+  assert.deepEqual(row.extra, { custom: { a: 1 } });
+  assert.ok(!('demo' in row));
+  const back = M.fromRows({ tx: [{ ...row, created_by: 'u1', inserted_at: '2026-12-16T01:02:04.000Z' }] }).tx[0];
+  assert.equal(back.createdBy, 'u1');
+  assert.equal(back.createdAt, tx.createdAt);
+  assert.equal(M.canon('tx', back), M.canon('tx', tx));
+});

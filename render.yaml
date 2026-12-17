@@ -1,0 +1,36 @@
+# Render Blueprint: máy chủ API KovaNano (NestJS) → PostgreSQL trên Supabase.
+# Tạo một lần: Render Dashboard → New → Blueprint → chọn kho GitHub này. Render hỏi giá trị cho các biến
+# "sync: false" (DATABASE_URL, ADMIN_PASSWORD) — xem docs/TRIEN_KHAI.md. Sau đó mỗi lần đẩy lên nhánh main
+# có thay đổi trong backend/ hoặc database/ thì Render tự triển khai lại; migration chạy khi máy chủ khởi động.
+services:
+  - type: web
+    name: kova-nl-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    buildCommand: cd backend && npm ci && npm run build && npm run migrate -- check
+    startCommand: cd backend && node dist/main.js
+    healthCheckPath: /api/health
+    buildFilter:
+      paths:
+        - backend/**
+        - database/**
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: 22.21.0
+      # Chuỗi kết nối Supabase dạng Session pooler (Connect → Session pooler), có mật khẩu cơ sở dữ liệu
+      - key: DATABASE_URL
+        sync: false
+      # Khóa ký token đăng nhập — Render tự tạo chuỗi ngẫu nhiên; đổi khóa thì mọi người phải đăng nhập lại
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      # Mật khẩu tạm của tài khoản quản trị đầu tiên (chỉ dùng khi chưa có quản trị viên nào; phải đổi ở lần đăng nhập đầu)
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://kova-nl.vercel.app,https://kova-nl.onrender.com
