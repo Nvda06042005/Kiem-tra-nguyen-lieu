@@ -86,9 +86,10 @@
   --flag-serious: #f97316;  --flag-serious-text: #1c0a00;
   --flag-critical: #dc2626; --flag-critical-text: #ffffff;
 
-  /* Nền sơn (dải sơn ướt ở góc màn hình): độ đậm trong ứng dụng / ở màn hình đăng nhập */
+  /* Nền sơn (dải sơn ướt ở góc màn hình): độ đậm trong ứng dụng / ở màn hình đăng nhập / ở đáy thanh bên */
   --paint-opacity: .5;
   --paint-auth-opacity: 1;
+  --paint-nav-opacity: 1;
   --auth-bg: #f8f5f1;
 
   --radius: 14px;
@@ -155,6 +156,7 @@
 
   --paint-opacity: .2;
   --paint-auth-opacity: .85;
+  --paint-nav-opacity: .6;
   --auth-bg: #111315;
 }
 
@@ -212,9 +214,11 @@ code {
 
 /* ============================== Bố cục ============================== */
 .app { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
+/* Thanh bên chia 4 hàng: logo · menu · khoảng trống · ô người dùng. Dải sơn (::before) chỉ nằm ở 2 hàng cuối nên
+   không bao giờ chạy sau chữ của menu; màn hình thấp thì khoảng trống co lại, sơn chỉ còn một vệt sau ô người dùng. */
 .sidebar {
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
-  display: flex; flex-direction: column;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
   background: var(--nav-bg);
   border-right: 1px solid var(--nav-border);
   color: var(--nav-text);
@@ -251,9 +255,23 @@ code {
 }
 .nav-count.tone-critical { background: var(--flag-critical); color: var(--flag-critical-text); }
 .nav-count:empty { display: none; }
+.sidebar::before {
+  content: ""; grid-area: 3 / 1 / 5 / 2; pointer-events: none; opacity: var(--paint-nav-opacity);
+  background: url(../assets/paint-ribbons.svg) no-repeat right bottom / 150% auto;
+  transform: scaleX(-1); /* dải sơn chảy ra từ mép trái màn hình, chéo xuống sau ô người dùng */
+  /* mờ dần ở mép trên: màn hình thấp, khoảng trống hẹp thì sơn không bị cắt thành đường thẳng */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 56px);
+  mask-image: linear-gradient(to bottom, transparent, #000 56px);
+}
+/* Ghi rõ hàng và cột (cột 1) cho mọi phần, kẻo lưới tự đẩy ô người dùng sang cột mới vì ô đó đã có lớp sơn */
+.sidebar > .brand { grid-area: 1 / 1; }
+.sidebar > nav { grid-area: 2 / 1; }
+/* Ô người dùng: thẻ nổi trên dải sơn */
 .sidebar-foot {
-  margin-top: auto; padding: 12px 14px 14px 18px; border-top: 1px solid var(--nav-border);
-  font-size: 12.5px; color: var(--nav-text-2); display: flex; gap: 10px; align-items: center;
+  grid-area: 4 / 1; position: relative; z-index: 1; margin: 8px 12px 12px; padding: 10px 8px 10px 14px;
+  border: 1px solid var(--nav-border); border-radius: var(--radius); background: var(--nav-bg);
+  box-shadow: 0 1px 2px rgba(21, 18, 19, .05), 0 10px 28px rgba(21, 18, 19, .10);
+  font-size: 12.5px; color: var(--text-2); display: flex; gap: 10px; align-items: center; /* chữ đậm hơn: nền kính có sơn phía sau */
 }
 .sidebar-foot > .ic { color: var(--nav-text-2); }
 .sidebar-foot strong { color: var(--text); font-weight: 650; }
@@ -923,9 +941,11 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
   width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 28px 28px 24px; border-radius: 20px;
   box-shadow: 0 1px 2px rgba(21, 18, 19, .06), 0 24px 60px rgba(21, 18, 19, .14);
 }
-/* Kính mờ cho thanh trên và thẻ đăng nhập: chỉ bật khi trình duyệt hiểu color-mix (máy cũ giữ nền trắng đặc, chữ vẫn rõ) */
+/* Kính mờ cho thanh trên, thẻ đăng nhập và ô người dùng ở thanh bên: chỉ bật khi trình duyệt hiểu color-mix
+   (máy cũ giữ nền trắng đặc, chữ vẫn rõ) */
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
   .topbar { background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: saturate(1.4) blur(16px); }
+  .sidebar-foot { background: color-mix(in srgb, var(--nav-bg) 84%, transparent); backdrop-filter: blur(14px) saturate(1.3); }
   .auth-card {
     background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(18px) saturate(1.3);
     border-color: color-mix(in srgb, var(--border) 70%, transparent);
@@ -1091,7 +1111,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .badge, .flag { border: 1px solid CanvasText; }
   .sidebar nav a[aria-current="page"], .hmi-tab[aria-selected="true"] { outline: 2px solid Highlight; }
   .seg input:checked + span { outline: 2px solid Highlight; }
-  .main::before, .main::after { display: none; }
+  .main::before, .main::after, .sidebar::before { display: none; }
 }
 
 /* ============================== In ấn ============================== */
