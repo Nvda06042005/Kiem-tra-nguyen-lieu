@@ -195,7 +195,7 @@
             <input id="auth-cur" name="current" type="password" autocomplete="current-password" maxlength="200" required></div>
           <div class="field"><label for="auth-new">Mật khẩu mới</label>
             <input id="auth-new" name="next" type="password" autocomplete="new-password" maxlength="200" required aria-describedby="auth-new-help">
-            <div class="help" id="auth-new-help">Ít nhất 8 ký tự, không trùng tên đăng nhập.</div></div>
+            <div class="help" id="auth-new-help">Ít nhất ${KN.config.minPassword} ký tự, không trùng tên đăng nhập.</div></div>
           <div class="field"><label for="auth-again">Nhập lại mật khẩu mới</label>
             <input id="auth-again" name="again" type="password" autocomplete="new-password" maxlength="200" required></div>
           <div class="field-error" data-slot="auth-error" role="alert"></div>
@@ -206,7 +206,7 @@
   }
 
   function newPasswordProblem(next, again, username) {
-    if (next.length < 8) return 'Mật khẩu mới cần ít nhất 8 ký tự.';
+    if (next.length < KN.config.minPassword) return `Mật khẩu mới cần ít nhất ${KN.config.minPassword} ký tự.`;
     if (!next.trim()) return 'Mật khẩu không được chỉ có khoảng trắng.';
     if (username && next.toLowerCase() === String(username).toLowerCase()) return 'Mật khẩu không được trùng tên đăng nhập.';
     if (new TextEncoder().encode(next).length > 72) return 'Mật khẩu quá dài (tối đa 72 byte).';

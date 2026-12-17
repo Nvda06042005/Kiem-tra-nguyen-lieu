@@ -38,7 +38,7 @@
               <div class="field"><label for="ac-new">Mật khẩu mới</label><input id="ac-new" name="next" type="password" autocomplete="new-password" maxlength="200" required></div>
               <div class="field"><label for="ac-again">Nhập lại</label><input id="ac-again" name="again" type="password" autocomplete="new-password" maxlength="200" required></div>
             </div>
-            <div class="help">Ít nhất 8 ký tự, không trùng tên đăng nhập. Sau khi đổi, các thiết bị khác đang đăng nhập tài khoản này phải đăng nhập lại.</div>
+            <div class="help">Ít nhất ${KN.config.minPassword} ký tự, không trùng tên đăng nhập. Sau khi đổi, các thiết bị khác đang đăng nhập tài khoản này phải đăng nhập lại.</div>
             <div class="field-error" data-err="password" role="alert"></div>
             <div class="btn-row"><button type="submit" class="btn btn-primary">Đổi mật khẩu</button></div>
           </form>

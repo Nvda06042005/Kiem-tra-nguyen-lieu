@@ -27,9 +27,10 @@ services:
       # Khóa ký token đăng nhập — Render tự tạo chuỗi ngẫu nhiên; đổi khóa thì mọi người phải đăng nhập lại
       - key: AUTH_SECRET_KEY
         generateValue: true
+      # Tài khoản quản trị tạo ở lần chạy đầu (khi chưa có quản trị viên nào đang hoạt động); gõ hoa hay thường đều được
       - key: ADMIN_USERNAME
-        value: admin
-      # Mật khẩu tạm của tài khoản quản trị đầu tiên (chỉ dùng khi chưa có quản trị viên nào; phải đổi ở lần đăng nhập đầu)
+        value: KOVANL
+      # Mật khẩu của tài khoản đó (ít nhất 6 ký tự). Chỉ nhập trên Render — kho GitHub công khai, không ghi mật khẩu vào đây
       - key: ADMIN_PASSWORD
         sync: false
       - key: CORS_ORIGINS

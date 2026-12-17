@@ -26,8 +26,9 @@ trên máy) — **không bao giờ** ghi vào mã nguồn hay đưa lên GitHub.
 1. Render Dashboard → **New → Blueprint** → chọn kho GitHub `Kiem-tra-nguyen-lieu`, nhánh `main`.
 2. Render đọc `render.yaml` và hỏi hai giá trị:
    - `DATABASE_URL`: chuỗi ở bước 1.
-   - `ADMIN_PASSWORD`: mật khẩu **tạm** cho tài khoản quản trị `admin` (ít nhất 8 ký tự, khác tên đăng nhập). Lần đăng nhập
-     đầu sẽ phải đổi.
+   - `ADMIN_PASSWORD`: mật khẩu của tài khoản quản trị `KOVANL` (ít nhất 6 ký tự, khác tên đăng nhập), dùng luôn để đăng nhập.
+     Chỉ nhập trên Render — kho GitHub công khai nên không ghi mật khẩu vào mã nguồn.
+     Biến này chỉ có tác dụng khi chưa có quản trị viên nào đang hoạt động; đổi mật khẩu về sau thì làm ở trang **Tài khoản**.
 3. Bấm **Apply**. Lần build đầu mất vài phút. Khi xong, mở https://kova-nl-api.onrender.com/api/health — phải thấy
    `"database":"ok"` và `"admin_ready":true`.
    - `"database":"missing_url"`: chưa đặt `DATABASE_URL` (Environment của dịch vụ → thêm → **Save, rebuild and deploy**).
@@ -44,7 +45,7 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
 
 ### 4. Đăng nhập lần đầu
 
-1. Mở https://kova-nl.vercel.app → đăng nhập `admin` với `ADMIN_PASSWORD` → đặt mật khẩu mới.
+1. Mở https://kova-nl.vercel.app → đăng nhập `KOVANL` (gõ hoa hay thường đều được) với mật khẩu đã nhập ở `ADMIN_PASSWORD`.
 2. Vào **Người dùng** → tạo tài khoản cho từng người (vai trò Vận hành hoặc Chỉ xem), gửi tên đăng nhập + mật khẩu tạm cho họ.
 3. Nên có ít nhất **hai** quản trị viên để một người quên mật khẩu thì người kia đặt lại được.
 

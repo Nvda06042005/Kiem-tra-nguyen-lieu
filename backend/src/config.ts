@@ -19,8 +19,8 @@ export const config = {
   authSecretFromEnv: Boolean(secret),
   /** Phiên đăng nhập giữ 30 ngày; đăng xuất mọi nơi, đổi mật khẩu, khóa tài khoản làm phiên mất hiệu lực ngay */
   tokenTtlHours: Number(env('TOKEN_TTL_HOURS', '720')) || 720,
-  /** Tài khoản quản trị tạo ở lần chạy đầu tiên (khi chưa có quản trị viên nào đang hoạt động) */
-  adminUsername: env('ADMIN_USERNAME', 'admin').toLowerCase(),
+  /** Tài khoản quản trị tạo ở lần chạy đầu tiên (khi chưa có quản trị viên nào đang hoạt động); tên đăng nhập lưu chữ thường */
+  adminUsername: env('ADMIN_USERNAME', 'KOVANL').toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD ?? '',
   adminFullName: env('ADMIN_FULL_NAME', 'Quản trị viên'),
   /** Số vòng băm bcrypt (kiểm thử đặt thấp cho nhanh) */

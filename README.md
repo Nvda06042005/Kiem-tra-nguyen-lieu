@@ -46,12 +46,12 @@ render.yaml        dịch vụ API trên Render · vercel.json: trang web trên 
 
 ```bash
 cd backend && cp .env.example .env   # đặt DATABASE_URL (PostgreSQL trên máy thêm ?sslmode=disable) và ADMIN_PASSWORD
-npm ci && npm run dev                # API ở http://localhost:8000, tự chạy migration, tạo tài khoản admin
+npm ci && npm run dev                # API ở http://localhost:8000, tự chạy migration, tạo tài khoản quản trị KOVANL
 
 cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi API trên máy)
 ```
 
-Đăng nhập `admin` với `ADMIN_PASSWORD`, đặt mật khẩu mới, rồi tạo tài khoản cho mọi người ở trang **Người dùng**.
+Đăng nhập `KOVANL` với mật khẩu đã đặt ở `ADMIN_PASSWORD`, rồi tạo tài khoản cho mọi người ở trang **Người dùng**.
 
 Khi dùng thật:
 

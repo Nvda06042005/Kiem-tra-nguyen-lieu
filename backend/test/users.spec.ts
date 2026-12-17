@@ -20,8 +20,9 @@ describeDb('quản lý tài khoản (quản trị viên)', () => {
     expect(badName.body.detail).toMatch(/Tên đăng nhập/);
     const badRole = await call(s.base, 'POST', '/api/users', { username: 'ai.do', full_name: 'X', role: 'root', password: 'Tam-thoi-123' }, admin);
     expect(badRole.status).toBe(422);
-    const weak = await call(s.base, 'POST', '/api/users', { username: 'ai.do', full_name: 'X', role: 'viewer', password: '123' }, admin);
+    const weak = await call(s.base, 'POST', '/api/users', { username: 'ai.do', full_name: 'X', role: 'viewer', password: '12345' }, admin);
     expect(weak.status).toBe(400);
+    expect(weak.body.detail).toMatch(/ít nhất 6/);
     const sameAsName = await call(s.base, 'POST', '/api/users', { username: 'ai.do.day', full_name: 'X', role: 'viewer', password: 'ai.do.day' }, admin);
     expect(sameAsName.status).toBe(400);
 
@@ -31,7 +32,7 @@ describeDb('quản lý tài khoản (quản trị viên)', () => {
 
     const list = await call(s.base, 'GET', '/api/users', undefined, admin);
     expect(list.status).toBe(200);
-    expect(list.body.users.map((u: { username: string }) => u.username)).toEqual(expect.arrayContaining(['admin', 'ca.sang']));
+    expect(list.body.users.map((u: { username: string }) => u.username)).toEqual(expect.arrayContaining(['kovanl', 'ca.sang']));
     expect(list.body.users[0].password_hash).toBeUndefined();
   });
 

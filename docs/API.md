@@ -45,7 +45,8 @@ updated_at, last_login_at }`. Khi `must_change_password` là `true`, mọi lện
 | `POST /api/users/:id/password` | `{ password, must_change_password? }` | `{ user }` |
 | `DELETE /api/users/:id` | — | 204 |
 
-Tên đăng nhập: 3–40 ký tự `a-z 0-9 . _ -`. Mật khẩu: ít nhất 8 ký tự, khác tên đăng nhập, tối đa 72 byte.
+Tên đăng nhập: 3–40 ký tự `a-z 0-9 . _ -` (đăng nhập gõ hoa hay thường đều được). Mật khẩu: ít nhất 6 ký tự, khác tên
+đăng nhập, tối đa 72 byte.
 Không tự hạ quyền, tự khóa hay tự xóa tài khoản đang dùng; luôn phải còn ít nhất một quản trị viên đang hoạt động.
 
 ## Dữ liệu kho — `/api/data`

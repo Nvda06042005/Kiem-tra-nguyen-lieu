@@ -110,7 +110,8 @@ export interface Started {
   close(): Promise<void>;
 }
 
-export const ADMIN = { username: 'admin', password: 'Admin-Bootstrap-1' };
+/** Tài khoản quản trị máy chủ tự tạo (ADMIN_USERNAME viết hoa như trên Render; lưu thành chữ thường) */
+export const ADMIN = { username: 'KOVANL', password: 'Admin-Bootstrap-1' };
 
 /** Khởi động backend NestJS thật trên cổng ngẫu nhiên với cơ sở dữ liệu riêng. `env` ghi đè biến môi trường. */
 export async function startApp(dbName: string, env: Record<string, string> = {}, existingUrl?: string): Promise<Started> {
@@ -166,16 +167,11 @@ export async function call<T = any>(base: string, method: string, path: string, 
   return { status: res.status, body: parsed, headers: res.headers };
 }
 
-/** Quản trị viên đăng nhập lần đầu bằng mật khẩu tạm (ADMIN_PASSWORD) rồi đặt mật khẩu mới; trả về token dùng được */
-export async function adminToken(base: string, newPassword = 'Quan-Tri-2026'): Promise<string> {
-  let login = await call(base, 'POST', '/api/auth/login', ADMIN);
-  // mật khẩu tạm đã được đổi ở bước trước → đăng nhập bằng mật khẩu mới (đăng nhập đúng xóa bộ đếm sai)
-  if (login.status === 401) login = await call(base, 'POST', '/api/auth/login', { username: ADMIN.username, password: newPassword });
-  if (login.status !== 200) throw new Error(`Không đăng nhập được: ${JSON.stringify(login.body)}`);
-  if (!login.body.user.must_change_password) return login.body.token;
-  const changed = await call(base, 'POST', '/api/auth/change-password', { current_password: ADMIN.password, new_password: newPassword }, login.body.token);
-  if (changed.status !== 200) throw new Error(`Không đổi được mật khẩu: ${JSON.stringify(changed.body)}`);
-  return changed.body.token;
+/** Quản trị viên tạo từ ADMIN_USERNAME / ADMIN_PASSWORD đăng nhập (dùng được ngay, không bắt đổi mật khẩu) → token */
+export async function adminToken(base: string): Promise<string> {
+  const login = await call(base, 'POST', '/api/auth/login', ADMIN);
+  if (login.status !== 200 || login.body.user.must_change_password) throw new Error(`Không đăng nhập được: ${JSON.stringify(login.body)}`);
+  return login.body.token;
 }
 
 /** Quản trị viên tạo tài khoản; người đó đăng nhập (không bắt đổi mật khẩu) → token */

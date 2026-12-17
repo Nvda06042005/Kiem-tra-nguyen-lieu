@@ -76,7 +76,7 @@ update public.kovanano_users
        is_active = true,
        token_version = token_version + 1,
        updated_at = now()
- where username = 'admin';
+ where username = 'kovanl';
 ```
 
 Đăng nhập bằng mật khẩu tạm đó rồi đặt mật khẩu mới. Nếu trang báo sai mật khẩu quá 5 lần, chờ 15 phút hoặc khởi động lại

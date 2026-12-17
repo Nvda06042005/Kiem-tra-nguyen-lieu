@@ -17,5 +17,6 @@
     apiBase = dev && /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/.test(dev) ? dev : LOCAL_API;
   }
 
-  KN.config = Object.freeze({ apiBase, PRODUCTION_API });
+  // Mật khẩu ít nhất bao nhiêu ký tự (khớp MIN_PASSWORD_LENGTH trong backend/src/auth/passwords.ts)
+  KN.config = Object.freeze({ apiBase, PRODUCTION_API, minPassword: 6 });
 })();

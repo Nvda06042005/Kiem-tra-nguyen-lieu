@@ -101,7 +101,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Chưa có quản trị viên nào đang hoạt động → tạo (hoặc mở lại) tài khoản ADMIN_USERNAME với mật khẩu tạm ADMIN_PASSWORD. */
+  /** Chưa có quản trị viên nào đang hoạt động → tạo (hoặc mở lại) tài khoản ADMIN_USERNAME với mật khẩu ADMIN_PASSWORD (dùng luôn, không bắt đổi). */
   private async ensureAdmin(): Promise<void> {
     const [{ n }] = await this.query<{ n: number }>("SELECT count(*)::int AS n FROM public.kovanano_users WHERE role = 'admin' AND is_active");
     if (n > 0) {
@@ -120,12 +120,12 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     const hash = await hashPassword(config.adminPassword, config.adminUsername);
     await this.query(
       `INSERT INTO public.kovanano_users (username, full_name, role, password_hash, must_change_password)
-       VALUES ($1, $2, 'admin', $3, true)
-       ON CONFLICT (username) DO UPDATE SET role = 'admin', is_active = true, must_change_password = true,
+       VALUES ($1, $2, 'admin', $3, false)
+       ON CONFLICT (username) DO UPDATE SET role = 'admin', is_active = true, must_change_password = false,
          password_hash = excluded.password_hash, token_version = public.kovanano_users.token_version + 1, updated_at = now()`,
       [config.adminUsername, config.adminFullName, hash],
     );
     this.adminReady = true;
-    this.logger.log(`Đã tạo tài khoản quản trị "${config.adminUsername}" (mật khẩu tạm = ADMIN_PASSWORD, đổi ở lần đăng nhập đầu tiên).`);
+    this.logger.log(`Đã tạo tài khoản quản trị "${config.adminUsername}" (mật khẩu = ADMIN_PASSWORD).`);
   }
 }

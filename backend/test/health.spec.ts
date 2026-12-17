@@ -63,7 +63,7 @@ describeDb('máy chủ chưa có DATABASE_URL', () => {
     const health = await call(s.base, 'GET', '/api/health');
     expect(health.status).toBe(200);
     expect(health.body).toMatchObject({ database: 'missing_url', admin_ready: false });
-    const login = await call(s.base, 'POST', '/api/auth/login', { username: 'admin', password: 'x' });
+    const login = await call(s.base, 'POST', '/api/auth/login', { username: 'kovanl', password: 'x' });
     expect(login.status).toBe(503);
     expect(login.body.detail).toMatch(/DATABASE_URL/);
     const data = await call(s.base, 'GET', '/api/data', undefined, 'token-bat-ky');

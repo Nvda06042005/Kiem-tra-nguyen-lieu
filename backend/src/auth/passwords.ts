@@ -3,7 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 import { compare, hash } from 'bcryptjs';
 import { config } from '../config';
 
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 6; // giao diện: minPassword trong frontend/js/config.js
 const MAX_PASSWORD_BYTES = 72; // giới hạn của bcrypt
 
 /** Lý do mật khẩu chưa đạt (tiếng Việt), hoặc null nếu dùng được */

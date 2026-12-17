@@ -58,7 +58,8 @@ và trang tự tải lại số liệu mới nhất.
 - Đổi mật khẩu, bị đặt lại mật khẩu, bị khóa, bị xóa, "Đăng xuất trên mọi thiết bị" → mọi phiên cũ mất hiệu lực ngay;
   trang đang mở của người đó tự về màn hình đăng nhập kèm lý do.
 - Máy chủ kiểm tra quyền ở từng yêu cầu; việc ẩn nút trên giao diện chỉ để dễ dùng.
-- Tài khoản quản trị đầu tiên do máy chủ tạo khi chưa có quản trị viên nào đang hoạt động (biến `ADMIN_USERNAME` / `ADMIN_PASSWORD`).
+- Tài khoản quản trị đầu tiên do máy chủ tạo khi chưa có quản trị viên nào đang hoạt động: tên `ADMIN_USERNAME` (`KOVANL`),
+  mật khẩu `ADMIN_PASSWORD` đặt trên Render, dùng luôn (không bắt đổi).
 
 ## Cơ sở dữ liệu
 

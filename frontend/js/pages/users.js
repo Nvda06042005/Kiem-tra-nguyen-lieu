@@ -96,7 +96,7 @@
         <div class="field"><label for="nu-role">Vai trò</label><select id="nu-role" name="role">${roleOptions('operator')}</select></div>
         <div class="field"><label for="nu-pass">Mật khẩu tạm</label>
           <div class="inline-input"><input id="nu-pass" name="password" class="mono" maxlength="72" value="${randomPassword()}" autocomplete="off" required><button type="button" class="btn" data-gen>${icon('refresh')}Tạo khác</button></div>
-          <div class="help">Gửi mật khẩu này cho người dùng (ít nhất 8 ký tự).</div><div class="field-error" data-err="password"></div></div>
+          <div class="help">Gửi mật khẩu này cho người dùng (ít nhất ${KN.config.minPassword} ký tự).</div><div class="field-error" data-err="password"></div></div>
         <label class="check"><input type="checkbox" name="must_change_password" checked> Bắt đổi mật khẩu ở lần đăng nhập đầu tiên</label>`,
       footer: html`<button type="button" class="btn" data-close>Hủy</button><button type="submit" class="btn btn-primary">${icon('userPlus')}Tạo tài khoản</button>`,
       onMount: (dlg) => {
@@ -121,7 +121,7 @@
         };
         if (!fieldError(form, 'full_name', input.full_name ? '' : 'Nhập họ tên.')) return;
         if (!fieldError(form, 'username', USERNAME_RULE.test(input.username) ? '' : 'Tên đăng nhập 3–40 ký tự: chữ thường không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.')) return;
-        if (!fieldError(form, 'password', input.password.length >= 8 ? '' : 'Mật khẩu cần ít nhất 8 ký tự.')) return;
+        if (!fieldError(form, 'password', input.password.length >= KN.config.minPassword ? '' : `Mật khẩu cần ít nhất ${KN.config.minPassword} ký tự.`)) return;
         try {
           const u = await KN.api.users.create(input);
           dlg.close();
@@ -183,7 +183,7 @@
       },
       onSubmit: async (form, dlg) => {
         const f = form.elements;
-        if (!fieldError(form, 'password', f.password.value.length >= 8 ? '' : 'Mật khẩu cần ít nhất 8 ký tự.')) return;
+        if (!fieldError(form, 'password', f.password.value.length >= KN.config.minPassword ? '' : `Mật khẩu cần ít nhất ${KN.config.minPassword} ký tự.`)) return;
         try {
           await KN.api.users.resetPassword(u.id, f.password.value, f.must_change_password.checked);
           dlg.close();
