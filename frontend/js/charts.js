@@ -241,15 +241,20 @@
   }
 
   /*
-   * Hình bồn kiểu màn hình điều khiển (SCADA/HMI): thân thép không gỉ ánh kim, mái côn, đáy côn có
-   * chân đỡ, bồn nằm ngang trên giá đỡ, bồn IBC trong khung thép; ống thủy (sight glass) bên thân
-   * hiển thị % dung tích, tô màu theo trạng thái (luôn có nhãn trạng thái đi kèm ở nơi hiển thị).
-   * Tỷ lệ thân bồn theo kích thước thật. m: chỉ số từ store.metrics() (hoặc đối tượng giả cùng dạng);
-   * o: { w, h, size: 'sm' | 'lg', marks: false để ẩn vạch ngưỡng, code: false để ẩn số bồn trên thân }
+   * Hình bồn sáng, phẳng: thân thép sáng có bóng trụ, mái côn, đáy côn có chân đỡ, bồn nằm ngang trên giá đỡ,
+   * bồn IBC trong khung thép. Chất lỏng vẽ ngay trong thân theo đúng chiều cao chất lỏng tính từ hình học bồn
+   * (đáy côn, đầu elip… đều đúng), tô màu theo trạng thái (luôn có nhãn trạng thái đi kèm ở nơi hiển thị).
+   * Hình lớn có vạch ngưỡng ngang thân và nhãn bên phải. Tỷ lệ thân bồn theo kích thước thật.
+   * m: chỉ số từ store.metrics() (hoặc đối tượng giả cùng dạng);
+   * o: { w, h, size: 'sm' | 'lg', marks: false để ẩn vạch ngưỡng, code: true để in số bồn lên thân }
    */
-  const METAL_H = [[0, '#4f5a6a'], [0.12, '#8d98a8'], [0.3, '#dfe5ec'], [0.42, '#f7f9fb'], [0.56, '#d3dae3'], [0.78, '#98a3b2'], [0.92, '#6c7787'], [1, '#4a5463']];
-  const METAL_V = [[0, '#f4f7fa'], [0.28, '#dbe1e8'], [0.62, '#a6b0be'], [0.86, '#7a8595'], [1, '#56606f']];
-  const grad = (id, stops, x2, y2) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+  const STEEL_H = [[0, '#c5ccd5'], [0.14, '#e2e6eb'], [0.36, '#f8f9fb'], [0.5, '#ffffff'], [0.68, '#eef1f4'], [0.88, '#d5dae1'], [1, '#c2c9d2']];
+  const STEEL_V = [[0, '#ffffff'], [0.45, '#eef1f4'], [0.85, '#dadfe5'], [1, '#c9cfd7']];
+  // Bóng trụ phủ lên chất lỏng (độ mờ trong cột thứ ba)
+  const SHADE_H = [[0, '#000', 0.16], [0.2, '#fff', 0.06], [0.4, '#fff', 0.3], [0.58, '#fff', 0.06], [0.86, '#000', 0.05], [1, '#000', 0.2]];
+  const SHADE_V = [[0, '#fff', 0.3], [0.3, '#fff', 0.08], [0.7, '#000', 0.02], [1, '#000', 0.18]];
+  // cls: tiền tố lớp cho từng điểm dừng (sh0…, sv0…) để CSS đổi màu thép theo giao diện sáng/tối
+  const grad = (id, stops, x2, y2, cls) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a], i) => `<stop${cls ? ` class="${cls}${i}"` : ''} offset="${o}" stop-color="${c}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')}</linearGradient>`;
 
   function tankSvg(m, o = {}) {
     const lg = o.size === 'lg';
@@ -260,10 +265,10 @@
     const t = m.tank || {};
     const tiny = !lg && Math.min(W, Hh) < 64;
     // Lề phải cho nhãn vạch ngưỡng/mức hiện tại (chỉ ở hình lớn)
-    const labelsR = o.marks !== false ? 122 : m.hasData ? 104 : 8;
+    const labelsR = o.marks !== false ? 118 : m.hasData ? 100 : 8;
     const pad = lg ? { t: 8, b: 4, l: 8, r: labelsR } : { t: 2, b: 1, l: 2, r: 2 };
     const id = 'tk' + ++seq;
-    const metalH = `url(#${id}h)`, metalV = `url(#${id}v)`;
+    const steelH = `url(#${id}h)`, steelV = `url(#${id}v)`;
 
     // Mô hình (mm): kích thước thân + mái/chân/giá đỡ để vẽ
     let kind = p.kind;
@@ -273,9 +278,9 @@
     if (!(Hb > 0)) Hb = 1000;
     if (!(L > 0)) L = 2000;
     let FW, FH;
-    const roofH = D * 0.13;
+    const roofH = D * 0.12;
     const legClear = D * 0.24;
-    const skirt = Math.max(D * 0.05, Hb * 0.035);
+    const skirt = Math.max(D * 0.04, Hb * 0.03);
     if (kind === 'vcyl') { FW = D * 1.04; FH = roofH + Hb + (bottom === 'flat' ? skirt : bh + legClear); }
     else if (kind === 'hcyl') { FW = L + 2 * hd; FH = D * 1.2; }
     else { FW = L; FH = Hb * 1.12 + Hb * 0.04; }
@@ -287,103 +292,109 @@
 
     const pct = m.hasData ? Math.max(0, Math.min(100, m.pct || 0)) : 0;
     const tone = m.hasData ? (KN.ui.TONE_FILL[m.status] || 'accent') : 'none';
-    let body = '', glass = null, codePos = null;
+    let under = '', body = '', over = '';
+    let shell = '', inner = null, codePos = null;
     const outline = 'class="tk-line"';
 
     if (kind === 'vcyl') {
       const bw = D * sc, x0 = ox + (fw - bw) / 2, x1 = x0 + bw, cx = x0 + bw / 2;
       const yTop = oy + roofH * sc, yJ = yTop + Hb * sc, yB = yJ + bh * sc;
-      const legW = Math.max(1.6, bw * 0.055);
+      const legW = Math.max(1.6, bw * 0.05);
       if (bottom === 'flat') {
         // Chân đế (váy) dưới đáy phẳng
-        body += `<rect x="${r1(x0 + bw * 0.05)}" y="${r1(yJ)}" width="${r1(bw * 0.9)}" height="${r1(Math.max(1, ground - yJ))}" fill="#5b6676" ${outline}/>`;
+        under += `<rect class="tk-leg" x="${r1(x0 + bw * 0.06)}" y="${r1(yJ)}" width="${r1(bw * 0.88)}" height="${r1(Math.max(1, ground - yJ))}" ${outline}/>`;
       } else {
-        // Hai chân đỡ + thanh giằng ngang phía dưới đáy, đế chân
-        const legs = [x0 + bw * 0.04, x1 - bw * 0.04 - legW];
+        // Hai chân đỡ + thanh giằng ngang, đế chân
+        const legs = [x0 + bw * 0.05, x1 - bw * 0.05 - legW];
         if (!tiny) {
           const yb = yB + (ground - yB) * 0.45;
-          body += `<rect x="${r1(legs[0] + legW / 2)}" y="${r1(yb)}" width="${r1(legs[1] - legs[0])}" height="${r1(Math.max(1.2, legW * 0.5))}" fill="#6c7787"/>`;
+          under += `<rect class="tk-leg" x="${r1(legs[0] + legW / 2)}" y="${r1(yb)}" width="${r1(legs[1] - legs[0])}" height="${r1(Math.max(1.2, legW * 0.45))}"/>`;
         }
         legs.forEach((lx) => {
-          body += `<rect x="${r1(lx)}" y="${r1(yJ - bw * 0.05)}" width="${r1(legW)}" height="${r1(ground - yJ + bw * 0.05)}" fill="${metalH}" ${outline}/>`;
-          if (!tiny) body += `<rect x="${r1(lx - legW * 0.5)}" y="${r1(ground - Math.max(1.5, legW * 0.45))}" width="${r1(legW * 2)}" height="${r1(Math.max(1.5, legW * 0.45))}" fill="#5b6676"/>`;
+          under += `<rect class="tk-leg" x="${r1(lx)}" y="${r1(yJ - bw * 0.05)}" width="${r1(legW)}" height="${r1(ground - yJ + bw * 0.05)}" ${outline}/>`;
+          if (!tiny) under += `<rect class="tk-leg" x="${r1(lx - legW * 0.5)}" y="${r1(ground - Math.max(1.5, legW * 0.45))}" width="${r1(legW * 2)}" height="${r1(Math.max(1.5, legW * 0.45))}"/>`;
         });
       }
       // Thân + mái côn + đáy
-      let shell = `M${r1(x0)},${r1(yTop)}L${r1(cx)},${r1(oy)}L${r1(x1)},${r1(yTop)}V${r1(yJ)}`;
+      shell = `M${r1(x0)},${r1(yTop)}L${r1(cx)},${r1(oy)}L${r1(x1)},${r1(yTop)}V${r1(yJ)}`;
       if (bottom === 'cone') {
         const r0 = Math.max((p.outletD || 0) / 2 * sc, bw * 0.05);
         shell += `L${r1(cx + r0)},${r1(yB)}H${r1(cx - r0)}L${r1(x0)},${r1(yJ)}Z`;
-        body += `<rect x="${r1(cx - r0 * 0.7)}" y="${r1(yB - 0.5)}" width="${r1(r0 * 1.4)}" height="${r1(Math.max(2, bw * 0.06))}" fill="#6c7787" ${outline}/>`;
+        under += `<rect class="tk-leg" x="${r1(cx - r0 * 0.7)}" y="${r1(yB - 0.5)}" width="${r1(r0 * 1.4)}" height="${r1(Math.max(2, bw * 0.05))}" ${outline}/>`;
       } else if (bh > 0) {
         shell += `A${r1(bw / 2)},${r1(bh * sc)} 0 0 1 ${r1(x0)},${r1(yJ)}Z`;
       } else shell += `H${r1(x0)}Z`;
-      body += `<path d="${shell}" fill="${metalH}" ${outline}/>`;
+      body += `<path d="${shell}" fill="${steelH}"/>`;
       // Mái sáng hơn, đường hàn cong (khối 3D), nắp người chui
-      body += `<path d="M${r1(x0)},${r1(yTop)}L${r1(cx)},${r1(oy)}L${r1(x1)},${r1(yTop)}Z" fill="#ffffff" opacity=".18"/>`;
+      over += `<path class="tk-roof" d="M${r1(x0)},${r1(yTop)}L${r1(cx)},${r1(oy)}L${r1(x1)},${r1(yTop)}Z"/>`;
       if (!tiny) {
-        body += `<path class="tk-seam" d="M${r1(x0)},${r1(yTop)}Q${r1(cx)},${r1(yTop + bw * 0.07)} ${r1(x1)},${r1(yTop)}"/>`;
-        body += `<path class="tk-seam" d="M${r1(x0)},${r1(yJ)}Q${r1(cx)},${r1(yJ + bw * 0.08)} ${r1(x1)},${r1(yJ)}"/>`;
-        // Đường hàn vòng thân (chỉ ở hình lớn để không đè lên số bồn)
-        if (lg) {
-          [0.2, 0.8].forEach((f) => {
-            const yy = yTop + (yJ - yTop) * f;
-            body += `<path class="tk-band" d="M${r1(x0)},${r1(yy)}Q${r1(cx)},${r1(yy + bw * 0.06)} ${r1(x1)},${r1(yy)}"/>`;
-          });
-        }
-        body += `<rect x="${r1(cx - bw * 0.07)}" y="${r1(oy - Math.max(1.5, bw * 0.035))}" width="${r1(bw * 0.14)}" height="${r1(Math.max(2, bw * 0.05))}" rx="1" fill="#7c8797" ${outline}/>`;
+        over += `<path class="tk-seam" d="M${r1(x0)},${r1(yTop)}Q${r1(cx)},${r1(yTop + bw * 0.06)} ${r1(x1)},${r1(yTop)}"/>`;
+        over += `<rect class="tk-leg" x="${r1(cx - bw * 0.07)}" y="${r1(oy - Math.max(1.5, bw * 0.03))}" width="${r1(bw * 0.14)}" height="${r1(Math.max(2, bw * 0.045))}" rx="1" ${outline}/>`;
       }
-      const gw = Math.max(tiny ? 3.5 : 5, bw * 0.12);
-      glass = { x: x0 + bw * 0.74 - gw / 2, y0: yTop + (yJ - yTop) * 0.08, y1: yJ - (yJ - yTop) * 0.05, w: gw };
-      codePos = { x: x0 + bw * 0.36, y: yTop + (yJ - yTop) * 0.46, size: bw * 0.2, maxW: bw * 0.6 };
+      inner = { x0, x1, top: yTop, base: yB, shade: 'h' };
+      codePos = { x: cx, y: yTop + (yJ - yTop) * 0.3, size: bw * 0.2, maxW: bw * 0.66 };
     } else if (kind === 'hcyl') {
       const bw = fw, dh = D * sc, x0 = ox, yTop = oy, yBot = oy + dh;
       const hp = hd * sc;
       // Giá đỡ yên ngựa
       [0.2, 0.8].forEach((f) => {
         const cx = x0 + bw * f, tw = Math.max(4, bw * 0.06), bwid = Math.max(6, bw * 0.085);
-        body += `<path d="M${r1(cx - tw)},${r1(yBot - dh * 0.14)}H${r1(cx + tw)}L${r1(cx + bwid)},${r1(ground)}H${r1(cx - bwid)}Z" fill="#5f6a7a" ${outline}/>`;
+        under += `<path class="tk-leg" d="M${r1(cx - tw)},${r1(yBot - dh * 0.14)}H${r1(cx + tw)}L${r1(cx + bwid)},${r1(ground)}H${r1(cx - bwid)}Z" ${outline}/>`;
       });
       const a = x0 + hp, b = x0 + bw - hp;
-      const shell = hp > 0.5
+      shell = hp > 0.5
         ? `M${r1(a)},${r1(yTop)}H${r1(b)}A${r1(hp)},${r1(dh / 2)} 0 0 1 ${r1(b)},${r1(yBot)}H${r1(a)}A${r1(hp)},${r1(dh / 2)} 0 0 1 ${r1(a)},${r1(yTop)}Z`
         : `M${r1(x0 + 1)},${r1(yTop)}H${r1(x0 + bw - 1)}Q${r1(x0 + bw)},${r1(yTop)} ${r1(x0 + bw)},${r1(yTop + 1)}V${r1(yBot - 1)}Q${r1(x0 + bw)},${r1(yBot)} ${r1(x0 + bw - 1)},${r1(yBot)}H${r1(x0 + 1)}Q${r1(x0)},${r1(yBot)} ${r1(x0)},${r1(yBot - 1)}V${r1(yTop + 1)}Q${r1(x0)},${r1(yTop)} ${r1(x0 + 1)},${r1(yTop)}Z`;
-      body += `<path d="${shell}" fill="${metalV}" ${outline}/>`;
+      body += `<path d="${shell}" fill="${steelV}"/>`;
       if (!tiny) {
-        [a, b].forEach((xx) => { if (hp > 0.5) body += `<line class="tk-seam" x1="${r1(xx)}" x2="${r1(xx)}" y1="${r1(yTop + 1)}" y2="${r1(yBot - 1)}"/>`; });
-        [1 / 3, 2 / 3].forEach((f) => { body += `<line class="tk-band" x1="${r1(a + (b - a) * f)}" x2="${r1(a + (b - a) * f)}" y1="${r1(yTop + 1)}" y2="${r1(yBot - 1)}"/>`; });
-        body += `<rect x="${r1(x0 + bw * 0.45)}" y="${r1(yTop - Math.max(1.5, dh * 0.06))}" width="${r1(bw * 0.1)}" height="${r1(Math.max(2, dh * 0.07))}" rx="1" fill="#7c8797" ${outline}/>`;
+        [a, b].forEach((xx) => { if (hp > 0.5) over += `<line class="tk-seam" x1="${r1(xx)}" x2="${r1(xx)}" y1="${r1(yTop + 1)}" y2="${r1(yBot - 1)}"/>`; });
+        over += `<rect class="tk-leg" x="${r1(x0 + bw * 0.45)}" y="${r1(yTop - Math.max(1.5, dh * 0.06))}" width="${r1(bw * 0.1)}" height="${r1(Math.max(2, dh * 0.07))}" rx="1" ${outline}/>`;
       }
-      const gw = Math.max(tiny ? 3.5 : 5, dh * 0.11);
-      glass = { x: a + (b - a) * 0.72 - gw / 2, y0: yTop + dh * 0.12, y1: yBot - dh * 0.12, w: gw };
-      codePos = { x: a + (b - a) * 0.36, y: yTop + dh * 0.5, size: dh * 0.34, maxW: (b - a) * 0.6 };
+      inner = { x0, x1: x0 + bw, top: yTop, base: yBot, shade: 'v' };
+      codePos = { x: x0 + bw / 2, y: yTop + dh * 0.32, size: dh * 0.3, maxW: (b - a) * 0.6 };
     } else {
       // Bồn IBC: vỏ nhựa trắng đục trong khung thép, đặt trên pallet
       const bw = fw, x0 = ox, yTop = oy + Hb * 0.04 * sc, bh2 = Hb * sc, yBot = yTop + bh2;
-      body += `<rect x="${r1(x0 + bw * 0.42)}" y="${r1(oy)}" width="${r1(bw * 0.16)}" height="${r1(Math.max(2, Hb * 0.05 * sc))}" rx="1" fill="#7c8797" ${outline}/>`;
-      body += `<rect x="${r1(x0)}" y="${r1(yTop)}" width="${r1(bw)}" height="${r1(bh2)}" rx="${r1(Math.min(4, bw / 12))}" fill="url(#${id}p)" ${outline}/>`;
+      const rr = r1(Math.min(4, bw / 12));
+      under += `<rect class="tk-leg" x="${r1(x0 + bw * 0.42)}" y="${r1(oy)}" width="${r1(bw * 0.16)}" height="${r1(Math.max(2, Hb * 0.05 * sc))}" rx="1" ${outline}/>`;
+      shell = `M${r1(x0 + rr)},${r1(yTop)}H${r1(x0 + bw - rr)}Q${r1(x0 + bw)},${r1(yTop)} ${r1(x0 + bw)},${r1(yTop + rr)}V${r1(yBot - rr)}Q${r1(x0 + bw)},${r1(yBot)} ${r1(x0 + bw - rr)},${r1(yBot)}H${r1(x0 + rr)}Q${r1(x0)},${r1(yBot)} ${r1(x0)},${r1(yBot - rr)}V${r1(yTop + rr)}Q${r1(x0)},${r1(yTop)} ${r1(x0 + rr)},${r1(yTop)}Z`;
+      body += `<path d="${shell}" fill="${steelV}"/>`;
       if (!tiny) {
-        for (let i = 1; i < 4; i++) body += `<line class="tk-cage" x1="${r1(x0 + (bw * i) / 4)}" x2="${r1(x0 + (bw * i) / 4)}" y1="${r1(yTop)}" y2="${r1(yBot)}"/>`;
-        for (let i = 1; i < 3; i++) body += `<line class="tk-cage" x1="${r1(x0)}" x2="${r1(x0 + bw)}" y1="${r1(yTop + (bh2 * i) / 3)}" y2="${r1(yTop + (bh2 * i) / 3)}"/>`;
+        for (let i = 1; i < 4; i++) over += `<line class="tk-cage" x1="${r1(x0 + (bw * i) / 4)}" x2="${r1(x0 + (bw * i) / 4)}" y1="${r1(yTop)}" y2="${r1(yBot)}"/>`;
+        for (let i = 1; i < 3; i++) over += `<line class="tk-cage" x1="${r1(x0)}" x2="${r1(x0 + bw)}" y1="${r1(yTop + (bh2 * i) / 3)}" y2="${r1(yTop + (bh2 * i) / 3)}"/>`;
       }
-      body += `<rect x="${r1(x0 - 1)}" y="${r1(yBot)}" width="${r1(bw + 2)}" height="${r1(Math.max(2, ground - yBot))}" fill="#6b5a45" ${outline}/>`;
-      const gw = Math.max(tiny ? 3.5 : 5, bw * 0.08);
-      glass = { x: x0 + bw * 0.78 - gw / 2, y0: yTop + bh2 * 0.07, y1: yBot - bh2 * 0.06, w: gw };
-      codePos = { x: x0 + bw * 0.38, y: yTop + bh2 * 0.42, size: Math.min(bw, bh2) * 0.26, maxW: bw * 0.62 };
+      over += `<rect class="tk-pallet" x="${r1(x0 - 1)}" y="${r1(yBot)}" width="${r1(bw + 2)}" height="${r1(Math.max(2, ground - yBot))}" ${outline}/>`;
+      inner = { x0, x1: x0 + bw, top: yTop, base: yBot, shade: 'v' };
+      codePos = { x: x0 + bw / 2, y: yTop + bh2 * 0.3, size: Math.min(bw, bh2) * 0.24, maxW: bw * 0.62 };
     }
 
-    // Ống thủy: nền sáng, cột chất lỏng theo % dung tích, vạch ngưỡng
-    const g = glass;
-    const gh = g.y1 - g.y0;
-    const yAt = (v) => g.y1 - (gh * Math.max(0, Math.min(100, v))) / 100;
-    let gl = `<rect class="tk-glass" x="${r1(g.x)}" y="${r1(g.y0)}" width="${r1(g.w)}" height="${r1(gh)}" rx="${r1(Math.min(2, g.w / 3))}"/>`;
-    if (pct > 0) gl += `<rect class="liquid gl-${tone}" x="${r1(g.x + 0.75)}" y="${r1(yAt(pct))}" width="${r1(g.w - 1.5)}" height="${r1(g.y1 - yAt(pct) - 0.75)}" rx="${r1(Math.min(1.5, g.w / 4))}"/>`;
-    gl += `<rect x="${r1(g.x + g.w * 0.18)}" y="${r1(g.y0 + 1)}" width="${r1(Math.max(0.8, g.w * 0.16))}" height="${r1(gh - 2)}" fill="#ffffff" opacity=".45"/>`;
+    // Chất lỏng trong thân: theo chiều cao thật (mm) khi có hình học, không thì theo % dung tích
+    const geoOk = !!(geo && geo.valid && geo.maxH > 0);
+    const span = inner.base - inner.top;
+    const yOfPct = (v) => {
+      const f = Math.max(0, Math.min(100, v)) / 100;
+      if (!geoOk) return inner.base - span * f;
+      return Math.max(inner.top, inner.base - geo.heightAt(geo.capacityL * f) * sc);
+    };
+    let yLevel = null;
+    if (pct > 0) {
+      const hMm = geoOk && Number.isFinite(m.heightMm) && m.heightMm > 0 ? m.heightMm : null;
+      yLevel = hMm != null ? Math.max(inner.top, inner.base - hMm * sc) : yOfPct(pct);
+      // mức rất nhỏ vẫn thấy được một vệt
+      yLevel = Math.min(yLevel, inner.base - Math.max(1.2, span * 0.012));
+    }
+    let liquid = '';
+    if (yLevel != null) {
+      const lx = r1(inner.x0 - 1), lw = r1(inner.x1 - inner.x0 + 2), ly = r1(yLevel), lh = r1(inner.base - yLevel + 1);
+      liquid = `<g clip-path="url(#${id}c)"><rect class="liquid gl-${tone}" x="${lx}" y="${ly}" width="${lw}" height="${lh}"/>`
+        + `<rect x="${lx}" y="${ly}" width="${lw}" height="${lh}" fill="url(#${id}s)"/>`
+        + `<rect class="liquid-top" x="${lx}" y="${ly}" width="${lw}" height="${r1(Math.min(2, Math.max(1, span * 0.012)))}"/></g>`;
+    }
 
     let label = '';
     const codeText = String(t.code || '');
-    const fs = codePos ? Math.min(30, codePos.size, codePos.maxW / (Math.max(1, codeText.length) * 0.62)) : 0;
-    if (o.code !== false && !tiny && codeText && codeText.length <= 6 && fs >= 9) {
+    const fs = codePos ? Math.min(26, codePos.size, codePos.maxW / (Math.max(1, codeText.length) * 0.62)) : 0;
+    if (o.code === true && !tiny && codeText && codeText.length <= 6 && fs >= 9) {
       label = `<text class="tk-code" x="${r1(codePos.x)}" y="${r1(codePos.y + fs * 0.36)}" font-size="${r1(fs)}" text-anchor="middle">${esc(t.code)}</text>`;
     }
 
@@ -391,26 +402,26 @@
     if (lg) {
       const labels = [];
       const mk = (v, text, cls) => {
-        const yy = r1(yAt(v));
-        marks += `<line class="mark ${cls}" x1="${r1(g.x - 3)}" x2="${r1(g.x + g.w + 3)}" y1="${yy}" y2="${yy}"/>`;
+        const yy = r1(yOfPct(v));
+        marks += `<line class="mark ${cls}" x1="${r1(inner.x0)}" x2="${r1(inner.x1)}" y1="${yy}" y2="${yy}"/>`;
         labels.push({ y: yy, text, cls });
       };
-      if (o.marks !== false && geo && geo.valid) {
+      if (o.marks !== false && geoOk) {
         mk(t.maxFillPct || 95, `Tối đa ${fmt.n(t.maxFillPct || 95, 0)}%`, 'mark-max');
         mk(t.lowPct || 20, `Thấp ${fmt.n(t.lowPct || 20, 0)}%`, 'mark-low');
         if (t.critPct > 0) mk(t.critPct, `Rất thấp ${fmt.n(t.critPct, 0)}%`, 'mark-crit');
       }
-      if (m.hasData) labels.push({ y: r1(yAt(pct)), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
+      if (m.hasData) labels.push({ y: r1(yLevel != null ? yLevel : inner.base), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
       labels.sort((a, b) => a.y - b.y);
       const gap = 15;
       const ly = labels.map((l) => l.y);
       for (let i = 1; i < ly.length; i++) if (ly[i] - ly[i - 1] < gap) ly[i] = ly[i - 1] + gap;
-      const over = ly.length ? ly[ly.length - 1] - (Hh - 6) : 0;
-      if (over > 0) for (let i = 0; i < ly.length; i++) ly[i] -= over;
+      const overflow = ly.length ? ly[ly.length - 1] - (Hh - 6) : 0;
+      if (overflow > 0) for (let i = 0; i < ly.length; i++) ly[i] -= overflow;
       for (let i = ly.length - 2; i >= 0; i--) if (ly[i + 1] - ly[i] < gap) ly[i] = ly[i + 1] - gap;
       const lx = ox + fw + 14;
       labels.forEach((l, i) => {
-        marks += `<path class="leader" d="M${r1(g.x + g.w + 4)},${l.y}L${r1(lx - 3)},${r1(ly[i])}"/>`;
+        marks += `<path class="leader" d="M${r1(inner.x1 + 2)},${l.y}L${r1(lx - 3)},${r1(ly[i])}"/>`;
         marks += `<text class="mark-text ${l.cls}" x="${r1(lx)}" y="${r1(ly[i] + 4)}">${esc(l.text)}</text>`;
       });
     }
@@ -418,13 +429,14 @@
     const aria = m.hasData
       ? `Bồn ${t.code || ''}: ${fmt.pct(m.pct)} dung tích${m.heightMm != null ? `, mức ${fmt.mm(m.heightMm)}` : ''}`
       : `Bồn ${t.code || ''}: chưa có dữ liệu`;
-    const defs = `<defs>${grad(id + 'h', METAL_H, 1, 0)}${grad(id + 'v', METAL_V, 0, 1)}${grad(id + 'p', [[0, '#f8fafc'], [0.6, '#e2e8f0'], [1, '#c7d0db']], 1, 0)}</defs>`;
-    return raw(`<svg class="tank-svg ${lg ? 'lg' : tiny ? 'xs' : 'sm'}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${body}${label}${gl}${marks}</svg>`);
+    const defs = `<defs>${grad(id + 'h', STEEL_H, 1, 0, 'sh')}${grad(id + 'v', STEEL_V, 0, 1, 'sv')}${grad(id + 's', inner.shade === 'h' ? SHADE_H : SHADE_V, inner.shade === 'h' ? 1 : 0, inner.shade === 'h' ? 0 : 1)}<clipPath id="${id}c"><path d="${shell}"/></clipPath></defs>`;
+    const cls = `tank-svg ${lg ? 'lg' : tiny ? 'xs' : 'sm'}${m.hasData ? '' : ' is-empty'}`;
+    return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${under}${body}${liquid}<path class="tk-shell" d="${shell}"/>${over}${label}${marks}</svg>`);
   }
 
   /**
-   * Trạm bồn kiểu HMI: số bồn, cờ trạng thái, hình bồn, ô LED (% dung tích · thể tích · tồn kg),
-   * nguyên liệu, số ngày đủ dùng và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
+   * Thẻ bồn: số bồn + nhãn trạng thái, nguyên liệu, hình bồn, số liệu (% dung tích lớn, tồn kg, thể tích),
+   * số ngày đủ dùng và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
    * o: { size: 'md' | 'lg' }
    */
   function station(m, o = {}) {
@@ -437,31 +449,33 @@
     const m3 = (m.capL || 0) >= 1000;
     const volText = vol == null ? null : m3 ? fmt.fixed(vol / 1000, vol >= 100000 ? 1 : 2) : fmt.n(vol, 0);
     const kgText = m.hasData ? fmt.n(m.balanceKg, Math.abs(m.balanceKg) >= 100 ? 0 : 1) : null;
-    const led = (label, v, unit) => html`<div class="led${v == null ? ' off' : ''}"><dt class="sr-only">${label}</dt><dd><b>${v == null ? '--,-' : v}</b><i>${unit}</i></dd></div>`;
     const warnDays = KN.store.settings.forecastWarnDays;
     const finite = m.daysLeft != null && Number.isFinite(m.daysLeft);
     const soon = finite && m.daysLeft <= warnDays;
-    const days = !m.hasData ? 'Chưa đo kiểm' : m.daysLeft == null ? 'Chưa đủ số liệu tiêu thụ' : finite ? 'Còn ' + fmt.days(m.daysLeft) : 'Không tiêu thụ';
+    const days = m.daysLeft == null ? 'Chưa đủ số liệu tiêu thụ' : finite ? 'Còn ' + fmt.days(m.daysLeft) : 'Không tiêu thụ';
     const mat = m.material ? m.material.name : 'Chưa gán nguyên liệu';
+    const figs = m.hasData
+      ? html`<dl class="st-figs">
+          <div class="st-pct"><dt class="sr-only">Mức theo dung tích</dt><dd>${fmt.fixed(m.pct, 1)}<small>%</small></dd></div>
+          <div class="st-kv"><dt>Tồn</dt><dd>${kgText}<small>kg</small></dd></div>
+          <div class="st-kv"><dt>Thể tích</dt><dd>${volText}<small>${m3 ? 'm³' : 'L'}</small></dd></div>
+        </dl>`
+      : html`<div class="st-figs st-none"><strong>Chưa có số liệu</strong><span>Ghi lần nạp đầu hoặc đo mức để bắt đầu theo dõi.</span></div>`;
     return html`
       <article class="station status-${m.status}${lg ? ' lg' : ''}">
         <header class="st-head">
-          <a class="st-code" href="${href}" aria-label="Bồn ${t.code}, ${mat}: xem chi tiết">${t.code}</a>
+          <div class="st-id">
+            <a class="st-code" href="${href}" aria-label="Bồn ${t.code}, ${mat}: xem chi tiết">${t.code}</a>
+            <div class="st-mat${m.material ? '' : ' is-none'}" title="${mat}">${mat}</div>
+          </div>
           <span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>
         </header>
         <div class="st-body">
-          <div class="st-tank">${tankSvg(m, { w: lg ? 100 : 84, h: lg ? 132 : 112 })}</div>
-          <div class="st-figs">
-            <dl class="leds${lg ? ' lg' : ''}">
-              ${led('Mức theo dung tích', m.hasData ? fmt.fixed(m.pct, 1) : null, '%')}
-              ${led('Thể tích', volText, m3 ? 'm³' : 'L')}
-              ${led('Tồn', kgText, 'kg')}
-            </dl>
-          </div>
+          <div class="st-tank">${tankSvg(m, { w: lg ? 92 : 78, h: lg ? 122 : 104 })}</div>
+          ${figs}
         </div>
-        <div class="st-mat" title="${mat}">${mat}</div>
         <footer class="st-foot">
-          <span class="st-days${soon ? ' is-soon' : ''}">${icon('clock')}<span>${days}</span></span>
+          ${m.hasData ? html`<span class="st-days${soon ? ' is-soon' : ''}">${icon('clock')}<span>${days}</span></span>` : html`<span></span>`}
           ${m.status === 'over' ? '' : html`<button type="button" class="btn btn-sm" data-action="refill" data-tank="${t.id}" aria-label="Nạp liệu bồn ${t.code}">${icon('refill')}Nạp liệu</button>`}
         </footer>
       </article>`;

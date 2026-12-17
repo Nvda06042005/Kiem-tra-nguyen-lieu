@@ -144,7 +144,7 @@
         </div>
         <section class="card">
           <header class="card-head wrap">
-            <div><h2>Mức bồn hiện tại</h2><p class="card-sub">Ô số: % dung tích · thể tích · tồn kg — bấm vào bồn để xem chi tiết. <a class="link" href="#/monitor">Mở màn hình giám sát ${icon('chevronRight')}</a></p></div>
+            <div><h2>Mức bồn hiện tại</h2><p class="card-sub">Mỗi bồn: % dung tích, tồn kg và thể tích — bấm vào bồn để xem chi tiết. <a class="link" href="#/monitor">Mở màn hình giám sát ${icon('chevronRight')}</a></p></div>
             <div class="head-tools">
               <div class="chips" role="group" aria-label="Lọc bồn">
                 <button type="button" class="chip" data-filter="all" aria-pressed="${String(state.filter === 'all')}">Tất cả</button>

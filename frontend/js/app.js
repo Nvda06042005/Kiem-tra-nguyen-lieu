@@ -34,7 +34,8 @@
   ];
   const NAV_OF = { tank: 'tanks', sync: 'account', cloud: 'account' };
   const ROLE_LABEL = { admin: 'Quản trị viên', operator: 'Vận hành', viewer: 'Chỉ xem' };
-  const THEME_KEY = 'kovanano.ui-theme';
+  /** Giao diện sáng/tối chọn trên máy này; chưa chọn thì dùng giao diện sáng. */
+  const THEME_KEY = 'kovanano.theme';
   const BACKUP_KEY = 'kovanano.lastBackupAt';
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['calculator', 'guide']);
@@ -54,8 +55,8 @@
       <div class="app" id="app">
         <aside class="sidebar" id="sidebar" aria-label="Thanh điều hướng">
           <div class="brand">
-            <span class="brand-mark" aria-hidden="true">${icon('droplet')}</span>
-            <div><div class="brand-name" data-slot="plant">KovaNano</div><div class="brand-sub">Quản lý bồn nguyên liệu</div></div>
+            <img class="brand-logo" src="assets/kova-logo.svg" alt="KOVA" width="70" height="35">
+            <div class="brand-text"><div class="brand-name" data-slot="plant">KovaNano</div><div class="brand-sub">Quản lý bồn nguyên liệu</div></div>
           </div>
           <nav aria-label="Điều hướng chính">
             ${NAV.map(([group, items]) => html`
@@ -89,16 +90,17 @@
       </div>`;
   }
 
-  /* ---------------- Giao diện sáng/tối (lưu riêng trên từng máy) ---------------- */
+  /* ---------------- Giao diện sáng/tối (mặc định sáng; lưu riêng trên từng máy khi người dùng tự chọn) ---------------- */
   function savedTheme() {
-    try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+    try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
   }
-  function applyTheme(theme) {
-    const t = theme === 'light' ? 'light' : 'dark';
+  /** save = true khi người dùng tự đổi (nút trên thanh trên hoặc trang Cài đặt). */
+  function applyTheme(theme, save) {
+    const t = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = t;
-    try { localStorage.setItem(THEME_KEY, t); } catch { /* bỏ qua */ }
+    if (save) { try { localStorage.setItem(THEME_KEY, t); } catch { /* bỏ qua */ } }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', t === 'dark' ? '#0b1120' : '#eef2f7');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#121416' : '#ffffff');
     const b = document.querySelector('[data-slot="theme-btn"]');
     if (b) {
       b.innerHTML = String(icon(t === 'dark' ? 'sun' : 'moon'));
@@ -119,7 +121,8 @@
       const drop = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k === 'kovaNano_tanks' || k === 'kovaNano_history' || /^kovanano\.v3\./.test(k) || /^kovanano-auth/.test(k)) drop.push(k);
+        // kovanano.ui-theme: lựa chọn sáng/tối của bản cũ (luôn tự ghi "tối") — bản này mặc định giao diện sáng
+        if (k === 'kovaNano_tanks' || k === 'kovaNano_history' || k === 'kovanano.ui-theme' || /^kovanano\.v3\./.test(k) || /^kovanano-auth/.test(k)) drop.push(k);
       }
       drop.forEach((k) => localStorage.removeItem(k));
     } catch { /* trình duyệt chặn localStorage */ }
@@ -159,7 +162,7 @@
 
   /* ---------------- Màn hình đăng nhập / đổi mật khẩu tạm ---------------- */
   function authBrand() {
-    return html`<div class="auth-brand"><span class="brand-mark" aria-hidden="true">${icon('droplet')}</span><div><div class="auth-name">KovaNano</div><div class="muted small">Quản lý bồn nguyên liệu</div></div></div>`;
+    return html`<div class="auth-brand"><img class="auth-logo" src="assets/kova-logo-r.svg" alt="KOVA" width="136" height="68"><div class="auth-name">KovaNano</div><div class="auth-sub">Quản lý bồn nguyên liệu</div></div>`;
   }
   const wakeHint = () => html`<p class="muted small wake-hint" data-slot="wake" ${KN.api.state.waking ? '' : 'hidden'}>${icon('clock')}<span>Máy chủ đang khởi động lại sau thời gian nghỉ (gói miễn phí) — thường mất 30–60 giây, vui lòng chờ…</span></p>`;
 
@@ -549,7 +552,7 @@
       case 'barem': F.openBarem(el.dataset.tank); break;
       case 'tx-delete': deleteTx(el.dataset.id); break;
       case 'backup': backup(); break;
-      case 'theme': applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); break;
+      case 'theme': applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true); break;
       case 'sync-retry': el.disabled = true; KN.api.retry().finally(() => { el.disabled = false; }); break;
       case 'sync-refresh':
         el.disabled = true;

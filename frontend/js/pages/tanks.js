@@ -87,7 +87,7 @@
             <td class="num">${fmt.n(rows.reduce((a, m) => a + m.capL, 0), 0)}</td>
             <td class="num">${fmt.n(sum((m) => m.ullageKg), 0)}</td>
             <td class="num">${fmt.n(sum((m) => m.adu || 0), 0)}</td>
-            <td colspan="3"></td>
+            <td colspan="2"></td><td class="actions"></td>
           </tr></tfoot>
         </table>
       </div>`;

@@ -32,10 +32,10 @@
       const s = KN.store.settings;
       const admin = KN.api.can.admin();
       const hours = Array.from({ length: 24 }, (_, h) => h);
-      const dark = document.documentElement.dataset.theme !== 'light';
+      const dark = document.documentElement.dataset.theme === 'dark';
       const lockNote = admin
-        ? html`<p class="muted small">${icon('cloud')} Thông số dùng chung cho mọi máy trong nhà máy.</p>`
-        : html`<p class="muted small">${icon('lock')} Thông số dùng chung — chỉ quản trị viên đổi được.</p>`;
+        ? html`<p class="muted small scope-note">${icon('cloud')} Thông số dùng chung cho mọi máy trong nhà máy.</p>`
+        : html`<p class="muted small scope-note">${icon('lock')} Thông số dùng chung — chỉ quản trị viên đổi được.</p>`;
       return html`
         <div class="grid-2">
           <section class="card">
@@ -50,8 +50,8 @@
             <fieldset class="seg-field">
               <legend>Giao diện (trên máy này)</legend>
               <div class="segmented">
-                <label class="seg"><input type="radio" name="theme" value="dark" ${dark ? 'checked' : ''}><span>${icon('moon')}Tối</span></label>
                 <label class="seg"><input type="radio" name="theme" value="light" ${dark ? '' : 'checked'}><span>${icon('sun')}Sáng</span></label>
+                <label class="seg"><input type="radio" name="theme" value="dark" ${dark ? 'checked' : ''}><span>${icon('moon')}Tối</span></label>
               </div>
             </fieldset>
           </section>
@@ -96,7 +96,7 @@
           toast('critical', err.message, 6500);
         }
       });
-      root.querySelectorAll('[name="theme"]').forEach((r) => r.addEventListener('change', () => KN.app.applyTheme(r.value)));
+      root.querySelectorAll('[name="theme"]').forEach((r) => r.addEventListener('change', () => KN.app.applyTheme(r.value, true)));
       root.querySelector('[data-form="calc"]').addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.target;

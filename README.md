@@ -4,13 +4,13 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 (Supabase) qua máy chủ API; mọi máy đang mở trang thấy thay đổi ngay.
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu.
-- **Màn hình giám sát** kiểu phòng điều khiển (HMI/SCADA): bồn kim loại có ống thủy báo mức, đèn số % · m³ · kg, cờ trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng.
+- **Màn hình giám sát**: hình bồn thép với mức chất lỏng vẽ đúng chiều cao thật (theo hình học bồn), % dung tích, tồn kg, thể tích, nhãn trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng.
 - **Bồn đang chứa gì**: nguyên liệu, khối lượng riêng, các lô còn trong bồn (ước tính FIFO).
 - **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
 - **Tài khoản và phân quyền**: quản trị viên tạo tài khoản (Quản trị / Vận hành / Chỉ xem); nhật ký ghi rõ ai thêm/sửa/xóa gì, lúc nào, và quay được dữ liệu về một thời điểm trước.
-- Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện tối (mặc định) và sáng; dùng được trên máy tính, máy tính bảng, điện thoại.
+- Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
 
@@ -136,7 +136,7 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
 - [Reorder point — Wikipedia](https://en.wikipedia.org/wiki/Reorder_point); Unleashed — [The reorder point formula](https://www.unleashedsoftware.com/blog/the-reorder-point-formula-everything-you-need-to-know/)
 - MyTankInfo — [Modules](https://www.mytankinfo.com/modules)
 - Industrial Monitor Direct — [Liquid stock traceability: commingling is not FIFO](https://industrialmonitordirect.com/blogs/knowledgebase/liquid-stock-traceability-commingling-is-not-fifo); Quality Assurance Magazine — [Strategies for bulk material traceability and recall](https://www.qualityassurancemag.com/article/-aib-cover-story--strategies-for-bulk-material-traceability-and-recall)
-- Thiết kế giao diện: [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (phong cách Data-Dense Dashboard / Real-Time Monitoring, phông Fira Sans + Fira Code)
+- Thiết kế giao diện: theo nhận diện KOVA trên [kovapaint.com](https://kovapaint.com/) và [kovapaint.com.vn](https://www.kovapaint.com.vn/) — logo bầu dục đỏ, đỏ KOVA `#d62027`, chữ đen `#151213`, nút bo tròn; phông [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) và Fira Code (SIL OFL 1.1, xem `frontend/assets/fonts/OFL.txt`); tham khảo [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (phong cách Minimalism / Swiss). Logo KOVA là thương hiệu của KOVA, dùng trong công cụ nội bộ.
 - [NestJS](https://docs.nestjs.com/); [node-postgres](https://node-postgres.com/); MDN — [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
 - Supabase — [Connect to your database (Session pooler)](https://supabase.com/docs/guides/database/connecting-to-postgres), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Vercel — cấu hình vercel.json](https://vercel.com/docs/project-configuration); Render — [Blueprint (render.yaml)](https://render.com/docs/blueprint-spec), [Deploy for Free](https://render.com/docs/free)
