@@ -575,6 +575,8 @@
     appEl = document.getElementById('app');
     viewEl = document.getElementById('view');
     titleEl = document.getElementById('page-title');
+    // Dải sơn bóng dọc mép dưới thanh trên (chỉ trang trí; máy không có WebGL2 thì bỏ qua)
+    if (KN.paintFx) KN.paintFx.attachBand(appEl.querySelector('.topbar'));
     applyTheme(savedTheme());
     purgeLegacy();
 

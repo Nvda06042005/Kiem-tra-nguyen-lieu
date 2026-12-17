@@ -30,8 +30,10 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/api.js          đăng nhập, gọi API, kênh cập nhật tức thì (SSE)
   js/store.js        số liệu đang mở: đọc/ghi qua máy chủ, nhận thay đổi của máy khác
   js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, dự báo
+  js/paint-fx.js     hiệu ứng sơn bóng (WebGL) cho dải sơn ở thanh trên, chuyển từ React Bits "Metallic Paint"
   js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, nguyên liệu, tính bồn,
                      hướng dẫn, tài khoản & máy chủ, cài đặt & sao lưu)
+  third-party/       giấy phép mã bên thứ ba (React Bits: MIT + Commons Clause)
   tests/             kiểm thử Node: công thức, đồng bộ dữ liệu
 backend/           máy chủ API NestJS: đăng nhập, tài khoản, dữ liệu kho, cập nhật tức thì, migration
   test/              kiểm thử trên PostgreSQL tạm
@@ -137,7 +139,9 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
 - MyTankInfo — [Modules](https://www.mytankinfo.com/modules)
 - Industrial Monitor Direct — [Liquid stock traceability: commingling is not FIFO](https://industrialmonitordirect.com/blogs/knowledgebase/liquid-stock-traceability-commingling-is-not-fifo); Quality Assurance Magazine — [Strategies for bulk material traceability and recall](https://www.qualityassurancemag.com/article/-aib-cover-story--strategies-for-bulk-material-traceability-and-recall)
 - Thiết kế giao diện: theo nhận diện KOVA trên [kovapaint.com](https://kovapaint.com/) và [kovapaint.com.vn](https://www.kovapaint.com.vn/) — logo bầu dục đỏ, đỏ KOVA `#d62027`, chữ đen `#151213`, nút bo tròn; phông [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) và Fira Code (SIL OFL 1.1, xem `frontend/assets/fonts/OFL.txt`); tham khảo [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (phong cách Minimalism / Swiss). Nền sơn (dải sơn ướt và giọt sơn, `frontend/assets/paint-*.svg`) do dự án tự vẽ bằng SVG:
-  đậm ở màn hình đăng nhập và đáy thanh bên (dưới menu), mờ sau vùng số liệu để không lấn chữ và số. Logo KOVA là thương hiệu của KOVA, dùng trong công cụ nội bộ.
+  đậm ở màn hình đăng nhập và đáy thanh bên (dưới menu), mờ sau vùng số liệu để không lấn chữ và số. Dải sơn bóng dọc
+  mép dưới thanh trên dùng hiệu ứng [Metallic Paint của React Bits](https://github.com/DavidHDev/react-bits) (MIT + Commons
+  Clause, xem `frontend/third-party/react-bits/`), tham khảo cách dùng trong dự án DATN-2026. Logo KOVA là thương hiệu của KOVA, dùng trong công cụ nội bộ.
 - [NestJS](https://docs.nestjs.com/); [node-postgres](https://node-postgres.com/); MDN — [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
 - Supabase — [Connect to your database (Session pooler)](https://supabase.com/docs/guides/database/connecting-to-postgres), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Vercel — cấu hình vercel.json](https://vercel.com/docs/project-configuration); Render — [Blueprint (render.yaml)](https://render.com/docs/blueprint-spec), [Deploy for Free](https://render.com/docs/free)

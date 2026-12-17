@@ -279,17 +279,14 @@ code {
 
 .main { min-width: 0; display: flex; flex-direction: column; position: relative; isolation: isolate; }
 /* Nền sơn: dải sơn ướt nhiều màu (assets/paint-ribbons.svg) nằm dưới mọi nội dung — thẻ trắng phía trên vẫn dễ đọc.
-   Góc dưới phải hiện nhạt; mép trên bên phải là vệt sơn nhòe sau thanh trên trong suốt. Chỉ để trang trí. */
-.main::before, .main::after {
+   Trong ứng dụng chỉ hiện nhạt ở góc dưới phải (mép trên đã có dải sơn bóng của thanh trên); màn hình đăng nhập thêm
+   góc trên trái (::after). Chỉ để trang trí. */
+.main::before, .app.is-auth .main::after {
   content: ""; position: fixed; z-index: -1; pointer-events: none;
   aspect-ratio: 900 / 620; opacity: var(--paint-opacity);
   background: url(../assets/paint-ribbons.svg) no-repeat right bottom / contain;
 }
 .main::before { right: 0; bottom: 0; width: min(46vw, 640px); }
-.main::after {
-  right: 0; top: 0; width: min(40vw, 560px); height: 96px; aspect-ratio: auto;
-  background-size: 100% auto; transform: scaleY(-1); filter: blur(10px);
-}
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 12px;
@@ -299,6 +296,11 @@ code {
 }
 .btn.nav-toggle { display: none; }
 .tb-title { min-width: 0; }
+/* Dải sơn bóng nhiều màu (js/paint-fx.js — hiệu ứng sơn chạy bằng WebGL) đè lên viền dưới thanh trên, nằm dưới mọi nút
+   và chữ. Chỉ để trang trí: máy không có WebGL2 thì không hiện. */
+.paint-fx { position: absolute; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+.paint-fx-band { left: 0; bottom: -20px; width: 100%; height: 40px; z-index: -1; filter: drop-shadow(0 2px 2px rgba(21, 18, 19, .16)); }
+.paint-fx.is-ready { opacity: 1; }
 .tb-title h1 { font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-title h1:focus { outline: none; }
 .tb-sub { font-size: 12.5px; color: var(--text-3); }
@@ -931,10 +933,7 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
   opacity: var(--paint-auth-opacity); background-image: url(../assets/paint-drops.svg), url(../assets/paint-ribbons.svg);
 }
 .app.is-auth .main::before { width: min(66vw, 960px); }
-.app.is-auth .main::after {
-  left: 0; right: auto; width: min(48vw, 720px); height: auto; aspect-ratio: 900 / 620;
-  background-size: contain; filter: none; transform: rotate(180deg);
-}
+.app.is-auth .main::after { left: 0; top: 0; width: min(48vw, 720px); transform: rotate(180deg); }
 .app.is-auth .sidebar, .app.is-auth .nav-scrim, .app.is-auth .topbar, .app.is-auth .conn-slot { display: none; }
 .app.is-auth .view { display: grid; justify-items: center; align-content: start; min-height: 100vh; padding-top: max(36px, 9vh); }
 .auth-card {
@@ -1111,7 +1110,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .badge, .flag { border: 1px solid CanvasText; }
   .sidebar nav a[aria-current="page"], .hmi-tab[aria-selected="true"] { outline: 2px solid Highlight; }
   .seg input:checked + span { outline: 2px solid Highlight; }
-  .main::before, .main::after, .sidebar::before { display: none; }
+  .main::before, .main::after, .sidebar::before, .paint-fx { display: none; }
 }
 
 /* ============================== In ấn ============================== */
@@ -1124,7 +1123,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   }
   body { background: #fff; color: #000; font-size: 12px; }
   .sidebar, .nav-scrim, .tb-actions, .nav-toggle, .skip-link, .toolbar-end, .ph-actions, .actions,
-  .btn, .toasts, .banners, .more-row button, .hmi-tools, .main::before, .main::after { display: none !important; }
+  .btn, .toasts, .banners, .more-row button, .hmi-tools, .main::before, .main::after, .paint-fx { display: none !important; }
   .app { display: block; }
   .topbar { position: static; border: 0; padding: 0 0 8px; box-shadow: none; backdrop-filter: none; background: none; }
   .view { padding: 0; max-width: none; }
