@@ -86,6 +86,11 @@
   --flag-serious: #f97316;  --flag-serious-text: #1c0a00;
   --flag-critical: #dc2626; --flag-critical-text: #ffffff;
 
+  /* Nền sơn (dải sơn ướt ở góc màn hình): độ đậm trong ứng dụng / ở màn hình đăng nhập */
+  --paint-opacity: .5;
+  --paint-auth-opacity: 1;
+  --auth-bg: #f8f5f1;
+
   --radius: 14px;
   --radius-sm: 10px;
 }
@@ -147,6 +152,10 @@
   --info-ink: #8dbcf2;     --info-bg: rgba(51, 140, 237, .16);
   --danger: #c93a3a;
   --danger-hover: #b32f2f;
+
+  --paint-opacity: .2;
+  --paint-auth-opacity: .85;
+  --auth-bg: #111315;
 }
 
 /* ============================== Nền tảng ============================== */
@@ -250,13 +259,24 @@ code {
 .sidebar-foot strong { color: var(--text); font-weight: 650; }
 .nav-scrim { position: fixed; inset: 0; background: rgba(21, 18, 19, .4); z-index: 40; }
 
-.main { min-width: 0; display: flex; flex-direction: column; }
+.main { min-width: 0; display: flex; flex-direction: column; position: relative; isolation: isolate; }
+/* Nền sơn: dải sơn ướt nhiều màu (assets/paint-ribbons.svg) nằm dưới mọi nội dung — thẻ trắng phía trên vẫn dễ đọc.
+   Góc dưới phải hiện nhạt; mép trên bên phải là vệt sơn nhòe sau thanh trên trong suốt. Chỉ để trang trí. */
+.main::before, .main::after {
+  content: ""; position: fixed; z-index: -1; pointer-events: none;
+  aspect-ratio: 900 / 620; opacity: var(--paint-opacity);
+  background: url(../assets/paint-ribbons.svg) no-repeat right bottom / contain;
+}
+.main::before { right: 0; bottom: 0; width: min(46vw, 640px); }
+.main::after {
+  right: 0; top: 0; width: min(40vw, 560px); height: 96px; aspect-ratio: auto;
+  background-size: 100% auto; transform: scaleY(-1); filter: blur(10px);
+}
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 12px;
   padding: 10px 28px; min-height: 66px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: saturate(1.4) blur(8px);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 .btn.nav-toggle { display: none; }
@@ -887,11 +907,30 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .state-ic.tone-critical { background: var(--critical-bg); color: var(--critical-ink); }
 
 /* ============================== Đăng nhập ============================== */
-.app.is-auth { grid-template-columns: minmax(0, 1fr); background: radial-gradient(1100px 460px at 50% -8%, var(--brand-tint), transparent 70%), var(--bg); }
-.app.is-auth::before { content: ""; position: fixed; inset: 0 0 auto; height: 5px; background: var(--brand); z-index: 1; }
+/* Màn hình đăng nhập: dải sơn đủ màu ở góc trên trái và góc dưới phải, thẻ đăng nhập dạng kính mờ ở giữa */
+.app.is-auth { grid-template-columns: minmax(0, 1fr); background: var(--auth-bg); }
+.app.is-auth .main::before, .app.is-auth .main::after {
+  opacity: var(--paint-auth-opacity); background-image: url(../assets/paint-drops.svg), url(../assets/paint-ribbons.svg);
+}
+.app.is-auth .main::before { width: min(66vw, 960px); }
+.app.is-auth .main::after {
+  left: 0; right: auto; width: min(48vw, 720px); height: auto; aspect-ratio: 900 / 620;
+  background-size: contain; filter: none; transform: rotate(180deg);
+}
 .app.is-auth .sidebar, .app.is-auth .nav-scrim, .app.is-auth .topbar, .app.is-auth .conn-slot { display: none; }
 .app.is-auth .view { display: grid; justify-items: center; align-content: start; min-height: 100vh; padding-top: max(36px, 9vh); }
-.auth-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 28px 28px 24px; border-radius: 20px; box-shadow: var(--shadow-md); }
+.auth-card {
+  width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 28px 28px 24px; border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(21, 18, 19, .06), 0 24px 60px rgba(21, 18, 19, .14);
+}
+/* Kính mờ cho thanh trên và thẻ đăng nhập: chỉ bật khi trình duyệt hiểu color-mix (máy cũ giữ nền trắng đặc, chữ vẫn rõ) */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .topbar { background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: saturate(1.4) blur(16px); }
+  .auth-card {
+    background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(18px) saturate(1.3);
+    border-color: color-mix(in srgb, var(--border) 70%, transparent);
+  }
+}
 .auth-card h2 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .auth-card p { margin: 0; }
 .auth-card .callout { margin: 0; }
@@ -1052,6 +1091,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .badge, .flag { border: 1px solid CanvasText; }
   .sidebar nav a[aria-current="page"], .hmi-tab[aria-selected="true"] { outline: 2px solid Highlight; }
   .seg input:checked + span { outline: 2px solid Highlight; }
+  .main::before, .main::after { display: none; }
 }
 
 /* ============================== In ấn ============================== */
@@ -1064,7 +1104,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   }
   body { background: #fff; color: #000; font-size: 12px; }
   .sidebar, .nav-scrim, .tb-actions, .nav-toggle, .skip-link, .toolbar-end, .ph-actions, .actions,
-  .btn, .toasts, .banners, .more-row button, .hmi-tools { display: none !important; }
+  .btn, .toasts, .banners, .more-row button, .hmi-tools, .main::before, .main::after { display: none !important; }
   .app { display: block; }
   .topbar { position: static; border: 0; padding: 0 0 8px; box-shadow: none; backdrop-filter: none; background: none; }
   .view { padding: 0; max-width: none; }
