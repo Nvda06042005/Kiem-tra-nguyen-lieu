@@ -8,7 +8,7 @@
 import { closeSync, openSync, writeSync } from 'fs';
 import { join } from 'path';
 import { config } from '../config';
-import { MigrationError, applyMigrations, loadMigrations, migrationStatus } from './migrator';
+import { MigrationError, applyMigrations, checkConnection, explainConnectionError, loadMigrations, migrationStatus } from './migrator';
 
 export async function main(args: string[]): Promise<number> {
   const [command = 'up', name] = args;
@@ -27,11 +27,17 @@ export async function main(args: string[]): Promise<number> {
       writeSync(fd, `-- ${name}\n-- Viết SQL thay đổi ở đây (chỉ tiến, không sửa file đã chạy). Trình chạy tự mở và đóng transaction.\n`);
       closeSync(fd);
       console.log(file);
-    } else if (command === 'status') {
-      for (const s of await migrationStatus(config.databaseUrl, config.migrationsDir)) console.log(`${s.applied ? 'APPLIED' : 'PENDING'} ${s.name}`);
-    } else if (command === 'up') {
-      const applied = await applyMigrations(config.databaseUrl, config.migrationsDir);
-      console.log(`Database ready: ${applied.length} new migration(s)`);
+    } else if (command === 'status' || command === 'up') {
+      // Lỗi kết nối báo bằng tiếng Việt kèm cách sửa (sai mật khẩu, sai chuỗi, Supabase tạm dừng…)
+      await checkConnection(config.databaseUrl).catch((exc) => {
+        throw new MigrationError(explainConnectionError(exc, config.databaseUrl).problem);
+      });
+      if (command === 'status') {
+        for (const s of await migrationStatus(config.databaseUrl, config.migrationsDir)) console.log(`${s.applied ? 'APPLIED' : 'PENDING'} ${s.name}`);
+      } else {
+        const applied = await applyMigrations(config.databaseUrl, config.migrationsDir);
+        console.log(`Database ready: ${applied.length} new migration(s)`);
+      }
     } else {
       console.error('Lệnh: up | status | check | new <ten>');
       return 2;

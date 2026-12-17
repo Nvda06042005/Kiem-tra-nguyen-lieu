@@ -32,9 +32,7 @@ export class AuthGuard implements CanActivate {
     const header: string | undefined = request.headers.authorization;
     const token = header?.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : null;
     if (!this.db.ready) {
-      throw new ServiceUnavailableException(
-        this.db.status === 'missing_url' ? 'Máy chủ chưa được kết nối cơ sở dữ liệu (thiếu DATABASE_URL trên Render).' : 'Máy chủ đang khởi động, thử lại sau ít giây.',
-      );
+      throw new ServiceUnavailableException(this.db.unavailableMessage());
     }
     const user = token ? await this.auth.authenticate(token) : null;
     if (!user) throw new UnauthorizedException({ detail: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Hãy đăng nhập lại.', code: 'session_expired' });

@@ -14,7 +14,8 @@ export class AppController {
 
   /**
    * Kiểm tra máy chủ (Render dùng đường dẫn này): không cần đăng nhập, không đọc dữ liệu.
-   * database: ok | missing_url (chưa đặt DATABASE_URL) | starting · admin_ready: đã có quản trị viên đang hoạt động
+   * database: ok | missing_url (chưa đặt DATABASE_URL) | starting | error (database_problem: lý do, tiếng Việt)
+   * · admin_ready: đã có quản trị viên đang hoạt động
    */
   @Get('health')
   health() {
@@ -23,6 +24,7 @@ export class AppController {
       status: 'healthy',
       version: VERSION,
       database: this.db.status,
+      database_problem: this.db.status === 'error' ? this.db.problem : null,
       admin_ready: this.db.adminReady,
       commit: /^[a-f0-9]{40}$/.test(commit ?? '') ? commit : null,
       time: new Date().toISOString(),

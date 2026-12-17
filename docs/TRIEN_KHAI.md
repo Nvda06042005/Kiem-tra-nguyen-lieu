@@ -14,16 +14,19 @@ trên máy) — **không bao giờ** ghi vào mã nguồn hay đưa lên GitHub.
 
 ### 1. Lấy chuỗi kết nối Supabase
 
-1. Mở Supabase Dashboard → dự án KovaNano → nút **Connect** ở trên cùng.
-2. Chọn **Session pooler** (cổng 5432 — chạy được trên Render; kết nối "Direct" cần IPv6 nên không dùng).
-3. Chép chuỗi dạng `postgresql://postgres.<mã-dự-án>:[YOUR-PASSWORD]@aws-…pooler.supabase.com:5432/postgres`
-   và thay `[YOUR-PASSWORD]` bằng mật khẩu cơ sở dữ liệu.
-   - Quên mật khẩu: **Project Settings → Database → Reset database password** (chỉ máy chủ API dùng mật khẩu này).
-   - Mật khẩu có ký tự đặc biệt thì đổi sang dạng mã hóa URL: `@` → `%40`, `#` → `%23`, `/` → `%2F`, `:` → `%3A`, `?` → `%3F`.
+1. Mở https://supabase.com/dashboard/project/zoiuwdhntcnhzhpmtrld?showConnect=true&method=session (hoặc Supabase
+   Dashboard → dự án KovaNano → nút **Connect** ở trên cùng).
+2. Chọn **Session pooler** (cổng 5432 — chạy được trên Render; kết nối "Direct" cần IPv6 nên Render không dùng được).
+3. Chép chuỗi dạng `postgresql://postgres.zoiuwdhntcnhzhpmtrld:[YOUR-PASSWORD]@aws-…pooler.supabase.com:5432/postgres`
+   và thay `[YOUR-PASSWORD]` (cả dấu `[ ]`) bằng mật khẩu cơ sở dữ liệu. Mật khẩu có ký tự đặc biệt (`@ # / ?`…) cứ dán
+   thẳng, máy chủ tự xử lý.
+   - Quên mật khẩu: trong hộp **Connect** bấm **Reset database password** (hoặc **Database Settings → Database password**).
+     Chỉ máy chủ API dùng mật khẩu này.
 
 ### 2. Tạo máy chủ API trên Render
 
-1. Render Dashboard → **New → Blueprint** → chọn kho GitHub `Kiem-tra-nguyen-lieu`, nhánh `main`.
+1. Đăng nhập Render rồi mở https://render.com/deploy?repo=https://github.com/Nvda06042005/Kiem-tra-nguyen-lieu
+   (hoặc Render Dashboard → **New → Blueprint** → chọn kho GitHub `Kiem-tra-nguyen-lieu`, nhánh `main`).
 2. Render đọc `render.yaml` và hỏi hai giá trị:
    - `DATABASE_URL`: chuỗi ở bước 1.
    - `ADMIN_PASSWORD`: mật khẩu của tài khoản quản trị `KOVANL` (ít nhất 6 ký tự, khác tên đăng nhập), dùng luôn để đăng nhập.
@@ -70,6 +73,8 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| Đăng nhập báo "Máy chủ API chưa chạy…" | Chưa tạo dịch vụ `kova-nl-api` trên Render (làm bước 2), dịch vụ đang triển khai lần đầu (chờ vài phút) hoặc bị tạm dừng (hết giờ Free — xem mục trên). |
+| Đăng nhập báo "Máy chủ chưa kết nối được cơ sở dữ liệu: …" | Làm theo lý do ghi sau dấu hai chấm (sai mật khẩu, dùng nhầm chuỗi Direct, Supabase tạm dừng…). Sửa `DATABASE_URL` ở **Environment** của `kova-nl-api` → **Save, rebuild and deploy**. Lý do cũng hiện ở `/api/health` (`database_problem`). |
 | Trang báo "Chưa kết nối được máy chủ dữ liệu" quá 2 phút | Mở `/api/health` của máy chủ; xem **Logs** của `kova-nl-api` trên Render. Dịch vụ bị tạm dừng (hết giờ Free) thì xem mục trên. |
 | Quên mật khẩu (người dùng thường) | Quản trị viên vào **Người dùng** → biểu tượng ổ khóa → đặt mật khẩu tạm mới. |
 | Quản trị viên duy nhất quên mật khẩu | Xem `database/HUONG_DAN_SUPABASE.md` → "Lấy lại quyền quản trị". |

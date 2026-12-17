@@ -84,3 +84,6 @@ nên khóa công khai của Supabase không đọc/ghi được dữ liệu. Ch�
   viên tự quản lý (không cần email), đổi nhà cung cấp cơ sở dữ liệu không phải sửa giao diện.
 - **Giao diện không build**: sửa file là chạy; Vercel chỉ phục vụ file tĩnh.
 - **Migration tự chạy khi khởi động**: triển khai lên Render là cơ sở dữ liệu được cập nhật theo, không phải chạy SQL bằng tay.
+- **Không kết nối được cơ sở dữ liệu thì máy chủ vẫn chạy**: `/api/health` (`database_problem`) và lời báo khi đăng nhập
+  nói rõ lý do bằng tiếng Việt (sai mật khẩu, nhầm chuỗi Direct, Supabase tạm dừng…); lỗi mạng thì tự thử lại (30 giây,
+  tăng dần tới 5 phút). Migration lỗi lúc khởi động thì dừng hẳn để Render giữ bản đang chạy.

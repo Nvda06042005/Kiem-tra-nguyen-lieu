@@ -1,4 +1,4 @@
-import { call, describeDb, startApp, Started } from './harness';
+import { ADMIN, call, describeDb, sql, startApp, Started } from './harness';
 
 describeDb('máy chủ: kiểm tra sức khỏe, CORS, lỗi', () => {
   let s: Started;
@@ -68,5 +68,36 @@ describeDb('máy chủ chưa có DATABASE_URL', () => {
     expect(login.body.detail).toMatch(/DATABASE_URL/);
     const data = await call(s.base, 'GET', '/api/data', undefined, 'token-bat-ky');
     expect(data.status).toBe(503);
+  });
+});
+
+describeDb('chưa kết nối được cơ sở dữ liệu', () => {
+  const name = 'kovanano_health_late';
+  let s: Started;
+  let base: string;
+  beforeAll(async () => {
+    base = process.env.TEST_PG_URL!;
+    await sql(base, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    s = await startApp(name, { DB_RETRY_SECONDS: '1' }, base.replace('/postgres?', `/${name}?`));
+  });
+  afterAll(async () => s?.close());
+
+  it('máy chủ vẫn chạy và nói rõ lý do; tự kết nối lại khi cơ sở dữ liệu sẵn sàng', async () => {
+    const health = await call(s.base, 'GET', '/api/health');
+    expect(health.status).toBe(200);
+    expect(health.body).toMatchObject({ database: 'error', admin_ready: false });
+    expect(health.body.database_problem).toMatch(/Không có cơ sở dữ liệu/);
+    const login = await call(s.base, 'POST', '/api/auth/login', ADMIN);
+    expect(login.status).toBe(503);
+    expect(login.body.detail).toMatch(/chưa kết nối được cơ sở dữ liệu: Không có cơ sở dữ liệu/);
+
+    await sql(base, `CREATE DATABASE ${name}`);
+    let database = '';
+    for (let i = 0; i < 100 && database !== 'ok'; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      database = (await call(s.base, 'GET', '/api/health')).body.database;
+    }
+    expect((await call(s.base, 'GET', '/api/health')).body).toMatchObject({ database: 'ok', database_problem: null, admin_ready: true });
+    expect((await call(s.base, 'POST', '/api/auth/login', ADMIN)).status).toBe(200);
   });
 });

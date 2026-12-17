@@ -120,18 +120,97 @@ export function loadMigrations(directory: string): Migration[] {
   return result.sort((a, b) => a.version - b.version);
 }
 
-/** Kết nối PostgreSQL: mặc định bắt buộc SSL (Supabase); chỉ CSDL thử nghiệm trên máy mới ghi sslmode=disable. */
+/** Chỗ điền mật khẩu trong mẫu chuỗi kết nối của Supabase: [YOUR-PASSWORD] / [YOUR-DATABASE-PASSWORD] */
+const PASSWORD_PLACEHOLDER = /^\[?\s*YOUR[-_ ]?(DATABASE[-_ ]?)?PASSWORD\s*\]?$/i;
+const URL_SHAPE = 'postgresql://người-dùng:mật-khẩu@máy-chủ:5432/postgres';
+
+function decodePart(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part; // có dấu % lẻ: coi là mật khẩu dán thẳng
+  }
+}
+
+/**
+ * Kết nối PostgreSQL: mặc định bắt buộc SSL (Supabase); chỉ CSDL thử nghiệm trên máy mới ghi sslmode=disable.
+ * Chấp nhận mật khẩu dán thẳng có ký tự đặc biệt (@ # / ? % …: tự mã hóa lại) và bỏ dấu [ ] còn sót từ mẫu
+ * [YOUR-PASSWORD] của Supabase. Lỗi báo bằng tiếng Việt, không nhắc lại chuỗi kết nối.
+ */
 export function pgConfig(databaseUrl: string): ClientConfig {
-  if (!databaseUrl.trim()) throw new MigrationError('DATABASE_URL is required for PostgreSQL');
+  let raw = databaseUrl.trim();
+  if (!raw) throw new MigrationError('Chưa đặt DATABASE_URL.');
+  const scheme = /^postgres(?:ql)?:\/\//i.exec(raw);
+  if (!scheme) throw new MigrationError(`DATABASE_URL phải có dạng ${URL_SHAPE} — chép chuỗi "Session pooler" ở Supabase → Connect.`);
+  const rest = raw.slice(scheme[0].length);
+  const at = rest.lastIndexOf('@'); // tên máy chủ không có @ → @ cuối cùng ngăn phần người dùng:mật-khẩu
+  if (at >= 0) {
+    const userinfo = rest.slice(0, at);
+    const colon = userinfo.indexOf(':');
+    const user = decodePart(colon < 0 ? userinfo : userinfo.slice(0, colon));
+    let password = colon < 0 ? null : decodePart(userinfo.slice(colon + 1));
+    if (password !== null && PASSWORD_PLACEHOLDER.test(password)) {
+      throw new MigrationError('DATABASE_URL vẫn còn chữ [YOUR-PASSWORD] — thay bằng mật khẩu cơ sở dữ liệu Supabase (bỏ cả dấu [ ]).');
+    }
+    if (password !== null && password.length > 2 && password.startsWith('[') && password.endsWith(']')) password = password.slice(1, -1);
+    const auth = encodeURIComponent(user) + (password === null ? '' : ':' + encodeURIComponent(password));
+    raw = `postgresql://${auth}@${rest.slice(at + 1)}`;
+  }
   let url: URL;
   try {
-    url = new URL(databaseUrl);
+    url = new URL(raw);
   } catch {
-    throw new MigrationError('DATABASE_URL is not a valid postgresql:// URL');
+    throw new MigrationError(`DATABASE_URL không đúng dạng ${URL_SHAPE}.`);
   }
+  if (!url.hostname) throw new MigrationError(`DATABASE_URL không đúng dạng ${URL_SHAPE}.`);
   const mode = url.searchParams.get('sslmode');
   url.searchParams.delete('sslmode');
   return { connectionString: url.toString(), ssl: mode === 'disable' ? false : { rejectUnauthorized: false }, connectionTimeoutMillis: 15_000 };
+}
+
+/** Thử kết nối (SELECT 1) trước khi chạy migration: tách lỗi kết nối khỏi lỗi migration. */
+export async function checkConnection(databaseUrl: string): Promise<void> {
+  const client = new Client(pgConfig(databaseUrl));
+  client.on('error', () => undefined);
+  try {
+    await client.connect();
+    await client.query('SELECT 1');
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}
+
+/**
+ * Lý do không kết nối được (tiếng Việt, không chứa mật khẩu) và có nên tự thử lại không. Sai mật khẩu / sai chuỗi thì không
+ * thử lại (thử sai nhiều lần có thể bị Supabase tạm chặn); sửa DATABASE_URL trên Render thì máy chủ tự khởi động lại.
+ */
+export function explainConnectionError(exc: unknown, databaseUrl: string): { problem: string; retry: boolean } {
+  if (exc instanceof MigrationError) return { problem: exc.message, retry: false };
+  const e = (exc ?? {}) as { code?: unknown; message?: unknown };
+  const code = typeof e.code === 'string' ? e.code : '';
+  const message = typeof e.message === 'string' ? e.message : '';
+  const text = `${code} ${message}`;
+  let host = '';
+  try {
+    host = new URL(String(pgConfig(databaseUrl).connectionString)).hostname;
+  } catch {
+    /* chuỗi hỏng đã được báo ở trên */
+  }
+  if (code === '28P01' || /password authentication failed/i.test(text)) {
+    return { problem: 'Sai mật khẩu cơ sở dữ liệu trong DATABASE_URL. Quên mật khẩu: Supabase → Connect → Reset database password, rồi sửa DATABASE_URL trên Render.', retry: false };
+  }
+  if (/tenant or user not found/i.test(text)) {
+    return { problem: 'Sai tên người dùng hoặc máy chủ trong DATABASE_URL — chép lại nguyên chuỗi "Session pooler" ở Supabase → Connect.', retry: false };
+  }
+  if (/^db\.[^.]+\.supabase\.co$/i.test(host)) {
+    return { problem: 'DATABASE_URL đang là chuỗi "Direct connection" (chỉ IPv6, Render không kết nối được) — dùng chuỗi "Session pooler" ở Supabase → Connect.', retry: false };
+  }
+  if (code === '3D000') return { problem: 'Không có cơ sở dữ liệu ghi ở cuối DATABASE_URL (Supabase dùng /postgres).', retry: true };
+  if (/ENOTFOUND|EAI_AGAIN/.test(text)) return { problem: `Không tìm thấy máy chủ cơ sở dữ liệu "${host}" — kiểm tra lại DATABASE_URL.`, retry: true };
+  if (/ETIMEDOUT|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|timeout|terminated/i.test(text)) {
+    return { problem: 'Không kết nối được cơ sở dữ liệu (hết thời gian chờ hoặc bị từ chối) — xem dự án Supabase có đang tạm dừng (Paused) không.', retry: true };
+  }
+  return { problem: `Không kết nối được cơ sở dữ liệu (${text.trim().slice(0, 160) || 'lỗi không rõ'}).`, retry: true };
 }
 
 type History = Map<number, { name: string; checksum: string }>;

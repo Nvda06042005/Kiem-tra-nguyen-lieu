@@ -132,6 +132,7 @@ export async function startApp(dbName: string, env: Record<string, string> = {},
     databaseUrl: process.env.DATABASE_URL ?? '',
     adminPassword: process.env.ADMIN_PASSWORD ?? '',
     changeWatchSeconds: Number(process.env.CHANGE_WATCH_SECONDS) || 0,
+    connectRetrySeconds: Number(process.env.DB_RETRY_SECONDS) || 30,
     heartbeatSeconds: Number(process.env.EVENTS_HEARTBEAT_SECONDS) || 20,
     bcryptRounds: 4,
   });

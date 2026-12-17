@@ -61,6 +61,8 @@
     }
   }
   const NETWORK = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+  const OFFLINE = 'Máy tính đang mất mạng — kiểm tra kết nối Internet rồi thử lại.';
+  const NO_API = 'Máy chủ API chưa chạy hoặc chưa cho phép trang này kết nối (chưa tạo dịch vụ trên Render, đang triển khai, hoặc địa chỉ trang chưa có trong CORS_ORIGINS). Thử lại sau ít phút.';
   const TIMEOUT = 'Máy chủ không phản hồi kịp. Có thể máy chủ đang khởi động lại sau thời gian nghỉ — thử lại sau ít phút.';
   const GATEWAY = 'Máy chủ đang khởi động hoặc đang cập nhật phiên bản mới. Thử lại sau ít phút.';
 
@@ -75,6 +77,24 @@
   }
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /**
+   * Gọi API thất bại ở tầng mạng: phân biệt mất mạng với "có máy trả lời nhưng không phải API" — ví dụ Render chưa có
+   * dịch vụ (trang 404 không kèm CORS). Yêu cầu no-cors vẫn thành công khi máy chủ trả lời bất kỳ điều gì.
+   */
+  async function networkMessage() {
+    if (navigator.onLine === false) return OFFLINE;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      await fetch(BASE + '/api/health', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+      return NO_API;
+    } catch {
+      return NETWORK;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   /**
    * Gọi API, trả về JSON. opts: { timeout (ms), retries (thử lại khi mất mạng hoặc cổng Render trả trang lỗi), auth }.
@@ -98,7 +118,7 @@
         const timedOut = ctrl.signal.aborted;
         clearTimeout(timer);
         if (attempt < retries && !timedOut) { await sleep(1500 * (attempt + 1)); continue; }
-        throw new ApiError(timedOut ? TIMEOUT : NETWORK, 0, '', timedOut ? 'timeout' : 'network');
+        throw new ApiError(timedOut ? TIMEOUT : await networkMessage(), 0, '', timedOut ? 'timeout' : 'network');
       }
       clearTimeout(timer);
       let data = null;

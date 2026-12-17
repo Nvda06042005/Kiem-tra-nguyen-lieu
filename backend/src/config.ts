@@ -30,6 +30,8 @@ export const config = {
     .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean),
   migrationsDir: env('MIGRATIONS_DIR') ? resolve(env('MIGRATIONS_DIR')) : resolve(repoRoot, 'database', 'migrations'),
+  /** Chưa kết nối được cơ sở dữ liệu (mạng, Supabase tạm dừng…) thì thử lại sau chừng này giây, tăng dần tới 5 phút */
+  connectRetrySeconds: Math.max(1, Number(env('DB_RETRY_SECONDS', '30')) || 30),
   /** Kiểm tra thay đổi làm ngoài API (ví dụ quay dữ liệu về thời điểm trước bằng SQL) mỗi chừng này giây khi có máy đang theo dõi; 0 = tắt */
   changeWatchSeconds: Math.max(0, Number(env('CHANGE_WATCH_SECONDS', '15')) || 0),
   /** Nhịp giữ kết nối của kênh cập nhật tức thì (giây) */

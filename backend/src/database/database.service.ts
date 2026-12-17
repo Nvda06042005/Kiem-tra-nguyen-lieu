@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit, ServiceUnavailableEx
 import { Pool, types } from 'pg';
 import { hashPassword, passwordProblem } from '../auth/passwords';
 import { config } from '../config';
-import { applyMigrations, pgConfig } from './migrator';
+import { applyMigrations, checkConnection, explainConnectionError, pgConfig } from './migrator';
 
 // numeric và bigint trả về dạng số JSON (khối lượng, mốc thời gian created_ms, số thứ tự nhật ký) như trước đây
 types.setTypeParser(1700, (v: string) => Number(v));
@@ -30,8 +30,8 @@ export const USER_COLUMNS = 'id, username, full_name, role, password_hash, must_
 /** Truy vấn trong một giao dịch */
 export type Q = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
 
-/** missing_url: chưa đặt DATABASE_URL · starting: đang chạy migration · ok: sẵn sàng */
-export type DatabaseStatus = 'missing_url' | 'starting' | 'ok';
+/** missing_url: chưa đặt DATABASE_URL · starting: đang kết nối / chạy migration · error: chưa kết nối được (xem problem) · ok: sẵn sàng */
+export type DatabaseStatus = 'missing_url' | 'starting' | 'error' | 'ok';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
@@ -41,6 +41,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   status: DatabaseStatus = 'starting';
   /** Có ít nhất một quản trị viên đang hoạt động (trang đăng nhập dùng để hướng dẫn cài đặt) */
   adminReady = false;
+  /** Lý do chưa kết nối được cơ sở dữ liệu (tiếng Việt, không chứa mật khẩu) — /api/health và lời báo khi đăng nhập */
+  problem = '';
+  private retryTimer: NodeJS.Timeout | null = null;
+  private retryDelay = 0;
+  private destroyed = false;
 
   async onModuleInit(): Promise<void> {
     if (!config.databaseUrl) {
@@ -48,30 +53,75 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       this.logger.error('Chưa đặt DATABASE_URL — API dữ liệu sẽ trả lỗi 503. Đặt chuỗi kết nối Supabase (Session pooler) trên Render.');
       return;
     }
-    // Không phục vụ bản phát hành mới trên một cơ sở dữ liệu migration lỗi hoặc dở dang
-    const applied = await applyMigrations(config.databaseUrl, config.migrationsDir);
-    this.logger.log(`Cơ sở dữ liệu sẵn sàng: ${applied.length} migration mới${applied.length ? ` (${applied.join(', ')})` : ''}`);
-    this.pool = new Pool({ ...pgConfig(config.databaseUrl), max: 5, idleTimeoutMillis: 30_000 });
-    this.pool.on('error', () => this.logger.error('Mất kết nối PostgreSQL (chi tiết kết nối đã ẩn)'));
-    await this.ensureAdmin();
+    await this.connect(true);
+  }
+
+  /**
+   * Kết nối → migration → tài khoản quản trị. Không kết nối được (sai mật khẩu, sai chuỗi, Supabase tạm dừng…) thì máy chủ vẫn
+   * chạy, báo lý do ở /api/health và khi đăng nhập; lỗi mạng thì tự thử lại. Lỗi migration lúc khởi động thì dừng hẳn để Render
+   * giữ bản đang chạy — không phục vụ bản mới trên cơ sở dữ liệu migration lỗi hoặc dở dang.
+   */
+  private async connect(startup: boolean): Promise<void> {
+    this.retryTimer = null;
+    try {
+      await checkConnection(config.databaseUrl);
+    } catch (exc) {
+      const { problem, retry } = explainConnectionError(exc, config.databaseUrl);
+      this.status = 'error';
+      this.problem = problem;
+      this.retryDelay = retry ? Math.min(300, this.retryDelay ? this.retryDelay * 2 : config.connectRetrySeconds) : 0;
+      this.logger.error(`Chưa kết nối được cơ sở dữ liệu: ${problem}${retry ? ` Thử lại sau ${this.retryDelay} giây.` : ''}`);
+      if (retry && !this.destroyed) {
+        this.retryTimer = setTimeout(() => void this.connect(false), this.retryDelay * 1000);
+        this.retryTimer.unref();
+      }
+      return;
+    }
+    let pool: Pool | null = null;
+    try {
+      const applied = await applyMigrations(config.databaseUrl, config.migrationsDir);
+      this.logger.log(`Cơ sở dữ liệu sẵn sàng: ${applied.length} migration mới${applied.length ? ` (${applied.join(', ')})` : ''}`);
+      pool = new Pool({ ...pgConfig(config.databaseUrl), max: 5, idleTimeoutMillis: 30_000 });
+      pool.on('error', () => this.logger.error('Mất kết nối PostgreSQL (chi tiết kết nối đã ẩn)'));
+      this.pool = pool;
+      await this.ensureAdmin();
+    } catch (exc) {
+      this.pool = null;
+      await pool?.end().catch(() => undefined);
+      if (startup) throw exc;
+      this.status = 'error';
+      this.problem = `Lỗi cập nhật cấu trúc cơ sở dữ liệu: ${(exc as Error).message}`;
+      this.logger.error(this.problem);
+      return;
+    }
+    if (this.destroyed) {
+      this.pool = null;
+      await pool.end().catch(() => undefined);
+      return;
+    }
     this.ready = true;
     this.status = 'ok';
+    this.problem = '';
+    this.retryDelay = 0;
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.destroyed = true;
     this.ready = false;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
     await this.pool?.end().catch(() => undefined);
     this.pool = null;
   }
 
+  /** Lời báo 503 khi chưa dùng được cơ sở dữ liệu */
+  unavailableMessage(): string {
+    if (this.status === 'missing_url') return 'Máy chủ chưa được kết nối cơ sở dữ liệu (thiếu DATABASE_URL trên Render).';
+    if (this.status === 'error') return `Máy chủ chưa kết nối được cơ sở dữ liệu: ${this.problem}`;
+    return 'Máy chủ đang khởi động, thử lại sau ít giây.';
+  }
+
   private requirePool(): Pool {
-    if (!this.pool) {
-      throw new ServiceUnavailableException(
-        this.status === 'missing_url'
-          ? 'Máy chủ chưa được kết nối cơ sở dữ liệu (thiếu DATABASE_URL trên Render).'
-          : 'Máy chủ đang khởi động, thử lại sau ít giây.',
-      );
-    }
+    if (!this.pool) throw new ServiceUnavailableException(this.unavailableMessage());
     return this.pool;
   }
 

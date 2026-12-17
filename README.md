@@ -62,8 +62,10 @@ Khi dùng thật:
 
 ## Triển khai
 
-Đẩy lên nhánh `main` là Vercel (giao diện) và Render (máy chủ API, chạy migration mới) tự cập nhật. Cài lần đầu, biến môi
-trường, giới hạn gói miễn phí và xử lý sự cố: [docs/TRIEN_KHAI.md](docs/TRIEN_KHAI.md). Cơ sở dữ liệu, nhật ký, quay dữ liệu
+Đẩy lên nhánh `main` là Vercel (giao diện) và Render (máy chủ API, chạy migration mới) tự cập nhật. Tạo máy chủ API lần
+đầu: [Deploy to Render](https://render.com/deploy?repo=https://github.com/Nvda06042005/Kiem-tra-nguyen-lieu) (điền
+`DATABASE_URL` và `ADMIN_PASSWORD`). Cài lần đầu, biến môi trường, giới hạn gói miễn phí và xử lý sự cố:
+[docs/TRIEN_KHAI.md](docs/TRIEN_KHAI.md). Cơ sở dữ liệu, nhật ký, quay dữ liệu
 về thời điểm trước, lấy lại quyền quản trị: [database/HUONG_DAN_SUPABASE.md](database/HUONG_DAN_SUPABASE.md).
 
 ## Cách tính

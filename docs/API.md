@@ -19,7 +19,7 @@ ngay khi người đó đổi mật khẩu, bị đặt lại mật khẩu, bị
 
 | Lệnh | Quyền | Trả về |
 |---|---|---|
-| `GET /api/health` | ai cũng gọi được | `{ status, version, database: "ok" \| "missing_url" \| "starting", admin_ready, commit, time }` |
+| `GET /api/health` | ai cũng gọi được | `{ status, version, database: "ok" \| "missing_url" \| "starting" \| "error", database_problem, admin_ready, commit, time }` — `database_problem`: lý do chưa kết nối được (tiếng Việt) khi `database` là `"error"` |
 
 ## Đăng nhập — `/api/auth`
 

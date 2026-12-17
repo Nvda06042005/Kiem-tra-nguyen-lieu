@@ -18,9 +18,7 @@ export class AuthController {
   @HttpCode(200)
   async login(@Body() body: LoginDto) {
     if (!this.db.ready) {
-      throw new ServiceUnavailableException(
-        this.db.status === 'missing_url' ? 'Máy chủ chưa được kết nối cơ sở dữ liệu (thiếu DATABASE_URL trên Render).' : 'Máy chủ đang khởi động, thử lại sau ít giây.',
-      );
+      throw new ServiceUnavailableException(this.db.unavailableMessage());
     }
     return this.auth.login(body.username, body.password);
   }
