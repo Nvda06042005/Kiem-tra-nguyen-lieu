@@ -66,8 +66,8 @@ select public.kovanano_rollback_to('2026-12-16 08:00+07');            -- giờ V
 
 ### Lấy lại quyền quản trị
 
-Một quản trị viên quên mật khẩu: quản trị viên khác đặt lại ở trang **Người dùng**. Không còn quản trị viên nào đăng nhập
-được thì đặt mật khẩu tạm bằng SQL (bản băm bcrypt tạo bởi `pgcrypto`, có sẵn trong Supabase):
+Quên mật khẩu của tài khoản dùng chung (`kovanl`): đặt mật khẩu tạm bằng SQL (bản băm bcrypt tạo bởi `pgcrypto`, có sẵn
+trong Supabase):
 
 ```sql
 update public.kovanano_users

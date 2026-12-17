@@ -268,15 +268,6 @@
     return r.user;
   }
 
-  const users = {
-    list: () => request('GET', '/api/users').then((r) => r.users),
-    create: (input) => request('POST', '/api/users', input).then((r) => r.user),
-    update: (id, patch) => request('PATCH', '/api/users/' + encodeURIComponent(id), patch).then((r) => r.user),
-    resetPassword: (id, password, mustChange = true) =>
-      request('POST', `/api/users/${encodeURIComponent(id)}/password`, { password, must_change_password: mustChange }).then((r) => r.user),
-    remove: (id) => request('DELETE', '/api/users/' + encodeURIComponent(id)),
-  };
-
   /** Tình trạng máy chủ (không cần đăng nhập). */
   const health = () => request('GET', '/api/health', undefined, { auth: false, timeout: 20000 });
 
@@ -427,6 +418,6 @@
     BASE, state, ApiError, can,
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     init, retry: connect, login, logout, logoutAll, changePassword, updateProfile, lastUser,
-    users, health, request, adapter,
+    health, request, adapter,
   };
 })();

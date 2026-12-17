@@ -919,24 +919,20 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .sidebar-foot .foot-btn .ic { margin: 0; color: inherit; }
 .sidebar-foot .foot-btn:hover { background: var(--nav-hover); color: var(--text); }
 
-/* Quyền theo vai trò: quản trị viên mới thấy trang Người dùng; tài khoản chỉ xem không thấy nút ghi dữ liệu */
-:root:not([data-role="admin"]) [data-only="admin"] { display: none !important; }
+/* Tài khoản chỉ xem (nếu có) không thấy nút ghi dữ liệu */
 :root[data-role="viewer"] :is(.tb-quick, .tb-sep, [data-action="refill"], [data-action="usage"], [data-action="measure"], [data-action="adjust"],
   [data-action="tank-new"], [data-action="tank-edit"], [data-action="material-new"], [data-action="material-edit"], [data-action="tx-delete"]) { display: none !important; }
 
-/* Biểu mẫu tài khoản & người dùng */
+/* Biểu mẫu tài khoản */
 fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .inline-input { display: flex; gap: 8px; }
 .inline-input > input { flex: 1 1 auto; min-width: 0; }
 .inline-input > .btn { flex: none; }
-label.check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 2px 0 10px; cursor: pointer; }
 .acct-form { margin-top: 14px; }
 .acct-details { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 2px; }
 .acct-details > summary { cursor: pointer; font-weight: 650; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; }
 .acct-details > summary .ic { color: var(--text-3); }
 .acct-details[open] > summary { margin-bottom: 10px; }
-.users-table tr.is-off td { color: var(--text-3); }
-.users-table .badge + .badge { margin-left: 4px; }
 
 /* ============================== Hộp thoại & thông báo ============================== */
 dialog.modal {

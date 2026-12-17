@@ -9,7 +9,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
-- **Tài khoản và phân quyền**: quản trị viên tạo tài khoản (Quản trị / Vận hành / Chỉ xem); nhật ký ghi rõ ai thêm/sửa/xóa gì, lúc nào, và quay được dữ liệu về một thời điểm trước.
+- **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; mỗi phiếu ghi tên người thực hiện; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
 - Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
@@ -31,7 +31,7 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/store.js        số liệu đang mở: đọc/ghi qua máy chủ, nhận thay đổi của máy khác
   js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, dự báo
   js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, nguyên liệu, tính bồn,
-                     hướng dẫn, tài khoản & máy chủ, người dùng, cài đặt & sao lưu)
+                     hướng dẫn, tài khoản & máy chủ, cài đặt & sao lưu)
   tests/             kiểm thử Node: công thức, đồng bộ dữ liệu
 backend/           máy chủ API NestJS: đăng nhập, tài khoản, dữ liệu kho, cập nhật tức thì, migration
   test/              kiểm thử trên PostgreSQL tạm
@@ -51,7 +51,7 @@ npm ci && npm run dev                # API ở http://localhost:8000, tự chạ
 cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi API trên máy)
 ```
 
-Đăng nhập `KOVANL` với mật khẩu đã đặt ở `ADMIN_PASSWORD`, rồi tạo tài khoản cho mọi người ở trang **Người dùng**.
+Đăng nhập `KOVANL` với mật khẩu đã đặt ở `ADMIN_PASSWORD` — cả xưởng dùng chung tài khoản này.
 
 Khi dùng thật:
 

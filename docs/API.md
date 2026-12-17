@@ -37,6 +37,8 @@ updated_at, last_login_at }`. Khi `must_change_password` là `true`, mọi lện
 
 ## Tài khoản — `/api/users` (chỉ quản trị viên)
 
+Giao diện không dùng nhóm lệnh này (cả xưởng dùng chung một tài khoản); giữ lại để tạo thêm tài khoản khi cần.
+
 | Lệnh | Gửi | Trả về |
 |---|---|---|
 | `GET /api/users` | — | `{ users: [user…] }` |

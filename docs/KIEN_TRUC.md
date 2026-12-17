@@ -21,7 +21,7 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/api.js` | Đăng nhập, gọi API (tự thử lại khi máy chủ đang khởi động), kênh cập nhật tức thì. |
 | `frontend/js/store.js` | Số liệu đang mở trên trang: đọc từ máy chủ, ghi qua máy chủ, nhận thay đổi của máy khác. |
 | `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày, dự báo (chạy trên trình duyệt). |
-| `frontend/js/pages/` | Từng trang: Tổng quan, Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Người dùng, Cài đặt. |
+| `frontend/js/pages/` | Từng trang: Tổng quan, Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. |
 | `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
 | `render.yaml` | Cấu hình dịch vụ API trên Render (Blueprint). |
@@ -47,13 +47,17 @@ và trang tự tải lại số liệu mới nhất.
 
 ## Tài khoản và quyền
 
+Cả xưởng dùng chung tài khoản quản trị `KOVANL`; giao diện không có trang tạo tài khoản cho nhân viên. Ai làm phiếu nào thì
+ghi ở ô **Người thực hiện** của phiếu. Máy chủ vẫn hỗ trợ nhiều tài khoản với ba vai trò dưới đây (API `/api/users`, chỉ
+quản trị viên gọi được) để dùng sau nếu cần.
+
 | Vai trò | Được làm |
 |---|---|
 | `admin` — Quản trị viên | Mọi việc: tạo/khóa/xóa tài khoản, đặt lại mật khẩu, đổi thông số dùng chung, khôi phục file sao lưu. |
 | `operator` — Vận hành | Ghi nạp / xuất dùng / đo kiểm / điều chỉnh, sửa bồn và nguyên liệu. |
 | `viewer` — Chỉ xem | Xem số liệu, xuất Excel, tải file sao lưu. |
 
-- Mật khẩu chỉ lưu bản băm bcrypt. Quản trị viên tạo tài khoản với mật khẩu tạm; người dùng đặt mật khẩu riêng ở lần đăng nhập đầu.
+- Mật khẩu chỉ lưu bản băm bcrypt. Tài khoản đang dùng mật khẩu tạm (tạo qua API hoặc đặt lại bằng SQL) phải đặt mật khẩu riêng ở lần đăng nhập đầu.
 - Sai mật khẩu 5 lần liên tiếp → tên đăng nhập đó bị chặn 15 phút (khởi động lại máy chủ thì hết chặn).
 - Đổi mật khẩu, bị đặt lại mật khẩu, bị khóa, bị xóa, "Đăng xuất trên mọi thiết bị" → mọi phiên cũ mất hiệu lực ngay;
   trang đang mở của người đó tự về màn hình đăng nhập kèm lý do.
@@ -80,8 +84,8 @@ nên khóa công khai của Supabase không đọc/ghi được dữ liệu. Ch�
 
 ## Vì sao như vậy
 
-- **API riêng thay vì gọi Supabase từ trình duyệt**: quyền và kiểm tra dữ liệu nằm một chỗ (máy chủ), tài khoản do quản trị
-  viên tự quản lý (không cần email), đổi nhà cung cấp cơ sở dữ liệu không phải sửa giao diện.
+- **API riêng thay vì gọi Supabase từ trình duyệt**: quyền và kiểm tra dữ liệu nằm một chỗ (máy chủ), tài khoản do máy chủ
+  tự quản lý (không cần email), đổi nhà cung cấp cơ sở dữ liệu không phải sửa giao diện.
 - **Giao diện không build**: sửa file là chạy; Vercel chỉ phục vụ file tĩnh.
 - **Migration tự chạy khi khởi động**: triển khai lên Render là cơ sở dữ liệu được cập nhật theo, không phải chạy SQL bằng tay.
 - **Không kết nối được cơ sở dữ liệu thì máy chủ vẫn chạy**: `/api/health` (`database_problem`) và lời báo khi đăng nhập

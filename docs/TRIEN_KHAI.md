@@ -49,8 +49,9 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
 ### 4. Đăng nhập lần đầu
 
 1. Mở https://kova-nl.vercel.app → đăng nhập `KOVANL` (gõ hoa hay thường đều được) với mật khẩu đã nhập ở `ADMIN_PASSWORD`.
-2. Vào **Người dùng** → tạo tài khoản cho từng người (vai trò Vận hành hoặc Chỉ xem), gửi tên đăng nhập + mật khẩu tạm cho họ.
-3. Nên có ít nhất **hai** quản trị viên để một người quên mật khẩu thì người kia đặt lại được.
+2. Cả xưởng dùng chung tài khoản này: báo tên đăng nhập và mật khẩu cho người cần dùng, không cần tạo tài khoản riêng.
+   Ai làm phiếu nào thì gõ tên ở ô **Người thực hiện** của phiếu.
+3. Cất mật khẩu ở nơi an toàn: quên thì phải đặt lại bằng SQL (`database/HUONG_DAN_SUPABASE.md` → "Lấy lại quyền quản trị").
 
 ## Hằng ngày
 
@@ -76,8 +77,7 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
 | Đăng nhập báo "Máy chủ API chưa chạy…" | Chưa tạo dịch vụ `kova-nl-api` trên Render (làm bước 2), dịch vụ đang triển khai lần đầu (chờ vài phút) hoặc bị tạm dừng (hết giờ Free — xem mục trên). |
 | Đăng nhập báo "Máy chủ chưa kết nối được cơ sở dữ liệu: …" | Làm theo lý do ghi sau dấu hai chấm (sai mật khẩu, dùng nhầm chuỗi Direct, Supabase tạm dừng…). Sửa `DATABASE_URL` ở **Environment** của `kova-nl-api` → **Save, rebuild and deploy**. Lý do cũng hiện ở `/api/health` (`database_problem`). |
 | Trang báo "Chưa kết nối được máy chủ dữ liệu" quá 2 phút | Mở `/api/health` của máy chủ; xem **Logs** của `kova-nl-api` trên Render. Dịch vụ bị tạm dừng (hết giờ Free) thì xem mục trên. |
-| Quên mật khẩu (người dùng thường) | Quản trị viên vào **Người dùng** → biểu tượng ổ khóa → đặt mật khẩu tạm mới. |
-| Quản trị viên duy nhất quên mật khẩu | Xem `database/HUONG_DAN_SUPABASE.md` → "Lấy lại quyền quản trị". |
+| Quên mật khẩu tài khoản dùng chung | Xem `database/HUONG_DAN_SUPABASE.md` → "Lấy lại quyền quản trị". |
 | Lỡ xóa / khôi phục nhầm dữ liệu | Quản trị viên: trang **Tài khoản & máy chủ** → "Lỡ xóa nhầm? Đưa dữ liệu về lúc trước", hoặc `database/HUONG_DAN_SUPABASE.md` → "Quay dữ liệu về thời điểm trước". |
 | Đổi tên miền / thêm trang web gọi API | Thêm địa chỉ vào `CORS_ORIGINS` (Environment trên Render, cách nhau dấu phẩy) và `connect-src` nếu cần. |
 

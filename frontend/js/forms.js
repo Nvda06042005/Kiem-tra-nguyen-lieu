@@ -154,22 +154,18 @@
   }
 
   /**
-   * Ô "Người thực hiện": mặc định là họ tên tài khoản đang đăng nhập; nếu đã gõ tên khác (ví dụ máy dùng chung
-   * theo ca) thì máy này nhớ tên đó cho lần ghi sau của cùng tài khoản.
+   * Ô "Người thực hiện": cả xưởng dùng chung một tài khoản nên tên người làm do người ghi gõ vào;
+   * máy này nhớ tên gõ lần trước để lần ghi sau điền sẵn (chưa gõ lần nào thì để trống).
    */
   const operatorKey = () => 'kovanano.operator.' + ((KN.api.state.user || {}).id || '');
   function defaultOperator() {
-    const u = KN.api.state.user || {};
-    let saved = '';
-    try { saved = localStorage.getItem(operatorKey()) || ''; } catch { /* bỏ qua */ }
-    return saved || u.full_name || u.username || '';
+    try { return localStorage.getItem(operatorKey()) || ''; } catch { return ''; }
   }
   function rememberOperator(name) {
     const op = String(name || '').trim();
-    const u = KN.api.state.user || {};
     try {
-      if (!op || op === (u.full_name || u.username)) localStorage.removeItem(operatorKey());
-      else localStorage.setItem(operatorKey(), op);
+      if (op) localStorage.setItem(operatorKey(), op);
+      else localStorage.removeItem(operatorKey());
     } catch { /* bỏ qua */ }
   }
 
@@ -250,7 +246,7 @@
             <select id="tx-reason" name="reason">${ADJ_REASONS.map((r) => html`<option>${r}</option>`)}</select></div>`
         : ''}
       <div class="form-grid">
-        <div class="field"><label for="tx-op">Người thực hiện</label><input id="tx-op" name="operator" value="${defaultOperator()}" maxlength="80"></div>
+        <div class="field"><label for="tx-op">Người thực hiện</label><input id="tx-op" name="operator" value="${defaultOperator()}" maxlength="80" placeholder="Tên người làm"></div>
         <div class="field"><label for="tx-note">Ghi chú</label><input id="tx-note" name="note" maxlength="300"></div>
       </div>
       <div data-slot="preview" aria-live="polite"></div>`;

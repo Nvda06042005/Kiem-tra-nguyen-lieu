@@ -28,7 +28,6 @@
     ]],
     ['Hệ thống', [
       ['account', '#/account', 'user', 'Tài khoản & máy chủ'],
-      ['users', '#/users', 'users', 'Người dùng', 'admin'],
       ['settings', '#/settings', 'settings', 'Cài đặt & sao lưu'],
     ]],
   ];
@@ -61,7 +60,7 @@
           <nav aria-label="Điều hướng chính">
             ${NAV.map(([group, items]) => html`
               <div class="nav-label">${group}</div>
-              ${items.map(([key, href, ic, label, only]) => html`<a href="${href}" data-nav="${key}" ${only ? html`data-only="${only}"` : ''}>${icon(ic)}<span>${label}</span>${key === 'tanks' ? html`<span class="nav-count" data-slot="attn"></span>` : ''}</a>`)}`)}
+              ${items.map(([key, href, ic, label]) => html`<a href="${href}" data-nav="${key}">${icon(ic)}<span>${label}</span>${key === 'tanks' ? html`<span class="nav-count" data-slot="attn"></span>` : ''}</a>`)}`)}
           </nav>
           <div class="sidebar-foot" data-slot="user"></div>
         </aside>
@@ -181,7 +180,7 @@
           <button type="submit" class="btn btn-primary btn-block">${icon('logIn')}<span>Đăng nhập</span></button>
         </form>
         ${wakeHint()}
-        <p class="muted small">Chưa có tài khoản hoặc quên mật khẩu? Nhờ quản trị viên tạo tài khoản hay đặt lại mật khẩu (trang <strong>Người dùng</strong>).</p>
+        <p class="muted small">Quên mật khẩu? Báo người quản lý hệ thống để đặt lại.</p>
       </section>`;
   }
 
@@ -191,7 +190,7 @@
       <section class="card auth-card" aria-labelledby="auth-title">
         ${authBrand()}
         <h2 id="auth-title">Đặt mật khẩu mới</h2>
-        <p>Xin chào <strong>${u.full_name || u.username || ''}</strong>. Tài khoản đang dùng mật khẩu tạm do quản trị viên cấp — hãy đặt mật khẩu của riêng bạn để vào hệ thống.</p>
+        <p>Xin chào <strong>${u.full_name || u.username || ''}</strong>. Tài khoản đang dùng mật khẩu tạm — hãy đặt mật khẩu mới để vào hệ thống.</p>
         <form data-auth="password" novalidate>
           <input type="text" name="username" value="${u.username || ''}" autocomplete="username" hidden>
           <div class="field"><label for="auth-cur">Mật khẩu tạm (đang dùng)</label>

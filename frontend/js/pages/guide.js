@@ -151,7 +151,7 @@
               <h2>9. Lưu trữ & sao lưu</h2>
               <ul>
                 <li>Dữ liệu lưu trong cơ sở dữ liệu <strong>PostgreSQL</strong> trên máy chủ, không lưu trên trình duyệt: mỗi lần nạp/xuất/đo ghi thẳng vào cơ sở dữ liệu và hiện ngay trên các máy đang mở trang.</li>
-                <li>Mỗi người đăng nhập bằng tài khoản riêng do quản trị viên tạo (trang <a href="#/users">Người dùng</a>); nhật ký ghi rõ ai thêm/sửa/xóa. Vai trò: <strong>Quản trị viên</strong> (mọi quyền), <strong>Vận hành</strong> (ghi giao dịch, sửa bồn và nguyên liệu), <strong>Chỉ xem</strong>.</li>
+                <li>Cả xưởng dùng chung một tài khoản đăng nhập, không cần tạo tài khoản riêng cho nhân viên. Ở mỗi phiếu nạp / xuất dùng / đo kiểm, gõ tên vào ô <strong>Người thực hiện</strong> để biết ai làm; máy chủ vẫn ghi nhật ký mọi lần thêm/sửa/xóa.</li>
                 <li>Mất mạng hoặc máy chủ đang khởi động thì trang báo và tự kết nối lại; trong lúc đó chưa ghi được — không có bản lưu tạm trên máy để tránh lệch số liệu giữa các máy.</li>
                 <li>Mọi lần thêm/sửa/xóa đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước (lệnh cần chạy có ở trang <a href="#/account">Tài khoản &amp; máy chủ</a>).</li>
                 <li>Vẫn nên <strong>tải file sao lưu .json định kỳ</strong> (Cài đặt → Sao lưu) và cất ở nơi an toàn. Khôi phục từ file sao lưu (chỉ quản trị viên) sẽ thay toàn bộ dữ liệu cho mọi máy.</li>

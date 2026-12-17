@@ -23,8 +23,7 @@
     if (!st.txAll().length && canWrite) {
       const configured = st.tanks().some((t) => t.materialId);
       out.push(html`<div class="banner tone-info">${icon('info')}<div><strong>Bắt đầu sử dụng:</strong>
-        ${st.materials().length ? '' : html`thêm <a href="#/materials">nguyên liệu</a> (khối lượng riêng); `}${configured ? '' : html`vào <a href="#/tanks">Bồn chứa</a> nhập kích thước thật và gán nguyên liệu; `}rồi ghi <strong>Đo kiểm</strong> từng bồn để có tồn đầu kỳ.</div>
-        ${KN.api.can.admin() ? html`<a class="btn btn-sm" href="#/users">${icon('userPlus')}Tạo tài khoản cho nhân viên</a>` : ''}</div>`);
+        ${st.materials().length ? '' : html`thêm <a href="#/materials">nguyên liệu</a> (khối lượng riêng); `}${configured ? '' : html`vào <a href="#/tanks">Bồn chứa</a> nhập kích thước thật và gán nguyên liệu; `}rồi ghi <strong>Đo kiểm</strong> từng bồn để có tồn đầu kỳ.</div></div>`);
     }
     // Dữ liệu đã nằm trên máy chủ; quản trị viên vẫn nên giữ thêm bản sao lưu định kỳ
     const last = Date.parse(KN.app.lastBackupAt() || '') || 0;

@@ -25,8 +25,8 @@
           <div><dt>Đăng nhập gần nhất</dt><dd>${u.last_login_at ? fmt.dt(u.last_login_at) : '—'}</dd></div>
         </dl>
         <form data-form="profile" novalidate autocomplete="off" class="acct-form">
-          <div class="field"><label for="ac-name">Họ tên (hiện trong nhật ký giao dịch)</label>
-            <div class="inline-input"><input id="ac-name" name="full_name" value="${u.full_name || ''}" maxlength="120" required><button type="submit" class="btn">Lưu họ tên</button></div>
+          <div class="field"><label for="ac-name">Tên hiển thị (hiện ở thanh bên và nhật ký thay đổi)</label>
+            <div class="inline-input"><input id="ac-name" name="full_name" value="${u.full_name || ''}" maxlength="120" required><button type="submit" class="btn">Lưu tên</button></div>
             <div class="field-error" data-err="full_name"></div></div>
         </form>
         <details class="acct-details" data-slot="pw">
@@ -38,7 +38,7 @@
               <div class="field"><label for="ac-new">Mật khẩu mới</label><input id="ac-new" name="next" type="password" autocomplete="new-password" maxlength="200" required></div>
               <div class="field"><label for="ac-again">Nhập lại</label><input id="ac-again" name="again" type="password" autocomplete="new-password" maxlength="200" required></div>
             </div>
-            <div class="help">Ít nhất ${KN.config.minPassword} ký tự, không trùng tên đăng nhập. Sau khi đổi, các thiết bị khác đang đăng nhập tài khoản này phải đăng nhập lại.</div>
+            <div class="help">Ít nhất ${KN.config.minPassword} ký tự, không trùng tên đăng nhập. Sau khi đổi, mọi máy khác đang đăng nhập tài khoản này phải đăng nhập lại — nhớ báo mật khẩu mới cho người dùng chung.</div>
             <div class="field-error" data-err="password" role="alert"></div>
             <div class="btn-row"><button type="submit" class="btn btn-primary">Đổi mật khẩu</button></div>
           </form>
@@ -80,16 +80,15 @@
       </section>`;
   }
 
-  function rolesCard() {
-    const admin = KN.api.can.admin();
+  /** Cả xưởng dùng chung một tài khoản đăng nhập; không tạo tài khoản riêng cho nhân viên. */
+  function sharedCard() {
     return html`
       <section class="card">
-        <header class="card-head"><h2>${icon('users')}Ai xem và sửa được?</h2>${admin ? html`<a class="btn btn-sm" href="#/users">${icon('userPlus')}Quản lý người dùng</a>` : ''}</header>
+        <header class="card-head"><h2>${icon('users')}Dùng chung một tài khoản</h2></header>
         <ul class="plain-list">
-          <li>${icon('shield')}<span><strong>Quản trị viên</strong>: mọi quyền, gồm tạo tài khoản, đổi thông số dùng chung và khôi phục dữ liệu.</span></li>
-          <li>${icon('pencil')}<span><strong>Vận hành</strong>: ghi nạp / xuất dùng / đo kiểm / điều chỉnh, sửa bồn và nguyên liệu.</span></li>
-          <li>${icon('eye')}<span><strong>Chỉ xem</strong>: xem số liệu, xuất Excel, tải file sao lưu.</span></li>
-          <li>${icon('lock')}<span>Không có đăng ký trực tuyến: quản trị viên tạo tài khoản và cấp mật khẩu tạm; người dùng đặt mật khẩu riêng ở lần đăng nhập đầu.</span></li>
+          <li>${icon('check')}<span>Mọi người trong xưởng đăng nhập bằng tài khoản này — không cần tạo tài khoản riêng cho nhân viên.</span></li>
+          <li>${icon('pencil')}<span>Khi ghi phiếu nạp / xuất dùng / đo kiểm, gõ tên vào ô <strong>Người thực hiện</strong> để biết ai làm; mỗi máy nhớ tên gõ lần trước.</span></li>
+          <li>${icon('lock')}<span>Đổi mật khẩu thì mọi máy phải đăng nhập lại bằng mật khẩu mới. Quên mật khẩu: báo người quản lý hệ thống để đặt lại.</span></li>
         </ul>
       </section>`;
   }
@@ -122,7 +121,7 @@
       return html`
         <div class="acct-wrap">
           <div class="grid-2">${accountCard()}${serverCard()}</div>
-          <div class="grid-2">${rolesCard()}${recoveryCard()}</div>
+          <div class="grid-2">${sharedCard()}${recoveryCard()}</div>
         </div>`;
     },
     mount(root) {
@@ -136,12 +135,12 @@
         if (form.dataset.form === 'profile') {
           const name = f.full_name.value.trim();
           const errEl = form.querySelector('[data-err="full_name"]');
-          errEl.textContent = name ? '' : 'Nhập họ tên.';
+          errEl.textContent = name ? '' : 'Nhập tên hiển thị.';
           if (!name) { f.full_name.focus(); return; }
           btn.disabled = true;
           try {
             await KN.api.updateProfile(name);
-            toast('good', 'Đã lưu họ tên.');
+            toast('good', 'Đã lưu tên hiển thị.');
           } catch (err) {
             errEl.textContent = err.message;
           } finally {
