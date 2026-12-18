@@ -2,10 +2,10 @@ name: Đánh thức API KovaNano
 
 on:
   schedule:
-    # Khởi động trước 06:00, sau đó gọi mỗi 10 phút trong ca 06:00–22:00.
-    - cron: '44,54 5 * * *'
+    # Gọi lúc 04:00, rồi mỗi 10 phút từ 04:04 đến 23:54 để tránh đầu giờ.
+    - cron: '0 4 * * *'
       timezone: Asia/Ho_Chi_Minh
-    - cron: '4,14,24,34,44,54 6-21 * * *'
+    - cron: '4,14,24,34,44,54 4-23 * * *'
       timezone: Asia/Ho_Chi_Minh
   workflow_dispatch:
 
@@ -26,7 +26,7 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             local_time=$(TZ=Asia/Ho_Chi_Minh date +%H%M)
-            if (( 10#$local_time < 544 || 10#$local_time >= 2200 )); then
+            if (( 10#$local_time < 400 )); then
               echo 'Ngoài giờ đánh thức máy chủ.'
               exit 0
             fi

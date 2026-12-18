@@ -13,9 +13,13 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 function browser(handle, savedToken) {
   const storage = new Map(savedToken ? [['kovanano.session', JSON.stringify({ token: savedToken })]] : []);
   const calls = [];
+  const windowEvents = new Map();
+  const documentEvents = new Map();
   const context = vm.createContext({
     AbortController, Date, setTimeout, clearTimeout, console,
-    navigator: { onLine: true }, document: { addEventListener() {} }, addEventListener() {},
+    navigator: { onLine: true },
+    document: { hidden: false, addEventListener: (event, fn) => documentEvents.set(event, fn) },
+    addEventListener: (event, fn) => windowEvents.set(event, fn),
     localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     KN: { config: { apiBase: base, PRODUCTION_API: base }, store: { close() {}, async open() {} } },
     async fetch(url, opts) {
@@ -26,7 +30,7 @@ function browser(handle, savedToken) {
   });
   vm.runInContext('window = globalThis', context);
   vm.runInContext(script, context);
-  return { api: context.KN.api, calls };
+  return { api: context.KN.api, calls, windowEvents, documentEvents };
 }
 
 test('Mở form gọi máy chủ ngay, bỏ qua trang HTML khởi động rồi chỉ gửi đăng nhập một lần', async (t) => {
@@ -72,4 +76,34 @@ test('Lỗi mạng khi gửi thông tin đăng nhập không tự gửi lại PO
   await api.init();
   await assert.rejects(api.login('operator', 'test-password'), { kind: 'network' });
   assert.deepEqual(calls, ['GET /api/health', 'POST /api/auth/login', 'GET /api/health']);
+});
+
+test('Quay lại tab đăng nhập gọi API ngay và gộp hai sự kiện cùng lúc', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const { api, calls, windowEvents, documentEvents } = browser(() => json(200, { database: 'ok' }));
+  await api.init();
+  await flush();
+  t.mock.timers.tick(16 * 60_000);
+
+  windowEvents.get('focus')();
+  documentEvents.get('visibilitychange')();
+  await flush();
+  assert.deepEqual(calls, ['GET /api/health', 'GET /api/health']);
+});
+
+test('Thao tác lại trong tab gọi ngay kênh cập nhật đang chờ thử lại', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const { api, calls, documentEvents } = browser((route) => route === '/api/auth/me'
+    ? json(200, { user: { username: 'operator' } }) : response(503, 'Unavailable'), 'saved');
+  await api.init();
+  const stop = api.adapter.watch(() => {}, () => {}, () => 0);
+  try {
+    await flush();
+    assert.equal(api.state.live, 'down');
+    documentEvents.get('pointerdown')();
+    assert.deepEqual(calls, ['GET /api/auth/me', 'GET /api/events', 'GET /api/events']);
+    await flush();
+  } finally {
+    stop();
+  }
 });

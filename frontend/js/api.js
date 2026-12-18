@@ -156,6 +156,7 @@
   let byeReason = '';
   let loginStartup = null;
   let loginReadyUntil = 0;
+  let resumeEvents = null;
 
   function stopRetry() {
     clearTimeout(retryTimer);
@@ -338,6 +339,7 @@
 
     async function run() {
       if (stopped) return;
+      timer = null;
       const used = token;
       ctrl = new AbortController();
       if (state.live !== 'connecting') set({ live: 'connecting' });
@@ -380,9 +382,17 @@
       timer = setTimeout(run, delay);
     }
 
+    function resume() {
+      if (timer === null) return;
+      clearTimeout(timer);
+      run();
+    }
+
+    resumeEvents = resume;
     run();
     return () => {
       stopped = true;
+      if (resumeEvents === resume) resumeEvents = null;
       clearTimeout(timer);
       clearTimeout(watchdog);
       if (ctrl) ctrl.abort();
@@ -410,6 +420,13 @@
   };
 
   /* ---------------- Khởi động ---------------- */
+  function resumeWhenActive() {
+    if (document.hidden || navigator.onLine === false) return;
+    if (state.phase === 'login') prepareLogin().catch(() => { /* Báo lỗi khi người dùng bấm Đăng nhập. */ });
+    else if (state.phase === 'error') connect();
+    else if (state.phase === 'online' && resumeEvents) resumeEvents();
+  }
+
   function init() {
     // Đăng nhập / đăng xuất ở tab khác của cùng trình duyệt → làm theo
     window.addEventListener('storage', (e) => {
@@ -419,12 +436,14 @@
       if (!next) endSession('Đã đăng xuất ở một tab khác.');
       else connect();
     });
-    window.addEventListener('online', () => { if (state.phase === 'error') connect(); });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && state.phase === 'error' && retryDelay > 5000) connect();
-    });
+    window.addEventListener('online', resumeWhenActive);
+    window.addEventListener('focus', resumeWhenActive);
+    document.addEventListener('visibilitychange', resumeWhenActive);
+    document.addEventListener('pointerdown', () => {
+      if (state.phase === 'online' && state.live === 'down') resumeWhenActive();
+    }, { passive: true });
     const connecting = connect();
-    if (!token) prepareLogin().catch(() => { /* Báo lỗi khi người dùng bấm Đăng nhập. */ });
+    resumeWhenActive();
     return connecting;
   }
 

@@ -65,9 +65,10 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
   trong lúc máy chủ khởi động (thường khoảng 1 phút). Mỗi workspace Render có **750 giờ chạy miễn phí mỗi tháng, dùng chung
   cho mọi dịch vụ Free** trong workspace (ví dụ `dong-a-api` của DATN). Hết giờ thì Render **tạm dừng mọi dịch vụ Free của
   workspace tới đầu tháng sau**.
-- **Đánh thức trong giờ xưởng**: GitHub Actions chạy [lịch gọi API](../.github/workflows/keep-render-awake.yml) mỗi 10 phút,
-  hằng ngày từ 05:44 đến 21:54 theo giờ Việt Nam, để chuẩn bị cho ca 06:00–22:00. GitHub có thể chạy lịch chậm hoặc
-  tạm tắt lịch sau 60 ngày kho công khai không có hoạt động. Có thể chạy thủ công tại **Actions → Đánh thức API KovaNano → Run workflow**.
+- **Đánh thức trong giờ xưởng**: GitHub Actions gọi API lúc 04:00 rồi mỗi 10 phút từ 04:04 đến 23:54 hằng ngày theo
+  giờ Việt Nam. Khi người dùng quay lại tab, trang thử kết nối ngay nếu đang chờ máy chủ. GitHub có thể chạy
+  [lịch gọi API](../.github/workflows/keep-render-awake.yml) chậm hoặc tạm tắt lịch sau 60 ngày kho công khai không có
+  hoạt động. Có thể chạy thủ công tại **Actions → Đánh thức API KovaNano → Run workflow**.
 - **Supabase (gói Free)**: dự án không có hoạt động trong một thời gian dài (khoảng một tuần) có thể bị tạm dừng — mở lại ở
   Supabase Dashboard. Dữ liệu không mất.
 
