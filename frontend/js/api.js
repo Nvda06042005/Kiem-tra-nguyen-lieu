@@ -67,6 +67,7 @@
   const STARTUP_WAIT = 80_000;
   const STARTUP_PAUSE = 2_500;
   const READY_FOR = 60_000;
+  const KEEP_AWAKE_INTERVAL = 10 * 60_000;
 
   function statusMessage(status) {
     if (status === 401) return 'Phiên đăng nhập đã hết hạn — đăng nhập lại.';
@@ -427,6 +428,13 @@
     else if (state.phase === 'online' && resumeEvents) resumeEvents();
   }
 
+  function keepAwakeWhileVisible() {
+    if (document.hidden || navigator.onLine === false || state.phase !== 'online') return;
+    const hourInVietnam = (new Date().getUTCHours() + 7) % 24;
+    if (hourInVietnam < 4) return;
+    health().catch(() => { /* Kênh cập nhật sẽ tự kết nối lại nếu máy chủ mất phản hồi. */ });
+  }
+
   function init() {
     // Đăng nhập / đăng xuất ở tab khác của cùng trình duyệt → làm theo
     window.addEventListener('storage', (e) => {
@@ -442,6 +450,7 @@
     document.addEventListener('pointerdown', () => {
       if (state.phase === 'online' && state.live === 'down') resumeWhenActive();
     }, { passive: true });
+    if (BASE === KN.config.PRODUCTION_API) setInterval(keepAwakeWhileVisible, KEEP_AWAKE_INTERVAL);
     const connecting = connect();
     resumeWhenActive();
     return connecting;

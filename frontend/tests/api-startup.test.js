@@ -15,8 +15,10 @@ function browser(handle, savedToken) {
   const calls = [];
   const windowEvents = new Map();
   const documentEvents = new Map();
+  const intervals = new Map();
   const context = vm.createContext({
     AbortController, Date, setTimeout, clearTimeout, console,
+    setInterval: (fn, ms) => intervals.set(ms, fn),
     navigator: { onLine: true },
     document: { hidden: false, addEventListener: (event, fn) => documentEvents.set(event, fn) },
     addEventListener: (event, fn) => windowEvents.set(event, fn),
@@ -30,7 +32,7 @@ function browser(handle, savedToken) {
   });
   vm.runInContext('window = globalThis', context);
   vm.runInContext(script, context);
-  return { api: context.KN.api, calls, windowEvents, documentEvents };
+  return { api: context.KN.api, calls, windowEvents, documentEvents, intervals, page: context.document };
 }
 
 test('Mở form gọi máy chủ ngay, bỏ qua trang HTML khởi động rồi chỉ gửi đăng nhập một lần', async (t) => {
@@ -106,4 +108,26 @@ test('Thao tác lại trong tab gọi ngay kênh cập nhật đang chờ thử 
   } finally {
     stop();
   }
+});
+
+test('Tab đang hiển thị giữ Render thức trong giờ Việt Nam đã chọn', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-18T20:59:00Z') });
+  const { api, calls, intervals, page } = browser((route) => route === '/api/auth/me'
+    ? json(200, { user: { username: 'operator' } }) : json(200, { database: 'ok' }), 'saved');
+  await api.init();
+  const heartbeat = intervals.get(10 * 60_000);
+
+  heartbeat(); // 03:59 theo giờ Việt Nam
+  assert.deepEqual(calls, ['GET /api/auth/me']);
+  t.mock.timers.tick(60_000);
+  page.hidden = true;
+  heartbeat();
+  assert.deepEqual(calls, ['GET /api/auth/me']);
+  page.hidden = false;
+  heartbeat(); // 04:00 theo giờ Việt Nam
+  await flush();
+  assert.deepEqual(calls, ['GET /api/auth/me', 'GET /api/health']);
+  t.mock.timers.tick(20 * 60 * 60_000);
+  heartbeat(); // 00:00 ngày hôm sau
+  assert.deepEqual(calls, ['GET /api/auth/me', 'GET /api/health']);
 });

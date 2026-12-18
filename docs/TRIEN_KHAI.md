@@ -66,7 +66,8 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
   cho mọi dịch vụ Free** trong workspace (ví dụ `dong-a-api` của DATN). Hết giờ thì Render **tạm dừng mọi dịch vụ Free của
   workspace tới đầu tháng sau**.
 - **Đánh thức trong giờ xưởng**: GitHub Actions gọi API lúc 04:00 rồi mỗi 10 phút từ 04:04 đến 23:54 hằng ngày theo
-  giờ Việt Nam. Khi người dùng quay lại tab, trang thử kết nối ngay nếu đang chờ máy chủ. GitHub có thể chạy
+  giờ Việt Nam. Tab đã đăng nhập và đang hiển thị cũng gọi API mỗi 10 phút trong khung này. Khi người dùng quay lại
+  tab, trang thử kết nối ngay nếu đang chờ máy chủ. GitHub có thể chạy
   [lịch gọi API](../.github/workflows/keep-render-awake.yml) chậm hoặc tạm tắt lịch sau 60 ngày kho công khai không có
   hoạt động. Có thể chạy thủ công tại **Actions → Đánh thức API KovaNano → Run workflow**.
 - **Supabase (gói Free)**: dự án không có hoạt động trong một thời gian dài (khoảng một tuần) có thể bị tạm dừng — mở lại ở
