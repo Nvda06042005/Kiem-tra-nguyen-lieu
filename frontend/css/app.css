@@ -947,6 +947,7 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .toc-title { margin-bottom: 8px; }
 .toc ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .guide { display: flex; flex-direction: column; gap: 18px; max-width: 920px; }
+.guide > section { scroll-margin-top: 84px; } /* bấm mục lục: tiêu đề mục không bị thanh trên (dính đầu trang) che */
 .guide h2 { font-size: 18px; margin-bottom: 10px; }
 .guide h2:focus { outline: none; }
 .guide h3 { font-size: 15px; margin: 14px 0 6px; }
