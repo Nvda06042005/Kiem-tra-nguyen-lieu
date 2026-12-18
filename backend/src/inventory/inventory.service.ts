@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, UnprocessableEntityException } from '@nestjs/common';
 import { config } from '../config';
-import { DatabaseService, Q, UserRow } from '../database/database.service';
+import { DatabaseService, Statement, UserRow } from '../database/database.service';
 import { EventsService } from '../events/events.service';
 import { insertSql, Kind, KINDS, Row, rowProblem, TABLES } from './tables';
 
@@ -39,6 +39,8 @@ const DEVICE_SETTINGS = ['operator', 'theme', 'lastBackupAt', 'legacyDismissed',
 const MAX_EVENT_ROWS = 400;
 /** Giới hạn số dòng trong một lần ghi (khôi phục file sao lưu lớn vẫn nằm trong mức này) */
 const MAX_PLAN_ROWS = 200_000;
+/** Số thứ tự thay đổi mới nhất (mã lớn nhất trong nhật ký) */
+const VERSION_SQL = 'SELECT COALESCE(max(id), 0)::bigint AS v FROM public.kovanano_audit';
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -77,24 +79,19 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
     return run;
   }
 
-  private static async version(q: Q): Promise<number> {
-    const [{ v }] = await q<{ v: number }>('SELECT COALESCE(max(id), 0)::bigint AS v FROM public.kovanano_audit');
-    return v;
-  }
-
   async snapshot(): Promise<Snapshot> {
-    return this.db.tx(
-      null,
-      async (q) => {
-        const materials = await q(`SELECT ${TABLES.materials.select} FROM public.kovanano_materials ORDER BY id`);
-        const tanks = await q(`SELECT ${TABLES.tanks.select} FROM public.kovanano_tanks ORDER BY id`);
-        const tx = await q(`SELECT ${TABLES.tx.select} FROM public.kovanano_tx ORDER BY ts, created_ms, id`);
-        const [settings] = await q<{ data: Record<string, unknown> }>('SELECT data FROM public.kovanano_settings WHERE id = 1');
-        const version = await InventoryService.version(q);
-        return { version, settings: settings?.data ?? {}, materials, tanks, tx };
-      },
+    // Năm câu đọc cùng một ảnh dữ liệu, gửi MỘT lượt tới cơ sở dữ liệu (trước đây 7 lượt đi về)
+    const [materials, tanks, tx, [settings], [{ v }]] = await this.db.batch(
+      [
+        `SELECT ${TABLES.materials.select} FROM public.kovanano_materials ORDER BY id`,
+        `SELECT ${TABLES.tanks.select} FROM public.kovanano_tanks ORDER BY id`,
+        `SELECT ${TABLES.tx.select} FROM public.kovanano_tx ORDER BY ts, created_ms, id`,
+        'SELECT data FROM public.kovanano_settings WHERE id = 1',
+        VERSION_SQL,
+      ],
       { readOnly: true },
     );
+    return { version: v as number, settings: (settings?.data as Record<string, unknown> | undefined) ?? {}, materials, tanks, tx };
   }
 
   /** Kiểm tra hình dạng kế hoạch ghi và quyền của vai trò */
@@ -143,7 +140,7 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
   async apply(user: UserRow, body: unknown): Promise<Change> {
     const plan = this.parse(user, body);
     return this.serial(async () => {
-      const change = await this.db.tx(user.id, (q) => this.write(q, plan, user));
+      const change = await this.write(plan, user);
       this.knownVersion = Math.max(this.knownVersion, change.version);
       const size = KINDS.reduce((n, k) => n + change.rows[k].length + change.deleted[k].length, 0);
       if (size > MAX_EVENT_ROWS) this.events.broadcast('resync', { version: change.version, by: change.by });
@@ -152,54 +149,73 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
     });
   }
 
-  /** Thứ tự an toàn với khóa ngoại và mã không trùng: xóa trước (giao dịch → bồn → nguyên liệu), rồi thêm/sửa (nguyên liệu → bồn → giao dịch). */
-  private async write(q: Q, plan: Plan, user: UserRow): Promise<Change> {
+  /**
+   * Thứ tự an toàn với khóa ngoại và mã không trùng: xóa trước (giao dịch → bồn → nguyên liệu), rồi thêm/sửa (nguyên liệu → bồn →
+   * giao dịch). Tất cả trong một giao dịch; lần lưu thường ngày đi MỘT lượt tới cơ sở dữ liệu (xem DatabaseService.batch).
+   */
+  private async write(plan: Plan, user: UserRow): Promise<Change> {
     const rows: Record<Kind, Row[]> = { materials: [], tanks: [], tx: [] };
     const deleted: Record<Kind, string[]> = { materials: [], tanks: [], tx: [] };
-    const ids = (list: Array<{ id: string }>) => list.map((r) => r.id);
+    const steps: Array<{ statement: Statement; take?: (result: Row[]) => void }> = [];
+    const step = (statement: Statement, take?: (result: Row[]) => void): number => steps.push({ statement, take }) - 1;
+    const ids = (result: Row[]) => result.map((r) => r.id as string);
+    /** Câu lệnh với danh sách mã `list`: `among` là tập mã đó trong SQL */
+    const withIds = (list: string[], sql: (among: string) => string): Statement => ({ sql: (v) => sql(`(SELECT jsonb_array_elements_text(${v}))`), value: list });
 
-    if (plan.tx.delete.length) deleted.tx.push(...ids(await q<{ id: string }>('DELETE FROM public.kovanano_tx WHERE id = ANY($1::text[]) RETURNING id', [plan.tx.delete])));
+    if (plan.tx.delete.length) step(withIds(plan.tx.delete, (among) => `DELETE FROM public.kovanano_tx WHERE id IN ${among} RETURNING id`), (r) => deleted.tx.push(...ids(r)));
     if (plan.tanks.delete.length) {
       // giao dịch của bồn bị xóa cũng mất theo (khóa ngoại ON DELETE CASCADE): xóa trước để biết mã mà báo các máy
-      deleted.tx.push(...ids(await q<{ id: string }>('DELETE FROM public.kovanano_tx WHERE tank_id = ANY($1::text[]) RETURNING id', [plan.tanks.delete])));
-      deleted.tanks.push(...ids(await q<{ id: string }>('DELETE FROM public.kovanano_tanks WHERE id = ANY($1::text[]) RETURNING id', [plan.tanks.delete])));
+      step(withIds(plan.tanks.delete, (among) => `DELETE FROM public.kovanano_tx WHERE tank_id IN ${among} RETURNING id`), (r) => deleted.tx.push(...ids(r)));
+      step(withIds(plan.tanks.delete, (among) => `DELETE FROM public.kovanano_tanks WHERE id IN ${among} RETURNING id`), (r) => deleted.tanks.push(...ids(r)));
     }
-    let unlinked: string[] = [];
     if (plan.materials.delete.length) {
-      // bồn đang gán nguyên liệu bị xóa được bỏ gán (ON DELETE SET NULL): đọc lại để gửi bản mới
-      unlinked = ids(await q<{ id: string }>('SELECT id FROM public.kovanano_tanks WHERE material_id = ANY($1::text[])', [plan.materials.delete]));
-      deleted.materials.push(...ids(await q<{ id: string }>('DELETE FROM public.kovanano_materials WHERE id = ANY($1::text[]) RETURNING id', [plan.materials.delete])));
-    }
-
-    const put = async (kind: Kind, list: Row[], upsert: boolean) => {
-      if (list.length) rows[kind].push(...(await q(insertSql(TABLES[kind], upsert), [JSON.stringify(list)])));
-    };
-    await put('materials', [...plan.materials.insert, ...plan.materials.update], true);
-    await put('tanks', [...plan.tanks.insert, ...plan.tanks.update], true);
-    await put('tx', plan.tx.insert, false);
-    await put('tx', plan.tx.update, true);
-
-    const written = new Set(rows.tanks.map((r) => r.id as string));
-    unlinked = unlinked.filter((id) => !written.has(id));
-    if (unlinked.length) rows.tanks.push(...(await q(`SELECT ${TABLES.tanks.select} FROM public.kovanano_tanks WHERE id = ANY($1::text[])`, [unlinked])));
-
-    let settings: Record<string, unknown> | undefined;
-    if (plan.settings) {
-      const [row] = await q<{ data: Record<string, unknown> }>(
-        `INSERT INTO public.kovanano_settings (id, data) VALUES (1, $1::jsonb)
-         ON CONFLICT (id) DO UPDATE SET data = excluded.data RETURNING data`,
-        [JSON.stringify(plan.settings)],
+      // bồn đang gán nguyên liệu bị xóa được bỏ gán (ON DELETE SET NULL): nhớ mã các bồn đó trong giao dịch để cuối cùng đọc lại bản mới
+      step(
+        withIds(
+          plan.materials.delete,
+          (among) => `SELECT set_config('kovanano.unlinked', COALESCE((SELECT json_agg(id) FROM public.kovanano_tanks WHERE material_id IN ${among}), '[]')::text, true)`,
+        ),
       );
-      settings = row.data;
+      step(withIds(plan.materials.delete, (among) => `DELETE FROM public.kovanano_materials WHERE id IN ${among} RETURNING id`), (r) => deleted.materials.push(...ids(r)));
     }
-    const version = await InventoryService.version(q);
+
+    const put = (kind: Kind, list: Row[], upsert: boolean) => {
+      if (list.length) step({ sql: (v) => insertSql(TABLES[kind], upsert, v), value: list }, (r) => rows[kind].push(...r));
+    };
+    put('materials', [...plan.materials.insert, ...plan.materials.update], true);
+    put('tanks', [...plan.tanks.insert, ...plan.tanks.update], true);
+    put('tx', plan.tx.insert, false);
+    put('tx', plan.tx.update, true);
+
+    if (plan.materials.delete.length) {
+      step(
+        `SELECT ${TABLES.tanks.select} FROM public.kovanano_tanks WHERE id IN (SELECT jsonb_array_elements_text(current_setting('kovanano.unlinked')::jsonb))`,
+        (r) => {
+          const written = new Set(ids(rows.tanks));
+          rows.tanks.push(...r.filter((t) => !written.has(t.id as string)));
+        },
+      );
+    }
+    const settingsAt = plan.settings
+      ? step({ sql: (v) => `INSERT INTO public.kovanano_settings (id, data) VALUES (1, ${v}) ON CONFLICT (id) DO UPDATE SET data = excluded.data RETURNING data`, value: plan.settings })
+      : -1;
+    // số thứ tự mới: nhật ký do trigger ghi trong chính giao dịch này
+    const versionAt = step(VERSION_SQL);
+
+    const results = await this.db.batch(
+      steps.map((s) => s.statement),
+      { actorId: user.id },
+    );
+    steps.forEach((s, i) => s.take?.(results[i]));
+    const settings = settingsAt >= 0 ? (results[settingsAt][0].data as Record<string, unknown>) : undefined;
+    const version = results[versionAt][0].v as number;
     return { version, by: { id: user.id, name: user.full_name || user.username }, rows, deleted, ...(settings ? { settings } : {}) };
   }
 
   /** Thay đổi làm ngoài API (SQL Editor, quay dữ liệu về thời điểm trước): báo các máy đang mở tải lại toàn bộ */
   private async checkExternal(): Promise<void> {
     if (!this.db.ready || !this.events.count) return;
-    const [{ v }] = await this.db.query<{ v: number }>('SELECT COALESCE(max(id), 0)::bigint AS v FROM public.kovanano_audit');
+    const [{ v }] = await this.db.query<{ v: number }>(VERSION_SQL);
     if (this.knownVersion < 0) {
       this.knownVersion = v;
       return;
@@ -213,7 +229,7 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
 
   /** Số thứ tự hiện tại (máy vừa kết nối kênh cập nhật dùng để biết có lỡ thay đổi nào không) */
   async currentVersion(): Promise<number> {
-    const [{ v }] = await this.db.query<{ v: number }>('SELECT COALESCE(max(id), 0)::bigint AS v FROM public.kovanano_audit');
+    const [{ v }] = await this.db.query<{ v: number }>(VERSION_SQL);
     if (this.knownVersion < 0) this.knownVersion = v;
     return v;
   }

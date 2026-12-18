@@ -21,7 +21,7 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/api.js` | Đăng nhập, gọi API (tự thử lại khi máy chủ đang khởi động), kênh cập nhật tức thì. |
 | `frontend/js/store.js` | Số liệu đang mở trên trang: đọc từ máy chủ, ghi qua máy chủ, nhận thay đổi của máy khác. |
 | `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày, dự báo (chạy trên trình duyệt). |
-| `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: không có WebGL2 thì không hiện, máy vẽ bằng CPU hoặc bật giảm chuyển động thì đứng yên. |
+| `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: ánh sơn chạy khoảng 2,6 giây khi mở trang và một lúc khi rê chuột qua thanh trên, rồi chậm dần và đứng yên (không vẽ khung hình nào khi đứng yên). Không có WebGL2 thì không hiện; máy vẽ bằng CPU hoặc bật giảm chuyển động thì luôn đứng yên. |
 | `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. |
 | `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20 m³, tote, phuy. Loại bồn lưu ở trường `models` (danh sách, tối đa 2 bồn cho một mã) trong cột `extra` của `kovanano_tanks`, không cần cột mới; chỉ để hiển thị, thể tích vẫn tính theo kích thước hoặc barem. |
 | `frontend/js/pages/` | Từng trang: Tổng quan (chỉ số, cảnh báo, tiêu thụ; hình từng bồn chỉ ở Giám sát), Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. |
@@ -41,7 +41,8 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 3. **Theo dõi**: trang mở kênh `GET /api/events` (Server-Sent Events). Mỗi lần có máy ghi dữ liệu, máy chủ gửi sự kiện
    `change` kèm các dòng vừa đổi → mọi máy đang mở cập nhật ngay, không cần tải lại.
 4. **Ghi**: trang tính sẵn thay đổi (thêm/sửa/xóa) rồi gửi `POST /api/data/apply`. Máy chủ ghi tất cả trong **một transaction**
-   (lỗi một dòng thì không ghi dòng nào), ghi rõ người thực hiện, trả lại các dòng đã lưu.
+   (lỗi một dòng thì không ghi dòng nào), ghi rõ người thực hiện, trả lại các dòng đã lưu. Cả transaction gửi tới cơ sở dữ
+   liệu trong một lượt (xem mục Tốc độ).
 5. **Sửa ngoài API** (SQL Editor, quay dữ liệu về thời điểm trước): máy chủ kiểm tra nhật ký mỗi ~15 giây; thấy thay đổi
    thì báo các máy tải lại toàn bộ (`resync`).
 
@@ -63,7 +64,9 @@ quản trị viên gọi được) để dùng sau nếu cần.
 - Mật khẩu chỉ lưu bản băm bcrypt. Tài khoản đang dùng mật khẩu tạm (tạo qua API hoặc đặt lại bằng SQL) phải đặt mật khẩu riêng ở lần đăng nhập đầu.
 - Sai mật khẩu 5 lần liên tiếp → tên đăng nhập đó bị chặn 15 phút (khởi động lại máy chủ thì hết chặn).
 - Đổi mật khẩu, bị đặt lại mật khẩu, bị khóa, bị xóa, "Đăng xuất trên mọi thiết bị" → mọi phiên cũ mất hiệu lực ngay;
-  trang đang mở của người đó tự về màn hình đăng nhập kèm lý do.
+  trang đang mở của người đó tự về màn hình đăng nhập kèm lý do. Máy chủ nhớ kết quả kiểm tra phiên 30 giây (đỡ một lượt hỏi
+  cơ sở dữ liệu ở mỗi yêu cầu); thay đổi qua API xóa bản nhớ ngay, còn sửa thẳng bảng `kovanano_users` bằng SQL thì có hiệu
+  lực sau tối đa 30 giây.
 - Máy chủ kiểm tra quyền ở từng yêu cầu; việc ẩn nút trên giao diện chỉ để dễ dùng.
 - Tài khoản quản trị đầu tiên do máy chủ tạo khi chưa có quản trị viên nào đang hoạt động: tên `ADMIN_USERNAME` (`KOVANL`),
   mật khẩu `ADMIN_PASSWORD` đặt trên Render, dùng luôn (không bắt đổi).
@@ -84,6 +87,34 @@ quản trị viên gọi được) để dùng sau nếu cần.
 
 RLS bật trên mọi bảng và không có chính sách nào; vai trò `anon` / `authenticated` của Supabase không có quyền gì,
 nên khóa công khai của Supabase không đọc/ghi được dữ liệu. Chỉ máy chủ API (kết nối bằng `DATABASE_URL`) truy cập.
+
+## Tốc độ
+
+- **Máy chủ API và cơ sở dữ liệu ở xa nhau**: Render chạy ở Singapore, còn dự án Supabase hiện ở London (`eu-west-2`).
+  Mỗi lượt đi về giữa hai nơi mất khoảng 170 ms, nên máy chủ gom việc để mỗi yêu cầu chỉ tốn **một lượt**:
+  - `GET /api/data` đọc 5 bảng trong một giao dịch chỉ đọc, gửi một lần. Trước đây mất 8 lượt.
+  - `POST /api/data/apply` gửi cả kế hoạch ghi (BEGIN, người thực hiện, xóa/thêm/sửa, số thứ tự, COMMIT) trong một chuỗi
+    lệnh. Trước đây mất 6 lượt trở lên.
+    - Giá trị được chèn bằng `sqlText` trong `database.service.ts`. Hàm này làm giống hệt `escapeLiteral` của node-postgres,
+      và có bài kiểm thử so sánh hai hàm.
+    - Cách này chỉ dùng khi dữ liệu gửi lên không quá 256 KB, tức các lần lưu thường ngày. Dữ liệu lớn hơn (khôi phục file
+      sao lưu, nhập nhiều dòng) vẫn gửi từng câu kèm tham số.
+  - Kết quả kiểm tra phiên được nhớ 30 giây.
+  - Kết nối tới Supabase được giữ 10 phút khi rảnh, vì mở kết nối mới tốn thêm vài lượt cho TCP, TLS và xác thực.
+- **Muốn nhanh hơn nữa**: đặt cơ sở dữ liệu cùng vùng với Render, tức tạo dự án Supabase ở Southeast Asia (Singapore).
+  Supabase không đổi được vùng của dự án đã tạo. Muốn chuyển thì làm theo các bước:
+  1. Tải file sao lưu trong trang.
+  2. Tạo dự án mới ở Singapore.
+  3. Đổi `DATABASE_URL` trên Render. Máy chủ tự tạo bảng và tài khoản `KOVANL`.
+  4. Đăng nhập và khôi phục file sao lưu.
+
+  Nhật ký thay đổi cũ không chuyển theo.
+- **Giao diện**:
+  - Dải sơn bóng chỉ chạy vài giây rồi đứng yên.
+  - Thanh trên không dùng hiệu ứng làm mờ nền (`backdrop-filter`), vì hiệu ứng này phải vẽ lại ở mỗi khung hình khi cuộn.
+  - Trang luôn chừa chỗ thanh cuộn (`scrollbar-gutter: stable`), để chuyển trang không làm đổi bề ngang và không phải dựng
+    lại dải sơn.
+  - Không có hiệu ứng lặp vô hạn. Chấm "Trực tuyến" ở trang Giám sát chỉ nhấp nháy hai lần khi có số liệu mới.
 
 ## Vì sao như vậy
 

@@ -4,7 +4,8 @@
 Dữ liệu gửi/nhận là JSON (UTF-8). Lỗi trả dạng `{ "detail": "Lý do bằng tiếng Việt" }` (có thể kèm `code`).
 
 Đăng nhập xong, gửi token ở header `Authorization: Bearer <token>`. Token giữ 30 ngày (`TOKEN_TTL_HOURS`) và mất hiệu lực
-ngay khi người đó đổi mật khẩu, bị đặt lại mật khẩu, bị khóa/xóa hoặc chọn đăng xuất mọi nơi.
+ngay khi người đó đổi mật khẩu, bị đặt lại mật khẩu, bị khóa/xóa hoặc chọn đăng xuất mọi nơi. Sửa thẳng bảng
+`kovanano_users` bằng SQL thì có hiệu lực sau tối đa 30 giây, vì máy chủ nhớ kết quả kiểm tra phiên trong 30 giây.
 
 | Mã | Nghĩa |
 |---|---|

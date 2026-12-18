@@ -107,6 +107,22 @@ describeDb('dữ liệu kho: đọc toàn bộ và ghi kế hoạch thay đổi'
     expect(delMat.body.rows.tanks[0]).toMatchObject({ id: 't201', material_id: null });
   });
 
+  it('dấu nháy, gạch chéo ngược, dấu ; và mã lạ được ghi rồi đọc lại nguyên vẹn (giá trị chèn thẳng vào câu lệnh gửi một lượt)', async () => {
+    const tricky = "O'Brien \\ \\' ''; DROP TABLE public.kovanano_tx; -- $1 $$ E'x' \"nháy kép\"\nxuống dòng ✓";
+    const before = (await call(s.base, 'GET', '/api/data', undefined, viewer.token)).body;
+    const r = await call(s.base, 'POST', '/api/data/apply', plan({
+      materials: { insert: [rows.material("m'q", 'NLQ', { name: tricky, note: tricky, extra: { ghi_chu: tricky } })] },
+      tx: { insert: [rows.tx("q'1", 't101', { note: tricky, operator: tricky, input: { text: tricky } })], delete: ["x'); DELETE FROM public.kovanano_tx; --"] },
+    }), op.token);
+    expect(r.status).toBe(200);
+    expect(r.body.deleted.tx).toEqual([]);
+    expect(r.body.rows.tx[0]).toMatchObject({ id: "q'1", note: tricky, operator: tricky, input: { text: tricky } });
+    const after = (await call(s.base, 'GET', '/api/data', undefined, viewer.token)).body;
+    expect(after.tx).toHaveLength(before.tx.length + 1);
+    expect(after.materials.find((m: { id: string }) => m.id === "m'q")).toMatchObject({ name: tricky, note: tricky, extra: { ghi_chu: tricky } });
+    expect(after.tx.find((x: { id: string }) => x.id === "q'1")).toMatchObject({ note: tricky, operator: tricky });
+  });
+
   it('khôi phục file sao lưu lớn (> 100 KB) trong một lần ghi: xóa toàn bộ rồi thêm lại', async () => {
     const snap = (await call(s.base, 'GET', '/api/data', undefined, admin)).body;
     const tx = Array.from({ length: 1500 }, (_, i) => rows.tx(`r${i}`, 't101', { created_ms: 1765846800000 + i, note: 'Khôi phục '.repeat(5) }));

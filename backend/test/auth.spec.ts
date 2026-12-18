@@ -81,6 +81,17 @@ describeDb('đăng nhập và phiên làm việc', () => {
     expect((await call(s.base, 'GET', '/api/auth/me', undefined, second.body.token)).status).toBe(401);
   });
 
+  it('đổi vai trò, khóa tài khoản qua API có hiệu lực ngay cả khi phiên vừa được kiểm tra (máy chủ nhớ phiên 30 giây)', async () => {
+    const admin = await adminToken(s.base);
+    const u = await makeUser(s.base, admin, 'nho.phien', 'operator');
+    expect((await call(s.base, 'GET', '/api/data', undefined, u.token)).status).toBe(200);
+    expect((await call(s.base, 'POST', '/api/data/apply', { tx: { insert: [] } }, u.token)).status).toBe(200);
+    expect((await call(s.base, 'PATCH', `/api/users/${u.id}`, { role: 'viewer' }, admin)).status).toBe(200);
+    expect((await call(s.base, 'POST', '/api/data/apply', { tx: { insert: [] } }, u.token)).status).toBe(403);
+    expect((await call(s.base, 'PATCH', `/api/users/${u.id}`, { is_active: false }, admin)).status).toBe(200);
+    expect((await call(s.base, 'GET', '/api/auth/me', undefined, u.token)).status).toBe(401);
+  });
+
   it('token giả, hết hạn hoặc của tài khoản bị khóa đều bị từ chối', async () => {
     const admin = await adminToken(s.base);
     const u = await makeUser(s.base, admin, 'tam.thoi', 'viewer');

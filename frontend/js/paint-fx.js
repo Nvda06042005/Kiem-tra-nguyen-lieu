@@ -5,8 +5,9 @@
  * Copyright (c) 2026 David Haz. MIT + Commons Clause — xem third-party/react-bits/LICENSE.md.
  * Thay đổi so với bản gốc: thêm chế độ "sơn màu" (giữ màu từng lớp, vệt bóng chạy trên mặt sơn thay vì màu kim loại);
  * vẽ nhiều lớp (mỗi lớp một mặt nạ, một màu) chồng nhau trong một canvas; giới hạn kích thước khi tính bề mặt sơn;
- * tối đa 30 khung/giây, dừng khi ẩn tab hoặc canvas bị ẩn; bật "giảm chuyển động" hoặc máy vẽ bằng CPU (không có card
- * đồ họa) thì chỉ vẽ một khung tĩnh.
+ * vệt bóng chỉ chạy một lúc (khi mở trang, khi rê chuột qua) rồi chậm dần và đứng yên — đứng yên thì không vẽ lại khung
+ * nào, không tốn CPU/card đồ họa, không làm giật khi cuộn trang; tối đa 30 khung/giây, dừng khi ẩn tab hoặc canvas bị ẩn;
+ * bật "giảm chuyển động" hoặc máy vẽ bằng CPU (không có card đồ họa) thì chỉ vẽ một khung tĩnh.
  * Chỉ để trang trí: máy không có WebGL2 thì không hiện gì.
  */
 (function () {
@@ -306,11 +307,14 @@ void main() {
   const WORKING_SIZE = 512;
   const WORK_PIXELS = 260000; // giới hạn để tính bề mặt sơn không làm khựng trang (vài chục mili giây)
 
-  /** Mặt nạ (canvas, phần có màu là hình) → ảnh dữ liệu cho shader: R = độ sâu, G = độ phủ. */
-  function processShape(source) {
+  /**
+   * Mặt nạ (canvas, phần có màu là hình) → ảnh dữ liệu cho shader: R = độ sâu, G = độ phủ.
+   * workPixels: số điểm tối đa khi giải độ sâu (độ sâu là mặt cong mượt nên tính thưa rồi phóng lên vẫn đẹp).
+   */
+  function processShape(source, workPixels = WORK_PIXELS) {
     const width = source.width;
     const height = source.height;
-    const fit = Math.min(WORKING_SIZE / Math.min(width, height), Math.sqrt(WORK_PIXELS / (width * height)));
+    const fit = Math.min(WORKING_SIZE / Math.min(width, height), Math.sqrt(workPixels / (width * height)));
     const workW = Math.max(2, Math.round(width * fit));
     const workH = Math.max(2, Math.round(height * fit));
 
@@ -368,6 +372,11 @@ void main() {
     gl.deleteShader(shader);
     return null;
   }
+
+  // Vệt bóng chạy: lúc mới hiện (INTRO_MS), mỗi lần rê chuột qua (thêm NUDGE_MS), chậm dần trong GLIDE_MS cuối
+  const INTRO_MS = 2600;
+  const NUDGE_MS = 1400;
+  const GLIDE_MS = 900;
 
   const DEFAULTS = {
     density: 1.8, softness: 0.4, dispersion: 0.02, distortion: 0.05, edgeBend: 0.5,
@@ -427,10 +436,13 @@ void main() {
       visible: document.visibilityState === 'visible', inView: true,
       layers: [], // { texture, tint: [r,g,b,a], aspect }
       tiltX: 0, tiltY: 0, velocityX: 0, velocityY: 0, targetX: 0, targetY: 0,
+      until: 0, // vệt bóng chạy tới thời điểm này (performance.now) rồi chậm dần, đứng yên
+      box: null, // vị trí canvas, đo lại khi chuột đi vào hoặc đổi cỡ (không đo ở mỗi lần rê chuột)
     };
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
+      st.box = null;
       const ratio = clamp(window.devicePixelRatio || 1, 1, 2); // màn hình thường vẽ 1x, màn hình nét vẽ tối đa 2x
       const width = Math.max(1, Math.round(rect.width * ratio));
       const height = Math.max(1, Math.round(rect.height * ratio));
@@ -478,9 +490,11 @@ void main() {
       if (st.last && now - st.last < 1000 / 30) { st.raf = requestAnimationFrame(frame); return; }
       const dt = st.last ? Math.min(0.05, (now - st.last) / 1000) : 1 / 60;
       st.last = now;
-      const moving = !reduced() && !softwareGl && s.speed !== 0 && st.layers.length > 0;
-      if (moving) st.time += dt * s.speed;
-      let busy = moving;
+      const canMove = !reduced() && !softwareGl && s.speed !== 0 && st.layers.length > 0;
+      // Chậm dần trong GLIDE_MS cuối rồi đứng yên: hết thời gian chạy thì không xin khung hình nào nữa
+      const glide = canMove ? clamp((st.until - now) / GLIDE_MS, 0, 1) : 0;
+      if (glide > 0) st.time += dt * s.speed * glide * (2 - glide);
+      let busy = glide > 0;
       const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
       const h = dt / steps;
       for (let i = 0; i < steps; i++) {
@@ -500,14 +514,22 @@ void main() {
       if (!st.raf && st.alive && st.visible) st.raf = requestAnimationFrame(frame);
     }
 
+    /** Cho vệt bóng chạy thêm ms mili giây (tính từ bây giờ). */
+    function kick(ms) {
+      st.until = Math.max(st.until, performance.now() + ms);
+      wake();
+    }
+
     const pointerTarget = s.pointerTarget || canvas.parentElement || canvas;
     const onMove = (event) => {
-      const rect = canvas.getBoundingClientRect();
+      const rect = st.box || (st.box = canvas.getBoundingClientRect());
       if (!rect.width || !rect.height) return;
       st.targetX = clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1.2, 1.2);
       st.targetY = clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1.2, 1.2);
-      wake();
+      if (event.pointerType === 'mouse') kick(NUDGE_MS); // chạm màn hình cảm ứng thì chỉ nghiêng, không chạy lại
+      else wake();
     };
+    const onEnter = () => { st.box = null; };
     const onLeave = () => { st.targetX = 0; st.targetY = 0; wake(); };
     const onVisibility = () => {
       st.visible = document.visibilityState === 'visible' && st.inView;
@@ -521,7 +543,12 @@ void main() {
       if (s.onLost) s.onLost();
     };
     const onMotion = () => { st.last = 0; draw(); wake(); };
-    const resizeObserver = new ResizeObserver(() => { resize(); draw(); });
+    // Đổi cỡ: cấp lại bộ đệm vẽ tốn vài chục ms → đợi kéo xong (trong lúc kéo trình duyệt tự co giãn khung cũ)
+    let resizeTimer = 0;
+    const resizeObserver = new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (st.alive) { resize(); draw(); } }, 150);
+    });
     resizeObserver.observe(canvas);
     // Canvas bị ẩn (trang đăng nhập, màn hình treo tường) hoặc ra khỏi khung nhìn thì dừng vẽ
     const seen = window.IntersectionObserver ? new IntersectionObserver((entries) => {
@@ -531,6 +558,7 @@ void main() {
     if (seen) seen.observe(canvas);
     document.addEventListener('visibilitychange', onVisibility);
     canvas.addEventListener('webglcontextlost', onLost);
+    pointerTarget.addEventListener('pointerenter', onEnter);
     pointerTarget.addEventListener('pointermove', onMove);
     pointerTarget.addEventListener('pointerleave', onLeave);
     if (reduceQuery && reduceQuery.addEventListener) reduceQuery.addEventListener('change', onMotion);
@@ -544,12 +572,15 @@ void main() {
     draw();
 
     return {
-      /** layers: [{ mask: canvas (phần có màu = hình), tint: màu CSS }] — vẽ theo thứ tự, lớp sau đè lớp trước. */
-      setLayers(layers) {
+      /**
+       * layers: [{ mask: canvas (phần có màu = hình), tint: màu CSS }] — vẽ theo thứ tự, lớp sau đè lớp trước.
+       * workPixels: giới hạn số điểm khi tính độ sâu mỗi lớp (xem processShape).
+       */
+      setLayers(layers, workPixels) {
         if (!st.alive) return;
         dropLayers();
         for (const layer of layers) {
-          const data = processShape(layer.mask);
+          const data = processShape(layer.mask, workPixels);
           const texture = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, texture);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data);
@@ -562,7 +593,7 @@ void main() {
         }
         resize();
         draw();
-        wake();
+        kick(INTRO_MS);
       },
       /** Đổi màu các lớp mà không tính lại hình (đổi giao diện sáng/tối). */
       setTints(tints) {
@@ -575,10 +606,12 @@ void main() {
       destroy() {
         st.alive = false;
         cancelAnimationFrame(st.raf);
+        clearTimeout(resizeTimer);
         resizeObserver.disconnect();
         if (seen) seen.disconnect();
         document.removeEventListener('visibilitychange', onVisibility);
         canvas.removeEventListener('webglcontextlost', onLost);
+        pointerTarget.removeEventListener('pointerenter', onEnter);
         pointerTarget.removeEventListener('pointermove', onMove);
         pointerTarget.removeEventListener('pointerleave', onLeave);
         if (reduceQuery && reduceQuery.removeEventListener) reduceQuery.removeEventListener('change', onMotion);
@@ -670,7 +703,9 @@ void main() {
       if (!W || !H) return;
       if (size === W + 'x' + H) return;
       size = W + 'x' + H;
-      fx.setLayers(BAND.map((r) => ({ tint: r.color, mask: ribbonMask(W, H, 2, r) })));
+      // Mặt nạ theo độ nét màn hình (tối đa 1,5×), độ sâu tính trên ~90 nghìn điểm: dựng lại chỉ còn vài chục ms
+      const ratio = clamp(window.devicePixelRatio || 1, 1, 1.5);
+      fx.setLayers(BAND.map((r) => ({ tint: r.color, mask: ribbonMask(W, H, ratio, r) })), 90000);
       canvas.classList.add('is-ready');
     }
     sizer.observe(canvas);

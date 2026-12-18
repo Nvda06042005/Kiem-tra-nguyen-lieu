@@ -404,6 +404,7 @@
     if (u && !AUTH.has(cs.phase)) root.dataset.role = u.role;
     else delete root.dataset.role;
     appEl.classList.toggle('is-auth', AUTH.has(cs.phase));
+    root.classList.toggle('is-auth', AUTH.has(cs.phase)); // màn hình đăng nhập: không chừa chỗ thanh cuộn (nền sơn tràn sát mép)
     const foot = appEl.querySelector('[data-slot="user"]');
     if (!foot) return;
     foot.innerHTML = u ? String(html`

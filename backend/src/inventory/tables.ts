@@ -149,13 +149,14 @@ export function rowProblem(spec: TableSpec, row: unknown, index: number): string
 }
 
 /**
- * INSERT nhiều dòng một lần từ mảng JSON ($1): jsonb_to_recordset đổi từng phần tử thành bản ghi theo kiểu cột.
+ * INSERT nhiều dòng một lần từ mảng JSON `source` (biểu thức jsonb: $1::jsonb hoặc giá trị chèn sẵn, xem DatabaseService.batch):
+ * jsonb_to_recordset đổi từng phần tử thành bản ghi theo kiểu cột.
  * `upsert`: trùng id thì cập nhật (máy khác vừa sửa/xóa thì bản ghi của người lưu sau được giữ).
  */
-export function insertSql(spec: TableSpec, upsert: boolean): string {
+export function insertSql(spec: TableSpec, upsert: boolean, source = '$1::jsonb'): string {
   const names = Object.keys(spec.columns);
   const record = names.map((n) => `${n} ${spec.columns[n].type}`).join(', ');
   const values = names.map((n) => (spec.columns[n].fallback ? `COALESCE(r.${n}, ${spec.columns[n].fallback})` : `r.${n}`)).join(', ');
   const conflict = upsert ? ` ON CONFLICT (id) DO UPDATE SET ${names.filter((n) => n !== 'id').map((n) => `${n} = excluded.${n}`).join(', ')}` : '';
-  return `INSERT INTO public.${spec.table} (${names.join(', ')}) SELECT ${values} FROM jsonb_to_recordset($1::jsonb) AS r(${record})${conflict} RETURNING ${spec.select}`;
+  return `INSERT INTO public.${spec.table} (${names.join(', ')}) SELECT ${values} FROM jsonb_to_recordset(${source}) AS r(${record})${conflict} RETURNING ${spec.select}`;
 }

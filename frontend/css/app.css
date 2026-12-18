@@ -163,7 +163,10 @@
 /* ============================== Nền tảng ============================== */
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* scrollbar-gutter: luôn chừa chỗ thanh cuộn → chuyển giữa trang ngắn và trang dài không làm bề ngang trang đổi
+   (nội dung không nhảy ngang, dải sơn ở thanh trên không phải dựng lại) */
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+html.is-auth, html.kiosk { scrollbar-gutter: auto; } /* đăng nhập, TV xưởng: không chuyển trang, để nền tràn sát mép */
 body {
   margin: 0;
   font-family: var(--font);
@@ -715,7 +718,9 @@ th.num .sort { justify-content: flex-end; width: 100%; }
 .hmi-btn[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .hmi-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12.5px; font-weight: 600; padding: 0 6px; white-space: nowrap; }
 .hmi-live .sync-dot { background: var(--text-3); }
-.hmi-live.is-live .sync-dot { background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); animation: pulse 2s ease-in-out infinite; }
+/* Chấm "Trực tuyến" đứng yên (nhấp nháy mãi bắt máy vẽ lại 60 lần/giây suốt ngày trên TV xưởng); monitor.js cho nó nháy
+   2 lần mỗi khi có số liệu mới */
+.hmi-live.is-live .sync-dot { background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
 .hmi-live.is-down .sync-dot { background: var(--warning); }
 .hmi-stage { position: relative; flex: 1; padding: 18px; min-height: 360px; background: var(--bg); }
 .hmi-stage:focus-visible { outline-offset: -3px; }
@@ -957,10 +962,10 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
   width: min(420px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 28px 28px 24px; border-radius: 20px;
   box-shadow: 0 1px 2px rgba(21, 18, 19, .06), 0 24px 60px rgba(21, 18, 19, .14);
 }
-/* Kính mờ cho thanh trên, thẻ đăng nhập và ô người dùng ở thanh bên: chỉ bật khi trình duyệt hiểu color-mix
-   (máy cũ giữ nền trắng đặc, chữ vẫn rõ) */
+/* Kính mờ cho thẻ đăng nhập và ô người dùng ở thanh bên: chỉ bật khi trình duyệt hiểu color-mix (máy cũ giữ nền trắng
+   đặc, chữ vẫn rõ). Thanh trên giữ nền trắng đặc: nội dung cuộn ngay dưới nó, kính mờ ở đó bắt máy làm mờ lại mỗi khung
+   hình khi cuộn (giật trên máy yếu). */
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
-  .topbar { background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: saturate(1.4) blur(16px); }
   .sidebar-foot { background: color-mix(in srgb, var(--nav-bg) 84%, transparent); backdrop-filter: blur(14px) saturate(1.3); }
   .auth-card {
     background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(18px) saturate(1.3);

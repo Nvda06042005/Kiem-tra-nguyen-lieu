@@ -71,18 +71,30 @@
     });
   }
 
-  function live(root) {
+  const reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+  /** Trạng thái kết nối + giờ. Chỉ viết lại khi trạng thái hoặc phút đổi; beat: có số liệu mới → chấm xanh nháy 2 lần. */
+  function live(root, beat) {
     const el = root.querySelector('[data-slot="live"]');
     if (!el) return;
     const cs = KN.api.state;
     let cls = ' is-down', text = cs.live === 'connecting' ? 'Đang kết nối…' : 'Mất kết nối';
     if (cs.live === 'live') { cls = ' is-live'; text = 'Trực tuyến'; }
     const d = new Date();
-    el.className = 'hmi-live' + cls;
-    el.innerHTML = String(html`<span class="sync-dot" aria-hidden="true"></span><span>${text}</span><span aria-hidden="true">·</span><time datetime="${d.toISOString()}">${KN.ui.pad(d.getHours())}:${KN.ui.pad(d.getMinutes())}</time>`);
+    const hm = `${KN.ui.pad(d.getHours())}:${KN.ui.pad(d.getMinutes())}`;
+    const key = cls + text + hm;
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      el.className = 'hmi-live' + cls;
+      el.innerHTML = String(html`<span class="sync-dot" aria-hidden="true"></span><span>${text}</span><span aria-hidden="true">·</span><time datetime="${d.toISOString()}">${hm}</time>`);
+    }
+    const dot = el.querySelector('.sync-dot');
+    if (beat && cs.live === 'live' && dot && dot.animate && !(reduceMotion && reduceMotion.matches)) {
+      dot.animate([{ opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }], { duration: 1100, iterations: 2, easing: 'ease-in-out' });
+    }
   }
 
-  function draw(root) {
+  function draw(root, beat) {
     const now = Date.now();
     const list = areas();
     if (!list.some((a) => a.key === state.area)) state.area = 'all';
@@ -98,7 +110,7 @@
     root.querySelector('[data-slot="legend"]').innerHTML = String(html`${legend(ms)}`);
     const d = new Date(now);
     root.querySelector('[data-slot="stamp"]').textContent = `Số liệu lúc ${KN.ui.pad(d.getHours())}:${KN.ui.pad(d.getMinutes())}:${KN.ui.pad(d.getSeconds())} · tự cập nhật khi có thay đổi`;
-    live(root);
+    live(root, beat);
   }
 
   function select(root, key, focus) {
@@ -207,7 +219,7 @@
       setCycle(root);
       draw(root);
     },
-    update(root) { draw(root); },
+    update(root) { draw(root, true); },
     unmount() {
       clearInterval(this._clock);
       clearInterval(cycleTimer);

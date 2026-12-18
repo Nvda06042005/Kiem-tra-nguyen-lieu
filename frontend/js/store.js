@@ -299,11 +299,15 @@
     return { per, total };
   }
 
-  /** Ngày (khoá) của giao dịch sớm nhất. */
+  /** Ngày (khoá) của giao dịch sớm nhất. Cache theo phiên bản dữ liệu và hàm tính ngày (giờ bắt đầu ngày sản xuất). */
+  let firstKeyCache = { ver: -1, kf: null, key: null };
   function firstKey() {
+    const kf = keyOf();
+    if (firstKeyCache.ver === version && firstKeyCache.kf === kf) return firstKeyCache.key;
     let min = Infinity;
     for (const x of S.tx) { const t = Date.parse(x.ts); if (t < min) min = t; }
-    return Number.isFinite(min) ? keyOf()(min) : null;
+    firstKeyCache = { ver: version, kf, key: Number.isFinite(min) ? kf(min) : null };
+    return firstKeyCache.key;
   }
 
   /** Chỉ số tổng hợp của 1 bồn (có cache). */

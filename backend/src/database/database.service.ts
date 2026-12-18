@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
-import { Pool, types } from 'pg';
+import { Pool, QueryResult, types } from 'pg';
 import { hashPassword, passwordProblem } from '../auth/passwords';
 import { config } from '../config';
 import { applyMigrations, checkConnection, explainConnectionError, pgConfig } from './migrator';
@@ -27,8 +27,25 @@ export interface UserRow {
 
 export const USER_COLUMNS = 'id, username, full_name, role, password_hash, must_change_password, is_active, token_version, created_at, updated_at, last_login_at';
 
-/** Truy vấn trong một giao dịch */
-export type Q = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>;
+/**
+ * Chuỗi chữ để chèn thẳng vào câu SQL. Cách làm giống hệt escapeLiteral của node-postgres: nhân đôi ' và \, có \ thì viết
+ * dạng E'…'. Bài kiểm thử so kết quả với escapeLiteral. Viết lại vì escapeLiteral nối từng ký tự, rất chậm với chuỗi dài.
+ */
+export function sqlText(value: string): string {
+  if (value.includes('\0')) throw new Error('Chuỗi có ký tự NUL');
+  let backslash = false;
+  const body = value.replace(/['\\]/g, (c) => {
+    if (c === '\\') backslash = true;
+    return c + c;
+  });
+  return `${backslash ? ' E' : ''}'${body}'`;
+}
+
+/** Câu lệnh của DatabaseService.batch: câu cố định, hoặc câu có một giá trị JSON (`sql(chỗ_đặt)` dựng câu quanh giá trị) */
+export type Statement = string | { sql: (value: string) => string; value: unknown };
+
+/** Giá trị JSON (tổng số ký tự) tới mức này thì chèn thẳng vào câu và gửi cả giao dịch một lượt; lớn hơn thì gửi kèm tham số */
+const INLINE_LIMIT = 256 * 1024;
 
 /** missing_url: chưa đặt DATABASE_URL · starting: đang kết nối / chạy migration · error: chưa kết nối được (xem problem) · ok: sẵn sàng */
 export type DatabaseStatus = 'missing_url' | 'starting' | 'error' | 'ok';
@@ -81,7 +98,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     try {
       const applied = await applyMigrations(config.databaseUrl, config.migrationsDir);
       this.logger.log(`Cơ sở dữ liệu sẵn sàng: ${applied.length} migration mới${applied.length ? ` (${applied.join(', ')})` : ''}`);
-      pool = new Pool({ ...pgConfig(config.databaseUrl), max: 5, idleTimeoutMillis: 30_000 });
+      // Mở kết nối mới tới Supabase tốn vài lượt đi về (TCP, TLS, xác thực): giữ kết nối rảnh 10 phút; gói giữ kết nối mỗi phút
+      // để thiết bị mạng giữa đường không lặng lẽ cắt kết nối đang rảnh
+      pool = new Pool({ ...pgConfig(config.databaseUrl), max: 5, idleTimeoutMillis: 10 * 60_000, keepAlive: true, keepAliveInitialDelayMillis: 60_000 });
       pool.on('error', () => this.logger.error('Mất kết nối PostgreSQL (chi tiết kết nối đã ẩn)'));
       this.pool = pool;
       await this.ensureAdmin();
@@ -130,19 +149,39 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Chạy trong một giao dịch. `actorId` = tài khoản đang thao tác: trigger trên PostgreSQL ghi vào
-   * updated_by / created_by và nhật ký kovanano_audit (đọc bằng current_setting('kovanano.user_id')).
+   * Nhiều câu lệnh trong MỘT giao dịch: lỗi ở câu nào thì hủy cả giao dịch (hoặc ghi hết, hoặc không ghi gì).
+   * Trả về các dòng của từng câu theo thứ tự.
+   * - `actorId` = tài khoản đang thao tác: trigger ghi updated_by / created_by và nhật ký kovanano_audit
+   *   (đọc bằng current_setting('kovanano.user_id')).
+   * - `readOnly`: chỉ đọc, mọi câu thấy cùng một ảnh dữ liệu.
+   *
+   * Máy chủ API ở xa cơ sở dữ liệu (mỗi lượt đi về ~170 ms) nên gửi từng câu một thì chậm. Vì vậy dữ liệu nhỏ (các lần lưu
+   * thường ngày) được chèn thẳng vào câu bằng sqlText, và cả giao dịch đi MỘT lượt. Dữ liệu lớn (khôi phục file sao lưu, nhập
+   * nhiều dòng) gửi từng câu kèm tham số, vì chèn chuỗi rất dài tốn CPU hơn các lượt đi về tiết kiệm được.
    */
-  async tx<T>(actorId: string | null, fn: (q: Q) => Promise<T>, options: { readOnly?: boolean } = {}): Promise<T> {
+  async batch(statements: Statement[], options: { actorId?: string; readOnly?: boolean } = {}): Promise<Array<Record<string, unknown>[]>> {
+    const begin = options.readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN';
+    const json = statements.map((s) => (typeof s === 'string' ? '' : JSON.stringify(s.value)));
+    const inline = json.reduce((n, j) => n + j.length, 0) <= INLINE_LIMIT;
     const client = await this.requirePool().connect();
     let broken: Error | undefined;
     try {
-      await client.query(options.readOnly ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
-      if (actorId) await client.query("SELECT set_config('kovanano.user_id', $1, true)", [actorId]);
-      const q: Q = async <R>(sql: string, params: unknown[] = []) => (await client.query(sql, params)).rows as R[];
-      const result = await fn(q);
+      if (inline) {
+        const head = [begin];
+        if (options.actorId) head.push(`SELECT set_config('kovanano.user_id', ${sqlText(options.actorId)}, true)`);
+        const body = statements.map((s, i) => (typeof s === 'string' ? s : s.sql(`${sqlText(json[i])}::jsonb`)));
+        // nhiều câu trong một chuỗi (giao thức truy vấn đơn giản): node-postgres trả về một kết quả cho mỗi câu
+        const results = (await client.query([...head, ...body, 'COMMIT'].join(';\n'))) as unknown as QueryResult<Record<string, unknown>>[];
+        return results.slice(head.length, head.length + statements.length).map((r) => r.rows);
+      }
+      await client.query(begin);
+      if (options.actorId) await client.query("SELECT set_config('kovanano.user_id', $1, true)", [options.actorId]);
+      const out: Array<Record<string, unknown>[]> = [];
+      for (const [i, s] of statements.entries()) {
+        out.push((await client.query<Record<string, unknown>>(typeof s === 'string' ? s : s.sql('$1::jsonb'), typeof s === 'string' ? [] : [json[i]])).rows);
+      }
       await client.query('COMMIT');
-      return result;
+      return out;
     } catch (exc) {
       await client.query('ROLLBACK').catch((e: Error) => { broken = e; });
       throw exc;

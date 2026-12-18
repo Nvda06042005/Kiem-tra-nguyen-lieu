@@ -70,6 +70,13 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
   Supabase Dashboard. Dữ liệu không mất.
 - Nên tải **file sao lưu** định kỳ (Cài đặt & sao lưu → **Sao lưu (tải file .json)**) và cất ở nơi an toàn.
 
+## Tốc độ
+
+Máy chủ API chạy ở Singapore (`region: singapore` trong `render.yaml`), còn dự án Supabase hiện đặt ở London (`eu-west-2`).
+Mỗi lượt máy chủ hỏi cơ sở dữ liệu vì vậy mất khoảng 170 ms. Mã đã gom để mỗi lần tải hay lưu chỉ tốn một lượt (xem
+`docs/KIEN_TRUC.md`, mục **Tốc độ**). Muốn nhanh hơn nữa thì chuyển cơ sở dữ liệu sang một dự án Supabase ở Singapore; các
+bước cũng ở mục đó.
+
 ## Khi có sự cố
 
 | Hiện tượng | Cách xử lý |

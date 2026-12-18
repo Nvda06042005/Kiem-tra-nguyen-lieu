@@ -8,6 +8,8 @@ export type PublicUser = Omit<UserRow, 'password_hash' | 'token_version'>;
 export const toPublic = ({ password_hash: _hash, token_version: _version, ...user }: UserRow): PublicUser => user;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Kiểm tra phiên đăng nhập dùng lại bản ghi tài khoản vừa đọc trong chừng này thời gian (xem findForSession) */
+const SESSION_CACHE_MS = 30_000;
 
 export interface NewUser {
   username: string;
@@ -25,6 +27,10 @@ export interface UserPatch {
 
 @Injectable()
 export class UsersService {
+  private readonly sessionCache = new Map<string, { user: UserRow; at: number }>();
+  /** Tăng mỗi khi một tài khoản thay đổi: lượt đọc bắt đầu trước thay đổi đó không được ghi vào bộ nhớ */
+  private sessionEpoch = 0;
+
   constructor(
     private readonly db: DatabaseService,
     private readonly events: EventsService,
@@ -34,6 +40,31 @@ export class UsersService {
     if (!UUID.test(id)) return null;
     const rows = await this.db.query<UserRow>(`SELECT ${USER_COLUMNS} FROM public.kovanano_users WHERE id = $1`, [id]);
     return rows[0] ?? null;
+  }
+
+  /**
+   * Tài khoản để kiểm tra phiên ở mỗi yêu cầu: nhớ trong SESSION_CACHE_MS để khỏi hỏi cơ sở dữ liệu mỗi lần (ở xa máy chủ,
+   * ~170 ms mỗi lượt). Mọi thay đổi tài khoản qua API (khóa, đổi vai trò, đổi/đặt lại mật khẩu, đăng xuất mọi nơi, xóa) xóa
+   * bản nhớ ngay nên có hiệu lực tức thì; sửa thẳng bằng SQL thì có hiệu lực sau tối đa 30 giây.
+   */
+  async findForSession(id: string): Promise<UserRow | null> {
+    const hit = this.sessionCache.get(id);
+    if (hit && Date.now() - hit.at < SESSION_CACHE_MS) return hit.user;
+    const epoch = this.sessionEpoch;
+    const user = await this.findById(id);
+    if (user && epoch === this.sessionEpoch) {
+      if (this.sessionCache.size >= 1000) this.sessionCache.clear();
+      this.sessionCache.set(id, { user, at: Date.now() });
+    } else {
+      this.sessionCache.delete(id);
+    }
+    return user;
+  }
+
+  /** Tài khoản vừa đổi: bỏ bản nhớ dùng cho kiểm tra phiên */
+  private forget(id: string): void {
+    this.sessionEpoch += 1;
+    this.sessionCache.delete(id);
   }
 
   async findByUsername(username: string): Promise<UserRow | null> {
@@ -95,6 +126,7 @@ export class UsersService {
        WHERE id = $1 RETURNING ${USER_COLUMNS}`,
       [id, patch.full_name?.trim() ?? null, patch.role ?? null, patch.is_active ?? null, locked],
     );
+    this.forget(id);
     if (locked) this.events.disconnectUser(id, 'Tài khoản đã bị khóa.');
     return toPublic(row);
   }
@@ -104,6 +136,7 @@ export class UsersService {
     if (user.id === actor.id) throw new ForbiddenException('Không tự xóa tài khoản đang dùng.');
     await this.ensureOtherAdmin(user, 'xóa');
     await this.db.query('DELETE FROM public.kovanano_users WHERE id = $1', [id]);
+    this.forget(id);
     this.events.disconnectUser(id, 'Tài khoản đã bị xóa.');
   }
 
@@ -117,6 +150,7 @@ export class UsersService {
        WHERE id = $1 RETURNING ${USER_COLUMNS}`,
       [id, hash, mustChange],
     );
+    this.forget(id);
     this.events.disconnectUser(id, 'Mật khẩu đã được đặt lại.');
     return toPublic(row);
   }
@@ -129,6 +163,7 @@ export class UsersService {
        WHERE id = $1 RETURNING ${USER_COLUMNS}`,
       [user.id, hash],
     );
+    this.forget(user.id);
     this.events.disconnectUser(user.id, 'Mật khẩu vừa được đổi.');
     return row;
   }
@@ -138,16 +173,19 @@ export class UsersService {
       `UPDATE public.kovanano_users SET full_name = $2, updated_at = now() WHERE id = $1 RETURNING ${USER_COLUMNS}`,
       [user.id, fullName.trim()],
     );
+    this.forget(user.id);
     return row;
   }
 
   /** Đăng xuất trên mọi thiết bị */
   async revokeSessions(user: UserRow): Promise<void> {
     await this.db.query('UPDATE public.kovanano_users SET token_version = token_version + 1, updated_at = now() WHERE id = $1', [user.id]);
+    this.forget(user.id);
     this.events.disconnectUser(user.id, 'Đã đăng xuất trên mọi thiết bị.');
   }
 
   async touchLogin(id: string): Promise<void> {
     await this.db.query('UPDATE public.kovanano_users SET last_login_at = now() WHERE id = $1', [id]);
+    this.forget(id);
   }
 }

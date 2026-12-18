@@ -36,7 +36,7 @@ export class AuthService {
       return null;
     }
     if (typeof payload.sub !== 'string') return null;
-    const user = await this.users.findById(payload.sub);
+    const user = await this.users.findForSession(payload.sub);
     if (!user || !user.is_active || user.token_version !== payload.ver) return null;
     return user;
   }
