@@ -63,6 +63,33 @@
     table: { label: 'Theo barem (bảng hiệu chuẩn)', hint: 'Nhập bảng chiều cao → thể tích từ biên bản kiểm định/hiệu chuẩn bồn.' },
   };
 
+  /**
+   * Loại bồn của xưởng — chọn hình bồn hiện trên màn hình giám sát (ảnh trong assets/tanks).
+   * Chỉ là hình hiển thị: thể tích vẫn tính theo hình dạng và kích thước ở trên.
+   * Một mã bồn có thể gồm 2 bồn đặt cạnh nhau (VD bồn 117: 6 m³ và 20 m³) → models có 2 phần tử.
+   */
+  const TANK_MODELS = {
+    '2m3': { label: 'Bồn 2 m³' },
+    '6m3': { label: 'Bồn 6 m³' },
+    '7m3': { label: 'Bồn 7 m³' },
+    '14m3': { label: 'Bồn 14 m³' },
+    '20m3': { label: 'Bồn 20 m³' },
+    tote: { label: 'Tote (IBC)' },
+    phuy: { label: 'Phuy' },
+  };
+  const MAX_TANK_MODELS = 2;
+
+  /** Các loại bồn hợp lệ của một bồn (bỏ giá trị lạ, tối đa 2). */
+  function tankModels(t) {
+    const list = t && Array.isArray(t.models) ? t.models : [];
+    return list.filter((k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(TANK_MODELS, k)).slice(0, MAX_TANK_MODELS);
+  }
+
+  /** Tên loại bồn để hiển thị, VD "Bồn 6 m³ + Bồn 20 m³"; chưa chọn thì chuỗi rỗng. */
+  function tankModelText(t) {
+    return tankModels(t).map((k) => TANK_MODELS[k].label).join(' + ');
+  }
+
   /** Độ sâu phần đáy (mm) của bồn trụ đứng. */
   function vBottomDepth(g) {
     const D = num(g.D);
@@ -567,7 +594,7 @@
 
   return {
     PI, MM3_PER_L, num, clamp,
-    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS,
+    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
     pad, localKey, toMs, makeKeyFn, keyToDate, addDays, keyRange, daysBetweenKeys, dayStartMs,
     txCompare, replay, balanceAt, dailyLedger, sumLedgers, averageDaily, fifoLots, tankMetrics,

@@ -22,7 +22,9 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/store.js` | Số liệu đang mở trên trang: đọc từ máy chủ, ghi qua máy chủ, nhận thay đổi của máy khác. |
 | `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày, dự báo (chạy trên trình duyệt). |
 | `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: không có WebGL2 thì không hiện, máy vẽ bằng CPU hoặc bật giảm chuyển động thì đứng yên. |
-| `frontend/js/pages/` | Từng trang: Tổng quan, Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. |
+| `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. |
+| `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20 m³, tote, phuy. Loại bồn lưu ở trường `models` (danh sách, tối đa 2 bồn cho một mã) trong cột `extra` của `kovanano_tanks`, không cần cột mới; chỉ để hiển thị, thể tích vẫn tính theo kích thước hoặc barem. |
+| `frontend/js/pages/` | Từng trang: Tổng quan (chỉ số, cảnh báo, tiêu thụ; hình từng bồn chỉ ở Giám sát), Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. |
 | `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
 | `render.yaml` | Cấu hình dịch vụ API trên Render (Blueprint). |

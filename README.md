@@ -4,7 +4,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 (Supabase) qua máy chủ API; mọi máy đang mở trang thấy thay đổi ngay.
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu.
-- **Màn hình giám sát**: hình bồn thép với mức chất lỏng vẽ đúng chiều cao thật (theo hình học bồn), % dung tích, tồn kg, thể tích, nhãn trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng.
+- **Màn hình giám sát**: hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng. Bồn chưa chọn loại thì vẽ theo hình học bồn.
 - **Bồn đang chứa gì**: nguyên liệu, khối lượng riêng, các lô còn trong bồn (ước tính FIFO).
 - **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
@@ -33,6 +33,7 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/paint-fx.js     hiệu ứng sơn bóng (WebGL) cho dải sơn ở thanh trên, chuyển từ React Bits "Metallic Paint"
   js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, nguyên liệu, tính bồn,
                      hướng dẫn, tài khoản & máy chủ, cài đặt & sao lưu)
+  assets/tanks/      hình các loại bồn (WebP nền trong) cho màn hình giám sát
   third-party/       giấy phép mã bên thứ ba (React Bits: MIT + Commons Clause)
   tests/             kiểm thử Node: công thức, đồng bộ dữ liệu
 backend/           máy chủ API NestJS: đăng nhập, tài khoản, dữ liệu kho, cập nhật tức thì, migration
@@ -58,7 +59,8 @@ cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi AP
 Khi dùng thật:
 
 1. **Nguyên liệu**: thêm nguyên liệu với khối lượng riêng (kg/L), thời gian chờ hàng, số ngày dự phòng.
-2. **Bồn chứa → Sửa cấu hình**: 26 bồn 101–126 có sẵn; nhập hình dạng và kích thước *bên trong* (mm) hoặc dán barem kiểm định; đặt mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết; **Vị trí** dạng `Khu A – …` để màn hình giám sát chia tab theo khu.
+2. **Bồn chứa → Sửa cấu hình**: 32 bồn có sẵn (101–126, 205–208, 218, 219), đã gán loại bồn theo xưởng (113, 115, 122
+   chưa chọn: chọn ở ô **Loại bồn**); nhập hình dạng và kích thước *bên trong* (mm) hoặc dán barem kiểm định; đặt mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết; **Vị trí** dạng `Khu A – …` để màn hình giám sát chia tab theo khu.
 3. **Đo kiểm** từng bồn một lần để ghi tồn đầu kỳ.
 4. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất, **Đo mức** định kỳ (nên cùng một giờ mỗi ngày).
 
@@ -142,6 +144,8 @@ Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ
   đậm ở màn hình đăng nhập và đáy thanh bên (dưới menu), mờ sau vùng số liệu để không lấn chữ và số. Dải sơn bóng dọc
   mép dưới thanh trên dùng hiệu ứng [Metallic Paint của React Bits](https://github.com/DavidHDev/react-bits) (MIT + Commons
   Clause, xem `frontend/third-party/react-bits/`), tham khảo cách dùng trong dự án DATN-2026. Logo KOVA là thương hiệu của KOVA, dùng trong công cụ nội bộ.
+  Hình các loại bồn (`frontend/assets/tanks/`) lấy từ hình xưởng cung cấp: bỏ mức nước vẽ sẵn trong ống thủy để trang
+  vẽ mức thật lên trên; hình bồn 7 m³ dựng từ hình bồn 6 m³ (đổi số trên thân bồn).
 - [NestJS](https://docs.nestjs.com/); [node-postgres](https://node-postgres.com/); MDN — [Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
 - Supabase — [Connect to your database (Session pooler)](https://supabase.com/docs/guides/database/connecting-to-postgres), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 - [Vercel — cấu hình vercel.json](https://vercel.com/docs/project-configuration); Render — [Blueprint (render.yaml)](https://render.com/docs/blueprint-spec), [Deploy for Free](https://render.com/docs/free)

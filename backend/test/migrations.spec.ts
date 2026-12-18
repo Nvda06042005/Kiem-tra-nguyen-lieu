@@ -32,7 +32,7 @@ describeDb('migration trên PostgreSQL', () => {
     url = await createDatabase('kovanano_migrations');
   });
 
-  it('cơ sở dữ liệu mới: tạo bảng, 26 bồn mặc định; chạy lại không đổi gì', async () => {
+  it('cơ sở dữ liệu mới: tạo bảng, 32 bồn mặc định kèm loại bồn; chạy lại không đổi gì', async () => {
     const first = await applyMigrations(url, DIR);
     expect(first).toHaveLength(loadMigrations(DIR).length);
     expect(await applyMigrations(url, DIR)).toEqual([]);
@@ -41,7 +41,7 @@ describeDb('migration trên PostgreSQL', () => {
     const tanks = await sql<{ id: string; code: string; name: string; shape: string; geometry: Record<string, unknown>; extra: Record<string, unknown> }>(
       url, 'select id, code, name, shape, geometry, extra from kovanano_tanks order by code',
     );
-    expect(tanks).toHaveLength(26);
+    expect(tanks).toHaveLength(32); // 26 bồn 101–126 (005) + 205–208, 218, 219 (006)
     const codes = tanks.map((t) => t.code);
     expect(codes).toContain('101');
     expect(codes).toContain('FM112');
@@ -54,6 +54,21 @@ describeDb('migration trên PostgreSQL', () => {
     expect(typeof t101.extra.createdAt).toBe('number');
     expect(tanks.find((t) => t.code === 'FM112')!.id).toBe('tFM112');
 
+    // 006: loại bồn (hình trên màn hình giám sát) lưu ở extra.models; 117 và 125 gồm 2 bồn; 113, 115, 122 để trống
+    const models = (code: string) => tanks.find((t) => t.code === code)!.extra.models;
+    expect(models('101')).toEqual(['2m3']);
+    expect(models('FM112')).toEqual(['6m3']);
+    expect(models('117')).toEqual(['6m3', '20m3']);
+    expect(models('125')).toEqual(['20m3', '14m3']);
+    expect(models('103')).toEqual(['tote']);
+    expect(models('111')).toEqual(['phuy']);
+    for (const code of ['113', '115', '122']) expect(models(code)).toBeUndefined();
+    for (const code of ['205', '206', '207', '208']) expect(models(code)).toEqual(['14m3']);
+    const t218 = tanks.find((t) => t.code === '218')!;
+    expect(t218).toMatchObject({ id: 't218', name: 'Bồn 218', shape: 'vcyl', geometry: t101.geometry });
+    expect(t218.extra).toMatchObject({ models: ['7m3'], createdAt: expect.any(Number) });
+    expect(models('219')).toEqual(['7m3']);
+
     const cols = await sql<{ column_name: string }>(url, "select column_name from information_schema.columns where table_name = 'kovanano_tx'");
     expect(cols.map((c) => c.column_name)).not.toContain('demo');
     const rls = await sql<{ relname: string; relrowsecurity: boolean }>(
@@ -61,6 +76,26 @@ describeDb('migration trên PostgreSQL', () => {
     );
     expect(rls.length).toBeGreaterThanOrEqual(7);
     expect(rls.every((r) => r.relrowsecurity)).toBe(true);
+  });
+
+  it('006 trên cơ sở dữ liệu đang dùng: giữ loại bồn đã chọn, nhận bồn đã đổi mã, không tạo trùng bồn đã có', async () => {
+    const upTo5 = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+    for (const m of loadMigrations(DIR).filter((x) => x.version <= 5)) writeFileSync(join(upTo5, m.name), m.sql);
+    const db = await createDatabase('kovanano_migrations_006');
+    expect(await applyMigrations(db, upTo5)).toHaveLength(5);
+    await sql(db, `
+      update kovanano_tanks set code = '112' where code = 'FM112';
+      update kovanano_tanks set extra = extra || '{"models": ["tote"]}' where code = '101';
+      insert into kovanano_tanks (id, code, shape) values ('tu205', '205', 'hcyl');`);
+    expect(await applyMigrations(db, DIR)).toEqual(['006_tank_models.sql']);
+    const tanks = await sql<{ id: string; code: string; shape: string; extra: { models?: string[] } }>(db, 'select id, code, shape, extra from kovanano_tanks');
+    const by = (code: string) => tanks.find((t) => t.code === code)!;
+    expect(tanks).toHaveLength(32);
+    expect(by('101').extra.models).toEqual(['tote']);
+    expect(by('112').extra.models).toEqual(['6m3']);
+    expect(by('205')).toMatchObject({ id: 'tu205', shape: 'hcyl' });
+    expect(by('205').extra.models).toBeUndefined();
+    expect(by('206').extra.models).toEqual(['14m3']);
   });
 
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {

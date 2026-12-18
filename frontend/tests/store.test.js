@@ -275,6 +275,23 @@ test('thay đổi ngoài API (sửa bằng SQL) → máy chủ báo tải lại;
   await assert.rejects(A.store.saveTank({ code: 'X1', shape: 'vcyl', D: 1000, H: 1000 }), /Chưa kết nối máy chủ/);
 });
 
+test('loại bồn lưu trong cột extra: chọn 2 bồn, máy khác thấy đúng; bỏ chọn hoặc giá trị lạ thì xóa trường', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  await store.saveTank({ ...store.tank('t117'), models: ['6m3', '20m3', 'phuy'] });
+  assert.deepEqual(srv.db.tanks.get('t117').extra.models, ['6m3', '20m3']);
+  assert.deepEqual(store.tank('t117').models, ['6m3', '20m3']);
+  const other = device();
+  await other.store.open(srv.adapter());
+  assert.deepEqual(other.store.tank('t117').models, ['6m3', '20m3']);
+  await store.saveTank({ ...store.tank('t117'), models: ['khong-co'] });
+  assert.ok(!('models' in srv.db.tanks.get('t117').extra));
+  assert.ok(!('models' in store.tank('t117')));
+  await store.saveTank({ ...store.tank('t118'), models: [] });
+  assert.ok(!('models' in srv.db.tanks.get('t118').extra));
+});
+
 test('ánh xạ dòng: planRows/fromRows giữ nguyên dữ liệu qua máy chủ', () => {
   const tx = { id: 'x1', tankId: 't1', type: 'refill', ts: '2026-12-16T01:02:03.456Z', qtyKg: 12.345678, unit: 'kg', lot: 'L01', createdAt: 1765846923456, demo: true, custom: { a: 1 } };
   const plan = { materials: { insert: [], update: [], delete: ['m9'] }, tanks: { insert: [], update: [], delete: [] }, tx: { insert: [tx], update: [], delete: [] }, settings: { plantName: 'X', theme: 'dark' } };

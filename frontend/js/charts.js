@@ -256,7 +256,128 @@
   // cls: tiền tố lớp cho từng điểm dừng (sh0…, sv0…) để CSS đổi màu thép theo giao diện sáng/tối
   const grad = (id, stops, x2, y2, cls) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c, a], i) => `<stop${cls ? ` class="${cls}${i}"` : ''} offset="${o}" stop-color="${c}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')}</linearGradient>`;
 
+  /**
+   * Nhãn vạch ngưỡng/mức hiện tại bên phải hình lớn: dàn cách nhau ≥ 15px, không tràn đáy, có đường dẫn
+   * từ mép phải cột chất lỏng (fromX) tới nhãn (lx).
+   */
+  function markLabels(labels, fromX, lx, Hh) {
+    let out = '';
+    labels.sort((a, b) => a.y - b.y);
+    const gap = 15;
+    const ly = labels.map((l) => l.y);
+    for (let i = 1; i < ly.length; i++) if (ly[i] - ly[i - 1] < gap) ly[i] = ly[i - 1] + gap;
+    const overflow = ly.length ? ly[ly.length - 1] - (Hh - 6) : 0;
+    if (overflow > 0) for (let i = 0; i < ly.length; i++) ly[i] -= overflow;
+    for (let i = ly.length - 2; i >= 0; i--) if (ly[i + 1] - ly[i] < gap) ly[i] = ly[i + 1] - gap;
+    labels.forEach((l, i) => {
+      out += `<path class="leader" d="M${r1(fromX + 2)},${l.y}L${r1(lx - 3)},${r1(ly[i])}"/>`;
+      out += `<text class="mark-text ${l.cls}" x="${r1(lx)}" y="${r1(ly[i] + 4)}">${esc(l.text)}</text>`;
+    });
+    return out;
+  }
+
+  /*
+   * Hình bồn theo loại bồn của xưởng (C.TANK_MODELS): thân bồn là ảnh trong assets/tanks (ống thước mức
+   * trong ảnh để trống), cột chất lỏng và vạch chia vẽ đè bằng SVG theo % dung tích thật — tô màu theo trạng thái,
+   * vạch mỗi 10% (vạch dài ở 50%; xám trên phần kính, trắng trong chất lỏng). Mã bồn gồm 2 bồn thì đặt 2 hình
+   * cạnh nhau, cùng mức của mã bồn. Tọa độ theo px của ảnh gốc đã cắt (mọi ảnh cao PIC_H);
+   * liquid = [x, y, rộng, cao] của cột chất lỏng từ 100% (y) xuống 0% (y + cao).
+   */
+  const PIC_H = 1388;
+  const PICS = {
+    '2m3': { src: 'bon-2m3.webp', w: 1278, liquid: [750.5, 183, 161, 844] },
+    '6m3': { src: 'bon-6m3.webp', w: 1052, liquid: [616.5, 183.5, 133, 843.5] },
+    '7m3': { src: 'bon-7m3.webp', w: 1052, liquid: [616.5, 183.5, 133, 843.5] },
+    '14m3': { src: 'bon-14m3.webp', w: 640, liquid: [376.5, 138, 95, 943] },
+    '20m3': { src: 'bon-20m3.webp', w: 738, liquid: [434.5, 138, 111, 943] },
+    tote: { src: 'tote.webp', w: 1294, liquid: [826.5, 223.5, 133, 931.5] },
+    phuy: { src: 'phuy.webp', w: 986, liquid: [697.5, 122.5, 130, 1135.5] },
+  };
+  const PIC_GAP = 70;
+  // Bóng trụ của cột chất lỏng: tối dần về mép trái, sáng ở giữa, hơi tối bên phải (như ảnh gốc)
+  const LIQ_SHADE = [[0, '#000', 0.34], [0.28, '#000', 0], [0.55, '#fff', 0.06], [0.58, '#000', 0.05], [0.84, '#000', 0.12], [1, '#000', 0.14]];
+
+  function picSvg(m, models, o) {
+    const lg = o.size === 'lg';
+    const W = o.w || (lg ? 300 : 64);
+    const Hh = o.h || (lg ? 260 : 76);
+    const t = m.tank || {};
+    const marksOn = lg && o.marks !== false;
+    const pad = lg ? { t: 8, b: 4, l: 8, r: marksOn ? 118 : m.hasData ? 100 : 8 } : { t: 1, b: 1, l: 1, r: 1 };
+    const id = 'tk' + ++seq;
+    const pics = models.map((k) => PICS[k]);
+    const total = pics.reduce((a, p) => a + p.w, 0) + PIC_GAP * (pics.length - 1);
+    const aw = W - pad.l - pad.r, ah = Hh - pad.t - pad.b;
+    const sc = Math.min(aw / total, ah / PIC_H);
+    const fw = total * sc, fh = PIC_H * sc;
+    const ox = pad.l + (aw - fw) / 2, oy = pad.t + (ah - fh);
+    const pct = m.hasData ? Math.max(0, Math.min(100, m.pct || 0)) : 0;
+    const tone = m.hasData ? (KN.ui.TONE_FILL[m.status] || 'accent') : 'none';
+    const tickH = Math.max(0.8, 5 * sc);
+    const yAt = (tb, v) => tb.y + tb.h * (1 - Math.max(0, Math.min(100, v)) / 100);
+
+    let body = '';
+    const tubes = [];
+    let x = ox;
+    pics.forEach((p) => {
+      const w = p.w * sc;
+      body += `<image href="assets/tanks/${p.src}" x="${r1(x)}" y="${r1(oy)}" width="${r1(w)}" height="${r1(fh)}" preserveAspectRatio="none"/>`;
+      const [lx, ly, lw, lh] = p.liquid;
+      const tb = { x: x + lx * sc, y: oy + ly * sc, w: lw * sc, h: lh * sc };
+      tubes.push(tb);
+      let yL = null;
+      if (pct > 0) {
+        // mức rất nhỏ vẫn thấy được một vệt
+        yL = Math.min(yAt(tb, pct), tb.y + tb.h - Math.max(1.2, tb.h * 0.012));
+        const h = tb.y + tb.h - yL;
+        const box = `x="${r1(tb.x)}" y="${r1(yL)}" width="${r1(tb.w)}" height="${r1(h)}"`;
+        body += `<rect class="liquid gl-${tone}" ${box}/><rect ${box} fill="url(#${id}s)"/>`
+          + `<rect class="liquid-surface" x="${r1(tb.x)}" y="${r1(yL)}" width="${r1(tb.w)}" height="${r1(Math.min(h, Math.max(1, 5 * sc)))}"/>`;
+      }
+      if (tb.w >= 8) {
+        for (let k = 1; k < 10; k++) {
+          const yy = yAt(tb, k * 10);
+          const len = tb.w * (k === 5 ? 0.38 : 0.22);
+          const wet = yL != null && yy - tickH / 2 > yL;
+          body += `<rect class="pic-tick${wet ? ' wet' : ''}" x="${r1(tb.x + tb.w - len)}" y="${r1(yy - tickH / 2)}" width="${r1(len)}" height="${r1(tickH)}"/>`;
+        }
+      }
+      x += w + PIC_GAP * sc;
+    });
+
+    let marks = '';
+    if (lg) {
+      const last = tubes[tubes.length - 1];
+      const labels = [];
+      const mk = (v, text, cls) => {
+        tubes.forEach((tb) => {
+          const yy = r1(yAt(tb, v));
+          marks += `<line class="mark ${cls}" x1="${r1(tb.x)}" x2="${r1(tb.x + tb.w)}" y1="${yy}" y2="${yy}"/>`;
+        });
+        labels.push({ y: r1(yAt(last, v)), text, cls });
+      };
+      if (marksOn) {
+        mk(t.maxFillPct || 95, `Tối đa ${fmt.n(t.maxFillPct || 95, 0)}%`, 'mark-max');
+        mk(t.lowPct || 20, `Thấp ${fmt.n(t.lowPct || 20, 0)}%`, 'mark-low');
+        if (t.critPct > 0) mk(t.critPct, `Rất thấp ${fmt.n(t.critPct, 0)}%`, 'mark-crit');
+      }
+      if (m.hasData) labels.push({ y: r1(yAt(last, pct)), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
+      marks += markLabels(labels, last.x + last.w, ox + fw + 14, Hh);
+    }
+
+    const kinds = C.tankModelText(t);
+    const aria = m.hasData
+      ? `Bồn ${t.code || ''} (${kinds}): ${fmt.pct(m.pct)} dung tích${m.heightMm != null ? `, mức ${fmt.mm(m.heightMm)}` : ''}`
+      : `Bồn ${t.code || ''} (${kinds}): chưa có dữ liệu`;
+    const defs = `<defs>${grad(id + 's', LIQ_SHADE, 1, 0)}</defs>`;
+    const cls = `tank-svg tank-pic ${lg ? 'lg' : 'sm'}${m.hasData ? '' : ' is-empty'}`;
+    return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${body}${marks}</svg>`);
+  }
+
   function tankSvg(m, o = {}) {
+    // Bồn đã chọn loại bồn (ảnh của xưởng) → vẽ theo ảnh; còn lại (kể cả hình xem trước kích thước) vẽ theo hình học
+    const models = C.tankModels(m.tank);
+    if (models.length) return picSvg(m, models, o);
     const lg = o.size === 'lg';
     const W = o.w || (lg ? 300 : 64);
     const Hh = o.h || (lg ? 260 : 76);
@@ -412,18 +533,7 @@
         if (t.critPct > 0) mk(t.critPct, `Rất thấp ${fmt.n(t.critPct, 0)}%`, 'mark-crit');
       }
       if (m.hasData) labels.push({ y: r1(yLevel != null ? yLevel : inner.base), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
-      labels.sort((a, b) => a.y - b.y);
-      const gap = 15;
-      const ly = labels.map((l) => l.y);
-      for (let i = 1; i < ly.length; i++) if (ly[i] - ly[i - 1] < gap) ly[i] = ly[i - 1] + gap;
-      const overflow = ly.length ? ly[ly.length - 1] - (Hh - 6) : 0;
-      if (overflow > 0) for (let i = 0; i < ly.length; i++) ly[i] -= overflow;
-      for (let i = ly.length - 2; i >= 0; i--) if (ly[i + 1] - ly[i] < gap) ly[i] = ly[i + 1] - gap;
-      const lx = ox + fw + 14;
-      labels.forEach((l, i) => {
-        marks += `<path class="leader" d="M${r1(inner.x1 + 2)},${l.y}L${r1(lx - 3)},${r1(ly[i])}"/>`;
-        marks += `<text class="mark-text ${l.cls}" x="${r1(lx)}" y="${r1(ly[i] + 4)}">${esc(l.text)}</text>`;
-      });
+      marks += markLabels(labels, inner.x1, ox + fw + 14, Hh);
     }
 
     const aria = m.hasData
@@ -454,6 +564,8 @@
     const soon = finite && m.daysLeft <= warnDays;
     const days = m.daysLeft == null ? 'Chưa đủ số liệu tiêu thụ' : finite ? 'Còn ' + fmt.days(m.daysLeft) : 'Không tiêu thụ';
     const mat = m.material ? m.material.name : 'Chưa gán nguyên liệu';
+    // Mã bồn gồm 2 bồn: khung hình rộng hơn (thu lại khi thẻ hẹp để chừa chỗ cho số liệu)
+    const wide = C.tankModels(t).length > 1;
     const figs = m.hasData
       ? html`<dl class="st-figs">
           <div class="st-pct"><dt class="sr-only">Mức theo dung tích</dt><dd>${fmt.fixed(m.pct, 1)}<small>%</small></dd></div>
@@ -471,7 +583,7 @@
           <span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>
         </header>
         <div class="st-body">
-          <div class="st-tank">${tankSvg(m, { w: lg ? 92 : 78, h: lg ? 122 : 104 })}</div>
+          <div class="st-tank${wide ? ' is-wide' : ''}">${tankSvg(m, { w: wide ? (lg ? 150 : 132) : lg ? 100 : 88, h: lg ? 122 : 106 })}</div>
           ${figs}
         </div>
         <footer class="st-foot">

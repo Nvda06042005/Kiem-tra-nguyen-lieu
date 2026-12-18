@@ -8,6 +8,18 @@ const PI = Math.PI;
 const near = (a, b, tol = 1e-6, msg = '') =>
   assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${msg} expected ${b}, got ${a}`);
 
+test('loại bồn: chỉ giữ mã hợp lệ, tối đa 2 bồn; tên hiển thị', () => {
+  assert.deepEqual(C.tankModels({ models: ['6m3', '20m3'] }), ['6m3', '20m3']);
+  assert.deepEqual(C.tankModels({ models: ['tote', 'abc', '2m3', 'phuy'] }), ['tote', '2m3']);
+  assert.deepEqual(C.tankModels({ models: ['toString', '__proto__', 7] }), []);
+  assert.deepEqual(C.tankModels({ models: 'tote' }), []);
+  assert.deepEqual(C.tankModels({}), []);
+  assert.deepEqual(C.tankModels(null), []);
+  assert.equal(C.tankModelText({ models: ['6m3', '20m3'] }), 'Bồn 6 m³ + Bồn 20 m³');
+  assert.equal(C.tankModelText({ models: ['phuy'] }), 'Phuy');
+  assert.equal(C.tankModelText({}), '');
+});
+
 test('diện tích viên phân: rỗng, nửa, đầy', () => {
   near(C.segmentArea(1000, 0), 0);
   near(C.segmentArea(1000, 1000), (PI * 1000 * 1000) / 2);

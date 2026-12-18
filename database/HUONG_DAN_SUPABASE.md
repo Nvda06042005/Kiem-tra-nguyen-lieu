@@ -35,6 +35,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `003_user_accounts.sql` | Tài khoản `kovanano_users` (vai trò admin / operator / viewer). |
 | `004_api_only_access.sql` | Gỡ phần của bản cũ dùng Supabase trực tiếp (kho JSON, Supabase Auth, Realtime, quyền anon/authenticated). |
 | `005_fresh_start.sql` | Xóa dữ liệu các bản trước (còn trong nhật ký), tạo sẵn 26 bồn 101–126 (112, 124, 126 mã FM). |
+| `006_tank_models.sql` | Gán loại bồn (hình trên màn hình giám sát) cho các bồn có sẵn, lưu ở `extra.models` (117 và 125 gồm 2 bồn; 113, 115, 122 để trống); tạo thêm 6 bồn 205–208 (14 m³), 218, 219 (7 m³). Bồn đã chọn loại hoặc đã có mã đó thì giữ nguyên. |
 
 ## Việc làm trong SQL Editor của Supabase
 

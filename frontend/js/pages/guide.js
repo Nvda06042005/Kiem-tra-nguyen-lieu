@@ -49,12 +49,12 @@
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
                 <li><strong>Khai báo nguyên liệu</strong> (trang Nguyên liệu): mã, tên, khối lượng riêng (KLR, kg/L) theo TDS/CoA, thời gian chờ hàng và số ngày dự phòng.</li>
-                <li><strong>Cấu hình bồn</strong> (Bồn chứa → Sửa cấu hình): nguyên liệu đang chứa, hình dạng và <em>kích thước bên trong</em>, mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết. Nếu có biên bản kiểm định, chọn “Theo barem” và dán bảng chiều cao → thể tích.</li>
+                <li><strong>Cấu hình bồn</strong> (Bồn chứa → Sửa cấu hình): nguyên liệu đang chứa, <em>loại bồn</em> (hình hiện trên Màn hình giám sát; mã gồm 2 bồn thì chọn thêm bồn thứ hai), hình dạng và <em>kích thước bên trong</em>, mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết. Thể tích và % luôn tính theo kích thước hoặc barem, không theo loại bồn. Nếu có biên bản kiểm định, chọn “Theo barem” và dán bảng chiều cao → thể tích.</li>
                 <li><strong>Đo kiểm lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: nhập kg hoặc lít (tự quy đổi theo KLR), hoặc nhập chiều cao trước/sau khi nạp để tính lượng đã vào bồn. Ghi số lô, nhà cung cấp, số chứng từ.</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi số mẻ/lệnh sản xuất, sản phẩm.</li>
                 <li><strong>Đo kiểm định kỳ</strong> (nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
-                <li><strong>Theo dõi</strong> Tổng quan, Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo; <strong>sao lưu</strong> dữ liệu hằng tuần.</li>
+                <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo; <strong>sao lưu</strong> dữ liệu hằng tuần.</li>
               </ol>
             </section>
 

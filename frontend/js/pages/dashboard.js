@@ -5,7 +5,6 @@
   const C = window.KNCalc;
   const fmt = KN.fmt;
   const { html, icon, badge, empty } = KN.ui;
-  const state = { filter: 'all', material: '' };
   const ATTN = new Set(['reorder', 'low', 'critical', 'empty', 'over']);
 
   const shapeText = (t) => {
@@ -85,21 +84,6 @@
       ${list.length > 8 ? html`<p class="muted small">… và ${list.length - 8} bồn khác.</p>` : ''}`;
   }
 
-  const tankCard = (m) => KN.charts.station(m);
-
-  function grid(all) {
-    let list = all;
-    if (state.filter === 'attention') list = list.filter((m) => ATTN.has(m.status));
-    if (state.material) list = list.filter((m) => m.tank.materialId === state.material);
-    if (!list.length) return empty('Không có bồn phù hợp', 'Thử bỏ bộ lọc.');
-    return list.map(tankCard);
-  }
-
-  function drawGrid(root, all) {
-    const list = all || KN.store.tanksSorted().map((t) => KN.store.metrics(t.id));
-    root.querySelector('[data-slot="grid"]').innerHTML = html`${grid(list)}`;
-  }
-
   function chart(root, totalLedger, todayKey) {
     const done = totalLedger.filter((d) => d.key !== todayKey);
     const avg = done.length ? done.reduce((a, d) => a + d.consumption, 0) / done.length : null;
@@ -124,10 +108,10 @@
   }
 
   KN.pages = KN.pages || {};
+  // Hình từng bồn chỉ ở Màn hình giám sát; trang Tổng quan giữ chỉ số, cảnh báo và tiêu thụ
   KN.pages.dashboard = {
     title: 'Tổng quan',
     render() {
-      const mats = KN.store.materials().filter((m) => KN.store.tanks().some((t) => t.materialId === m.id));
       return html`
         <div class="banners" data-slot="banners"></div>
         <section class="tiles" data-slot="tiles" aria-label="Chỉ số chính"></section>
@@ -140,34 +124,9 @@
             <header class="card-head"><div><h2>Tiêu thụ theo ngày</h2><p class="card-sub">Tất cả bồn · 14 ngày gần nhất và hôm nay · kg</p></div><a class="link" href="#/consumption">Báo cáo chi tiết ${icon('chevronRight')}</a></header>
             <div class="chart" data-slot="chart"></div>
           </section>
-        </div>
-        <section class="card">
-          <header class="card-head wrap">
-            <div><h2>Mức bồn hiện tại</h2><p class="card-sub">Mỗi bồn: % dung tích, tồn kg và thể tích — bấm vào bồn để xem chi tiết. <a class="link" href="#/monitor">Mở màn hình giám sát ${icon('chevronRight')}</a></p></div>
-            <div class="head-tools">
-              <div class="chips" role="group" aria-label="Lọc bồn">
-                <button type="button" class="chip" data-filter="all" aria-pressed="${String(state.filter === 'all')}">Tất cả</button>
-                <button type="button" class="chip" data-filter="attention" aria-pressed="${String(state.filter === 'attention')}">Cần chú ý</button>
-              </div>
-              <label class="sr-only" for="dash-mat">Lọc theo nguyên liệu</label>
-              <select id="dash-mat" class="select-sm">${html`<option value="">Tất cả nguyên liệu</option>`}${mats.map((m) => html`<option value="${m.id}" ${state.material === m.id ? 'selected' : ''}>${m.code} — ${m.name}</option>`)}</select>
-            </div>
-          </header>
-          <div class="station-grid" data-slot="grid"></div>
-        </section>`;
+        </div>`;
     },
     mount(root) {
-      root.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-filter]');
-        if (!b) return;
-        state.filter = b.dataset.filter;
-        root.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-        drawGrid(root);
-      });
-      root.querySelector('#dash-mat').addEventListener('change', (e) => {
-        state.material = e.target.value;
-        drawGrid(root);
-      });
       this.update(root);
     },
     update(root) {
@@ -179,7 +138,6 @@
       root.querySelector('[data-slot="banners"]').innerHTML = html`${banners()}`;
       root.querySelector('[data-slot="tiles"]').innerHTML = tiles(all, total, todayKey);
       root.querySelector('[data-slot="alerts"]').innerHTML = alerts(all);
-      drawGrid(root, all);
       chart(root, total, todayKey);
     },
   };

@@ -13,16 +13,17 @@ describeDb('dữ liệu kho: đọc toàn bộ và ghi kế hoạch thay đổi'
   });
   afterAll(async () => s?.close());
 
-  it('đọc toàn bộ: 26 bồn tạo sẵn, số là số JSON, cột do máy chủ ghi', async () => {
+  it('đọc toàn bộ: 32 bồn tạo sẵn, số là số JSON, cột do máy chủ ghi', async () => {
     const r = await call(s.base, 'GET', '/api/data', undefined, viewer.token);
     expect(r.status).toBe(200);
-    expect(r.body.tanks).toHaveLength(26);
+    expect(r.body.tanks).toHaveLength(32);
     expect(r.body.materials).toEqual([]);
     expect(r.body.tx).toEqual([]);
     expect(r.body.settings).toEqual({});
     expect(typeof r.body.version).toBe('number');
     const t = r.body.tanks.find((x: { id: string }) => x.id === 't101');
     expect(t).toMatchObject({ code: '101', shape: 'vcyl', max_fill_pct: 95, low_pct: 20, crit_pct: 10, material_id: null });
+    expect(t.extra.models).toEqual(['2m3']); // loại bồn (migration 006) đi kèm cột extra
     expect(typeof t.updated_at).toBe('string');
   });
 

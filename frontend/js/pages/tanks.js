@@ -103,6 +103,7 @@
       columns: [
         { header: 'Mã bồn', width: 10, type: 'text' },
         { header: 'Tên bồn', width: 16, type: 'text' },
+        { header: 'Loại bồn', width: 20, type: 'text' },
         { header: 'Vị trí', width: 20, type: 'text' },
         { header: 'Nguyên liệu', width: 26, type: 'text' },
         { header: 'KLR (kg/L)', width: 10, type: 'number', decimals: 3 },
@@ -123,7 +124,7 @@
         { header: 'Đo gần nhất', width: 17, type: 'datetime' },
       ],
       rows: rows.map((m) => [
-        m.tank.code, m.tank.name, m.tank.location || '', m.material ? m.material.name : '', m.density,
+        m.tank.code, m.tank.name, C.tankModelText(m.tank), m.tank.location || '', m.material ? m.material.name : '', m.density,
         m.info.label, m.hasData ? m.pct : null, m.hasData ? m.heightMm : null, m.hasData ? m.balanceKg : null,
         m.hasData ? m.volL : null, m.capL, m.maxFillPct, m.hasData ? m.ullageKg : null, m.deadL,
         m.adu, m.daysLeft != null && Number.isFinite(m.daysLeft) ? m.daysLeft : null, m.emptyAt ? new Date(m.emptyAt) : null,
@@ -314,6 +315,7 @@
           <dl class="kv cols-2">
             ${kv('Nguyên liệu', m.material ? `${m.material.code} — ${m.material.name}` : 'Chưa gán', m.material ? `KLR ${fmt.n(m.density, 3)} kg/L` : '')}
             ${kv('Hình dạng', geoText(t, geo))}
+            ${kv('Loại bồn', C.tankModelText(t) || 'Chưa chọn')}
             ${kv('Dung tích', geo.valid ? `${fmt.L(geo.capacityL)} · ${fmt.kg(m.capKg, 0)} khi đầy` : 'Chưa hợp lệ')}
             ${kv('Thể tích chết', m.deadL > 0 ? `${fmt.L(m.deadL)} · ${fmt.kg(m.deadKg)}` : 'Không khai báo')}
             ${kv('Ngưỡng cảnh báo', `Thấp ${fmt.n(t.lowPct, 0)}% · rất thấp ${fmt.n(t.critPct, 0)}% · tối đa ${fmt.n(t.maxFillPct, 0)}%`)}

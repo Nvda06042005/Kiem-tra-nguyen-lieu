@@ -454,6 +454,10 @@
     const old = input.id ? tank(input.id) : null;
     const t = { ...TANK_DEFAULTS, ...(old || {}), ...input, code, updatedAt: now };
     t.name = String(t.name || '').trim() || `Bồn ${code}`;
+    // Loại bồn (hình hiển thị) — lưu trong cột extra; chưa chọn thì bỏ hẳn trường này
+    const models = C.tankModels(t);
+    if (models.length) t.models = models;
+    else delete t.models;
     if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
     else S.tanks = S.tanks.map((x) => (x === old ? t : x));
     emit({ type: 'tank', tankId: t.id });

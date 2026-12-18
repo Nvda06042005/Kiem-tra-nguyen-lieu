@@ -516,6 +516,9 @@ input::placeholder, textarea::placeholder { color: var(--text-3); opacity: .8; }
 .field-inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 0; }
 .field-inline > label { white-space: nowrap; }
 .field-inline select, .field-inline input:not([type="search"]) { width: auto; }
+/* Màn hình hẹp (360px): ô chọn có tên nguyên liệu dài được co lại thay vì đẩy trang rộng ra */
+.field-inline { max-width: 100%; }
+.field-inline select { min-width: 0; }
 .range-custom { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .range-custom label { font-size: 13px; color: var(--text-2); font-weight: 600; }
 .input-group { display: flex; min-width: 0; }
@@ -524,7 +527,6 @@ input::placeholder, textarea::placeholder { color: var(--text-3); opacity: .8; }
 .search { position: relative; display: flex; align-items: center; width: 100%; }
 .search > .ic { position: absolute; left: 12px; color: var(--text-3); pointer-events: none; }
 .search > input { padding-left: 36px; }
-.select-sm { height: 32px; width: auto; font-size: 13px; }
 .input-icon { position: relative; display: flex; align-items: center; }
 .input-icon > .ic { position: absolute; left: 12px; color: var(--text-3); pointer-events: none; }
 .input-icon > input { padding-left: 38px; }
@@ -552,7 +554,6 @@ input::placeholder, textarea::placeholder { color: var(--text-3); opacity: .8; }
 .seg input:checked + span { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(21, 18, 19, .14); }
 .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-.chips { display: inline-flex; gap: 6px; }
 .chip {
   height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
@@ -637,7 +638,6 @@ th.num .sort { justify-content: flex-end; width: 100%; }
 .all-good > .ic { color: var(--good-ink); width: 20px; height: 20px; }
 
 /* ============================== Thẻ bồn ============================== */
-.station-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(244px, 1fr)); gap: 14px; }
 /* --bar: vạch màu trạng thái ở mép trái thẻ (giữ nguyên khi rê chuột) */
 .station {
   --bar: transparent;
@@ -670,6 +670,9 @@ th.num .sort { justify-content: flex-end; width: 100%; }
 .st-body { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .st-tank { flex: none; display: grid; place-items: end center; border-radius: 12px; padding: 6px 8px 2px; background: var(--stage); }
 .st-figs { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-tank.is-wide { flex: 0 1 auto; min-width: 0; }
+.st-tank.is-wide .tank-svg { max-width: 100%; height: auto; }
+.st-tank.is-wide + .st-figs { min-width: 108px; }
 .st-pct dd { margin: 0 0 4px; font-size: 30px; font-weight: 650; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st-pct small { font-size: 15px; font-weight: 600; color: var(--text-3); margin-left: 2px; letter-spacing: 0; }
 .st-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0 4px; border-top: 1px solid var(--border); font-size: 12.5px; }
@@ -691,7 +694,8 @@ th.num .sort { justify-content: flex-end; width: 100%; }
   display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 10px 12px;
   background: var(--surface); border-bottom: 1px solid var(--border);
 }
-.hmi-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; min-width: 0; flex: 1 1 auto; padding: 1px; }
+/* position: relative: nhãn sr-only trong từng thẻ khu vực nằm trong vùng cuộn, không làm trang điện thoại rộng ra */
+.hmi-tabs { position: relative; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; min-width: 0; flex: 1 1 auto; padding: 1px; }
 .hmi-tab {
   display: inline-flex; align-items: center; gap: 7px; border: 0; margin: 0; cursor: pointer; white-space: nowrap;
   height: 36px; padding: 0 12px 0 14px; border-radius: 999px; background: transparent; color: var(--text-2);
@@ -843,6 +847,15 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .tank-svg .mark-text.mark-low { fill: var(--serious-ink); }
 .tank-svg .mark-text.mark-crit { fill: var(--critical-ink); }
 .tank-svg .mark-text.mark-level { fill: var(--text); font-weight: 650; }
+/* Hình bồn theo loại bồn (ảnh assets/tanks): cột chất lỏng + vạch chia vẽ đè lên ống thước mức để trống trong ảnh.
+   Chưa có dữ liệu thì ống trống, không làm mờ cả hình. Giao diện tối: ảnh dịu bớt cho khỏi chói trên nền tối. */
+.tank-pic.is-empty { opacity: 1; }
+.tank-pic .pic-tick { fill: #778ba4; }
+.tank-pic .pic-tick.wet { fill: #ebf5ff; }
+.tank-pic .liquid-surface { fill: #000; opacity: .3; }
+@media screen {
+  [data-theme="dark"] .tank-pic image { filter: brightness(.86); }
+}
 
 /* ============================== Biểu mẫu chuyên dụng ============================== */
 .tank-brief {
@@ -865,6 +878,10 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .geo-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; }
 .geo-prev { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .geo-prev .kv > div { grid-template-columns: 1fr; gap: 0; }
+/* Loại bồn trong form bồn: 2 ô chọn + hình nhỏ xem trước */
+.model-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 88px; gap: 0 14px; align-items: start; }
+.model-prev { height: 88px; margin-bottom: 14px; display: grid; place-items: center; border-radius: 12px; background: var(--stage); }
+.model-prev:empty { background: transparent; border: 1px dashed var(--border); }
 .confirm { display: flex; gap: 12px; align-items: flex-start; background: none; }
 .confirm-ic .ic { width: 22px; height: 22px; }
 .confirm.tone-critical .confirm-ic { color: var(--critical-ink); }
@@ -1064,6 +1081,8 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .tb-sep { display: none; }
   .mini-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid, .form-grid.three { grid-template-columns: minmax(0, 1fr); }
+  .model-row { grid-template-columns: minmax(0, 1fr) 88px; }
+  .model-row > .field:first-child { grid-column: 1 / -1; }
   .tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .tile-value { font-size: 23px; }
   .toolbar-end { margin-left: 0; }
@@ -1084,7 +1103,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .view { padding: 12px 10px 32px; }
   .conn-slot { padding: 10px 10px 0; }
   .card { padding: 15px 13px; }
-  .station-grid, .hmi-grid { grid-template-columns: minmax(0, 1fr); }
+  .hmi-grid { grid-template-columns: minmax(0, 1fr); }
   .topbar { gap: 8px; padding: 8px 10px; }
   .tb-actions { gap: 6px; }
   .tb-quick { gap: 6px; }
@@ -1096,7 +1115,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .btn, input, select { min-height: 44px; }
   .btn-sm { min-height: 40px; }
   .btn-sm.btn-ghost:has(.sr-only):not(:has(span:not(.sr-only))) { width: 40px; }
-  .chip, .select-sm { min-height: 40px; }
+  .chip { min-height: 40px; }
   .sidebar nav a { padding: 11px 12px; }
   .seg span { padding: 10px 16px; }
   .hmi-tab { height: 44px; }

@@ -440,10 +440,13 @@
   /* ------------------------------------------------------------------ *
    *  Bồn
    * ------------------------------------------------------------------ */
+  const modelOptions = (selected, none) => html`<option value="">${none}</option>${Object.entries(C.TANK_MODELS).map(([k, v]) => html`<option value="${k}" ${selected === k ? 'selected' : ''}>${v.label}</option>`)}`;
+
   function openTank(tankId) {
     const store = st();
     const t = tankId ? store.tank(tankId) : null;
     const g = t ? { ...store.TANK_DEFAULTS, ...t } : { ...store.TANK_DEFAULTS, code: '' };
+    const models = C.tankModels(g);
     const txCount = t ? store.txOfTank(t.id).length : 0;
     const body = html`
       <h3 class="form-section">Thông tin chung</h3>
@@ -462,6 +465,18 @@
           </div>
         </div>
         <div class="field"><label for="t-loc">Vị trí / khu vực</label><input id="t-loc" name="location" value="${g.location}" maxlength="80"></div>
+      </div>
+      <div class="model-row">
+        <div class="field">
+          <label for="t-model1">Loại bồn</label>
+          <select id="t-model1" name="model1">${modelOptions(models[0], 'Chưa chọn (vẽ theo kích thước)')}</select>
+          <div class="help">Hình bồn trên màn hình giám sát. Thể tích vẫn tính theo kích thước bên dưới.</div>
+        </div>
+        <div class="field">
+          <label for="t-model2">Bồn thứ hai (nếu mã này gồm 2 bồn)</label>
+          <select id="t-model2" name="model2" ${models[0] ? '' : 'disabled'}>${modelOptions(models[1], 'Không có')}</select>
+        </div>
+        <div class="model-prev" data-slot="model-prev"></div>
       </div>
       <div class="field"><label for="t-note">Ghi chú</label><input id="t-note" name="note" value="${g.note}" maxlength="300"></div>
 
@@ -505,6 +520,19 @@
         bindGeo(form, KN.ui.debounce(refresh, 120));
         form.elements.materialId.addEventListener('change', refresh);
         refresh();
+        // Loại bồn: chưa chọn bồn thứ nhất thì không chọn được bồn thứ hai; hình nhỏ xem trước bên cạnh
+        const drawModel = () => {
+          const E = form.elements;
+          E.model2.disabled = !E.model1.value;
+          if (!E.model1.value) E.model2.value = '';
+          const ms = [E.model1.value, E.model2.value].filter(Boolean);
+          form.querySelector('[data-slot="model-prev"]').innerHTML = ms.length
+            ? KN.charts.tankSvg({ tank: { code: E.code.value.trim(), models: ms }, hasData: false, status: 'nodata' }, { w: 72, h: 72 })
+            : '';
+        };
+        form.elements.model1.addEventListener('change', drawModel);
+        form.elements.model2.addEventListener('change', drawModel);
+        drawModel();
         form.addEventListener('click', async (e) => {
           if (e.target.closest('[data-act="new-mat"]')) {
             openMaterial(null, (m) => {
@@ -544,6 +572,7 @@
           critPct: C.parseNumber(E.critPct.value),
           deadVolumeL: Math.max(0, C.parseNumber(E.deadVolumeL.value) || 0),
           refHeightMm: Math.max(0, C.parseNumber(E.refHeightMm.value) || 0),
+          models: [E.model1.value, E.model1.value ? E.model2.value : ''].filter(Boolean),
         };
         const errEl = form.querySelector('[data-err="code"]');
         errEl.textContent = '';
