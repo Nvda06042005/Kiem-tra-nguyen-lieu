@@ -76,6 +76,7 @@
                 <button type="button" class="btn btn-primary" data-action="refill" aria-label="Ghi phiếu nạp">${icon('refill')}<span class="lbl">Nạp</span></button>
                 <button type="button" class="btn" data-action="usage" aria-label="Ghi xuất dùng">${icon('usage')}<span class="lbl">Xuất dùng</span></button>
                 <button type="button" class="btn" data-action="measure" aria-label="Ghi kết quả đo mức">${icon('measure')}<span class="lbl">Đo mức</span></button>
+                <button type="button" class="btn" data-action="adjust" aria-label="Ghi điều chỉnh tồn bồn">${icon('adjust')}<span class="lbl">Điều chỉnh</span></button>
               </div>
               <button type="button" class="btn btn-ghost btn-icon" data-action="theme" data-slot="theme-btn" aria-label="Chuyển giao diện sáng">${icon('sun')}</button>
             </div>

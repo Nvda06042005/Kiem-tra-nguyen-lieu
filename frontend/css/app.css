@@ -306,7 +306,8 @@ code {
 .paint-fx.is-ready { opacity: 1; }
 .tb-title h1 { font-size: 19px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-title h1:focus { outline: none; }
-.tb-sub { font-size: 12.5px; color: var(--text-3); }
+/* Ngày giờ dưới tiêu đề luôn một dòng (thiếu chỗ thì cắt "…") để thanh trên không cao lên */
+.tb-sub { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .tb-sep { width: 1px; height: 26px; background: var(--border); margin: 0 4px; }
 
@@ -1088,6 +1089,10 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
 @media (max-width: 1279px) {
   .detail-top { grid-template-columns: minmax(0, 1fr); }
   .mini-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Thanh trên có 4 nút ghi nhanh (Nạp, Xuất dùng, Đo mức, Điều chỉnh): trạng thái kết nối chỉ còn chấm màu + biểu tượng
+     (chữ vẫn hiện khi rê chuột và đọc được bằng trình đọc màn hình) để tiêu đề trang đủ chỗ */
+  .sync-pill .lbl { display: none; }
+  .sync-pill { padding: 0 11px; }
 }
 @media (max-width: 1100px) {
   .grid-2, .grid-2.wide-left, .grid-2.wide-right, .calc-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1103,6 +1108,9 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .app.nav-open .sidebar { transform: none; visibility: visible; }
   .btn.nav-toggle { display: inline-flex; }
   .topbar { padding: 8px 16px; }
+  /* Thanh bên thu lại: nút trên thanh trên chỉ còn biểu tượng (tên nút có trong aria-label) */
+  .tb-actions .lbl { display: none; }
+  .tb-actions .btn { width: 40px; padding: 0; }
   .view { padding: 18px 16px 40px; }
   .guide-layout { grid-template-columns: minmax(0, 1fr); }
   .toc { position: static; }
@@ -1110,11 +1118,7 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .conn-slot { padding: 12px 16px 0; }
 }
 @media (max-width: 760px) {
-  .tb-actions .lbl { display: none; }
-  .tb-actions .btn { width: 40px; padding: 0; }
   .tb-sub { display: none; }
-  .sync-pill .lbl { display: none; }
-  .sync-pill { padding: 0 11px; }
   .tb-sep { display: none; }
   .mini-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid, .form-grid.three { grid-template-columns: minmax(0, 1fr); }
@@ -1141,15 +1145,23 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .conn-slot { padding: 10px 10px 0; }
   .card { padding: 15px 13px; }
   .hmi-grid { grid-template-columns: minmax(0, 1fr); }
-  .topbar { gap: 8px; padding: 8px 10px; }
-  .tb-actions { gap: 6px; }
-  .tb-quick { gap: 6px; }
+  /* Điện thoại: 4 nút ghi nhanh sát nhau hơn một chút để tiêu đề trang (VD "Tổng quan") vẫn đọc được */
+  .topbar { gap: 6px; padding: 8px 10px; }
+  .tb-actions { gap: 4px; }
+  .tb-quick { gap: 4px; }
+  .tb-actions .btn { width: 38px; }
+  .btn.nav-toggle { width: 34px; }
+  .sync-pill { padding: 0 8px; gap: 5px; }
   .tb-actions [data-action="theme"] { display: none; }
   .tb-title h1 { font-size: 16.5px; }
   .auth-card { padding: 22px 18px 20px; }
   .xl-sheet th, .xl-sheet td { padding: 5px 6px; }
   .xl-sheet .xl-num { width: 7.5em; }
   .xl-sheet td:last-child { width: 3.8em; }
+}
+/* Điện thoại hẹp (360 px): nút trên thanh trên hẹp thêm để "Tổng quan" không bị cắt */
+@media (max-width: 374px) {
+  .tb-actions .btn { width: 36px; }
 }
 @media (pointer: coarse) {
   .btn, input, select { min-height: 44px; }

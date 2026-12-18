@@ -55,6 +55,7 @@
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (tự quy đổi theo KLR).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc; nếu đo định kỳ thì nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống mặt sơn) và <em>tỉ trọng</em> sơn (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
+                <li><strong>Khi cần sửa tồn sổ sách mà không đo lại → “Điều chỉnh”</strong> (nút trên thanh trên cùng, cạnh Nạp, Xuất dùng, Đo mức): nhập lượng tăng (+) hoặc giảm (−) theo kg, tấn hoặc lít và chọn lý do — chuyển sang / nhận từ bồn khác, hủy bỏ / hư hỏng, trả lại nhà cung cấp, lấy mẫu kiểm nghiệm, hiệu chỉnh sổ sách.</li>
                 <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
               </ol>
             </section>

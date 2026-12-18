@@ -63,7 +63,9 @@ Khi dùng thật:
 2. **Bồn chứa → Sửa cấu hình**: 32 bồn có sẵn (101–126, 205–208, 218, 219), đã gán loại bồn theo xưởng (113, 115, 122
    chưa chọn: chọn ở ô **Loại bồn**); nhập hình dạng và kích thước *bên trong* (mm) hoặc dán barem kiểm định; đặt mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết; **Vị trí** dạng `Khu A – …` để màn hình giám sát chia tab theo khu.
 3. **Đo kiểm** từng bồn một lần để ghi tồn đầu kỳ.
-4. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất, **Đo mức** định kỳ (nên cùng một giờ mỗi ngày).
+4. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất; **Điều chỉnh** khi cần sửa tồn sổ sách
+   (chuyển bồn, hư hỏng, lấy mẫu…); **Đo mức** khi cần đối chiếu (nếu đo định kỳ thì nên cùng một giờ mỗi ngày). Bốn nút
+   này nằm trên thanh trên cùng.
 
 ## Triển khai
 
