@@ -158,16 +158,10 @@
       <td>${unit}</td>
     </tr>`;
 
-  function distinct(field) {
-    const set = new Set();
-    for (const x of st().txAll()) if (x[field]) set.add(x[field]);
-    return [...set].sort((a, b) => a.localeCompare(b, 'vi')).slice(0, 200);
-  }
-
   /**
-   * Phiếu giao dịch không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện (tên người làm), ghi chú — bỏ theo yêu cầu
-   * của xưởng; phiếu Xuất dùng chỉ ghi khối lượng, số mẻ / lệnh sản xuất và sản phẩm. Giao dịch cũ đã có các thông tin này
-   * vẫn giữ nguyên trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký).
+   * Phiếu giao dịch không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện (tên người làm), số mẻ / lệnh sản xuất,
+   * sản phẩm, ghi chú — bỏ theo yêu cầu của xưởng; phiếu Xuất dùng chỉ ghi khối lượng. Giao dịch cũ đã có các thông tin này
+   * vẫn giữ nguyên trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, số mẻ, sản phẩm, ghi chú vẫn hiện ở cột "Chi tiết").
    */
   function openTx(type, tankId) {
     const store = st();
@@ -237,14 +231,6 @@
             <div class="help" data-slot="conv">${CONV_HELP}</div>
             <div class="field-error" data-err="qty"></div>
           </div>`}
-      ${type === 'usage'
-        ? html`
-          <div class="form-grid">
-            <div class="field"><label for="tx-batch">Số mẻ / lệnh sản xuất</label><input id="tx-batch" name="batchNo" maxlength="60"></div>
-            <div class="field"><label for="tx-prod">Sản phẩm</label><input id="tx-prod" name="product" maxlength="120" list="dl-prod"></div>
-          </div>
-          <datalist id="dl-prod">${distinct('product').map((s) => html`<option value="${s}"></option>`)}</datalist>`
-        : ''}
       ${type === 'adjust'
         ? html`<div class="field"><label for="tx-reason">Lý do <span class="req" aria-hidden="true">*</span></label>
             <select id="tx-reason" name="reason">${ADJ_REASONS.map((r) => html`<option>${r}</option>`)}</select></div>`
@@ -446,7 +432,6 @@
         const klr = `(KLR ${fmt.n(dens, 3)} kg/L)`;
         slot('conv').textContent = unit === 'kg' ? `= ${fmt.L(L)} ${klr}` : unit === 't' ? `= ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}` : `= ${fmt.kg(kg)} ${klr}`;
         Object.assign(tx, { qtyKg: kg, qtyL: L, unit });
-        if (type === 'usage') Object.assign(tx, { batchNo: E('batchNo').value, product: E('product').value });
         if (type === 'adjust') tx.reason = E('reason').value;
       }
       const chk = store.checkTx(tx, newTank ? { tank: newTank } : undefined);

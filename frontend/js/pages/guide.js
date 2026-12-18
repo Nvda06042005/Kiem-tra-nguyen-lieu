@@ -53,7 +53,7 @@
                 <li><strong>Cấu hình bồn</strong> (Bồn chứa → Sửa cấu hình): nguyên liệu đang chứa, <em>loại bồn</em> (hình hiện trên Màn hình giám sát; mã gồm 2 bồn thì chọn thêm bồn thứ hai), hình dạng và <em>kích thước bên trong</em>, mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết. Thể tích và % luôn tính theo kích thước hoặc barem, không theo loại bồn. Nếu có biên bản kiểm định, chọn “Theo barem” và dán bảng chiều cao → thể tích.</li>
                 <li><strong>Đo kiểm lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (tự quy đổi theo KLR).</li>
-                <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra, số mẻ/lệnh sản xuất và sản phẩm.</li>
+                <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc; nếu đo định kỳ thì nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống mặt sơn) và <em>tỉ trọng</em> sơn (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
                 <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
               </ol>
@@ -171,7 +171,7 @@
 
             <section class="card" id="g-lots">
               <h2>8. Truy xuất theo lần nạp</h2>
-              <p>Trang chi tiết bồn ước tính lượng còn lại của từng lần nạp theo <strong>nhập trước – xuất trước (FIFO)</strong>; khi xuất dùng có thể ghi số mẻ/lệnh sản xuất. Lưu ý: chất lỏng trong bồn bị trộn lẫn nên FIFO chỉ là quy ước để truy xuất; khi có sự cố chất lượng nên coi mọi mẻ sản xuất trong khoảng thời gian lần nạp đó còn trong bồn đều có thể liên quan.</p>
+              <p>Trang chi tiết bồn ước tính lượng còn lại của từng lần nạp theo <strong>nhập trước – xuất trước (FIFO)</strong>. Lưu ý: chất lỏng trong bồn bị trộn lẫn nên FIFO chỉ là quy ước để truy xuất; khi có sự cố chất lượng nên coi mọi mẻ sản xuất trong khoảng thời gian lần nạp đó còn trong bồn đều có thể liên quan.</p>
             </section>
 
             <section class="card" id="g-barem">

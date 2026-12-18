@@ -91,10 +91,10 @@ Khối lượng sơn (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
 ## Tài khoản và quyền
 
 Cả xưởng dùng chung tài khoản quản trị `KOVANL`; giao diện không có trang tạo tài khoản cho nhân viên. Phiếu
-nạp / xuất / đo / điều chỉnh không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện, ghi chú (xưởng không dùng); giao
-dịch cũ đã có các thông tin này vẫn giữ trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, ghi chú vẫn hiện ở cột
-"Chi tiết" của nhật ký). Máy chủ vẫn hỗ trợ nhiều tài khoản với ba vai trò dưới đây (API `/api/users`, chỉ quản trị viên
-gọi được) để dùng sau nếu cần.
+nạp / xuất / đo / điều chỉnh không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện, số mẻ / lệnh sản xuất, sản phẩm,
+ghi chú (xưởng không dùng); phiếu xuất dùng chỉ ghi khối lượng. Giao dịch cũ đã có các thông tin này vẫn giữ trong cơ sở
+dữ liệu (số lô, nhà cung cấp, chứng từ, số mẻ, sản phẩm, ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký). Máy chủ vẫn
+hỗ trợ nhiều tài khoản với ba vai trò dưới đây (API `/api/users`, chỉ quản trị viên gọi được) để dùng sau nếu cần.
 
 | Vai trò | Được làm |
 |---|---|
