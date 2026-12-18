@@ -201,7 +201,7 @@
     return 'Chưa cấu hình kích thước';
   }
 
-  /** Số lô, nhà cung cấp, chứng từ, số mẻ, sản phẩm, ghi chú: phiếu mới không còn ô nhập — chỉ giao dịch cũ có. */
+  /** Số lô, nhà cung cấp, chứng từ, số mẻ, sản phẩm, lý do điều chỉnh, ghi chú: phiếu mới không còn ô nhập — chỉ giao dịch cũ có. */
   function txDetail(x, r) {
     const bits = [];
     if (x.type === 'refill') {

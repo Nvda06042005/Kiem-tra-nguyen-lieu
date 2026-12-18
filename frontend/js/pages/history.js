@@ -24,7 +24,7 @@
       const k = kf(x.ts);
       if (k < from || k > to) continue;
       if (needle) {
-        // Số mẻ, sản phẩm, số lô, nhà cung cấp, chứng từ, ghi chú: phiếu mới không còn ô nhập, chỉ giao dịch cũ có (hiện ở cột "Chi tiết")
+        // Số mẻ, sản phẩm, lý do, số lô, nhà cung cấp, chứng từ, ghi chú: phiếu mới không còn ô nhập, chỉ giao dịch cũ có (hiện ở cột "Chi tiết")
         const hay = [t.code, x.batchNo, x.product, x.reason, x.materialName, x.lot, x.supplier, x.docNo, x.note].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(needle)) continue;
       }
@@ -287,12 +287,10 @@
         { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
         { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
         { header: 'Chiều cao đo (mm)', type: 'number', decimals: 0, width: 13 },
-        { header: 'Lý do', type: 'text', width: 18 },
       ],
       rows: res.rows.map((o) => [
         new Date(o.x.ts), KN.ui.txLabel(o.x.type), o.t.code, o.x.materialName || '', o.r ? KN.txQty(o.r) : null,
         o.r ? o.r.before : null, o.r ? o.r.after : null, o.x.type === 'measure' && o.x.heightMm != null ? o.x.heightMm : null,
-        o.x.reason || '',
       ]),
     }]);
   }
@@ -311,7 +309,7 @@
               <select id="lg-type"><option value="">Tất cả</option>${Object.entries(C.TX_TYPES).map(([k, v]) => html`<option value="${k}" ${Lg.type === k ? 'selected' : ''}>${v.label}</option>`)}</select></div>
             <div class="field field-inline"><label for="lg-tank">Bồn</label><select id="lg-tank">${KN.ui.tankOptions(Lg.tank, { all: true })}</select></div>
             <div class="field field-inline grow"><label class="sr-only" for="lg-q">Tìm</label>
-              <div class="search">${icon('search')}<input id="lg-q" type="search" placeholder="Bồn, nguyên liệu, lý do…" value="${Lg.q}"></div></div>
+              <div class="search">${icon('search')}<input id="lg-q" type="search" placeholder="Bồn, nguyên liệu…" value="${Lg.q}"></div></div>
             <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
           </div>
         </section>
