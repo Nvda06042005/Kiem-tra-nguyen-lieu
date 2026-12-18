@@ -163,9 +163,9 @@
   }
 
   /**
-   * Phiếu giao dịch không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện, ghi chú (bỏ theo yêu cầu của xưởng);
-   * giao dịch cũ đã có các thông tin này vẫn giữ nguyên trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, ghi chú
-   * vẫn hiện ở cột "Chi tiết" của nhật ký).
+   * Phiếu giao dịch không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện (tên người làm), ghi chú — bỏ theo yêu cầu
+   * của xưởng; phiếu Xuất dùng chỉ ghi khối lượng, số mẻ / lệnh sản xuất và sản phẩm. Giao dịch cũ đã có các thông tin này
+   * vẫn giữ nguyên trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký).
    */
   function openTx(type, tankId) {
     const store = st();
@@ -174,7 +174,7 @@
       return;
     }
     const preset = tankId && store.tank(tankId) && store.geoOf(store.tank(tankId)).valid ? tankId : '';
-    const qtyLabel = { refill: 'Lượng nạp', usage: 'Lượng xuất', adjust: 'Lượng điều chỉnh (+ tăng / − giảm)' }[type];
+    const qtyLabel = { refill: 'Lượng nạp', usage: 'Khối lượng', adjust: 'Lượng điều chỉnh (+ tăng / − giảm)' }[type];
     const body = html`
       <div class="form-grid">
         <div class="field">
@@ -441,7 +441,7 @@
         const unit = E('unit').value;
         if (!Number.isFinite(q) || (type !== 'adjust' && q <= 0) || q === 0) {
           slot('conv').textContent = 'Nhập theo kg hoặc lít — tự quy đổi theo khối lượng riêng của nguyên liệu.';
-          if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', type === 'adjust' ? 'Nhập số khác 0 (âm để giảm tồn).' : 'Nhập số lượng lớn hơn 0.');
+          if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', type === 'adjust' ? 'Nhập số khác 0 (âm để giảm tồn).' : `Nhập ${qtyLabel.toLowerCase()} lớn hơn 0.`);
           slot('preview').innerHTML = '';
           return null;
         }

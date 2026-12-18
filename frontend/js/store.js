@@ -394,7 +394,7 @@
       const when = new Date(neg.tx.ts).toLocaleString('vi-VN');
       errors.push(
         neg.tx === probe
-          ? `Lượng xuất vượt tồn sổ sách tại thời điểm đó (còn ${KN.fmt ? KN.fmt.kg(row.before) : row.before.toFixed(2)}). Hãy kiểm tra lại số lượng hoặc ghi "Đo kiểm" để cập nhật tồn thực tế.`
+          ? `Khối lượng xuất vượt tồn sổ sách tại thời điểm đó (còn ${KN.fmt ? KN.fmt.kg(row.before) : row.before.toFixed(2)}). Hãy kiểm tra lại khối lượng hoặc ghi "Đo kiểm" để cập nhật tồn thực tế.`
           : `Giao dịch này làm tồn bị âm ở thời điểm sau đó (${when}). Kiểm tra lại số lượng/thời gian.`
       );
     }
