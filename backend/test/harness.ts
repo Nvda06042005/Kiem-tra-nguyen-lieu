@@ -124,6 +124,10 @@ export async function startApp(dbName: string, env: Record<string, string> = {},
     BCRYPT_ROUNDS: '4',
     CHANGE_WATCH_SECONDS: '0',
     EVENTS_HEARTBEAT_SECONDS: '20',
+    // sao lưu tự động tắt trong kiểm thử (bài kiểm thử sao lưu tự bật)
+    BACKUP_CHECK_MINUTES: '0',
+    BACKUP_FIRST_DELAY_SECONDS: '0',
+    BACKUP_KEEP: '30',
     ...env,
   });
   const { config } = await import('../src/config');
@@ -134,6 +138,9 @@ export async function startApp(dbName: string, env: Record<string, string> = {},
     changeWatchSeconds: Number(process.env.CHANGE_WATCH_SECONDS) || 0,
     connectRetrySeconds: Number(process.env.DB_RETRY_SECONDS) || 30,
     heartbeatSeconds: Number(process.env.EVENTS_HEARTBEAT_SECONDS) || 20,
+    backupCheckMinutes: Number(process.env.BACKUP_CHECK_MINUTES) || 0,
+    backupFirstDelaySeconds: Number(process.env.BACKUP_FIRST_DELAY_SECONDS) || 0,
+    backupKeep: Number(process.env.BACKUP_KEEP) || 30,
     bcryptRounds: 4,
   });
   const { Test } = await import('@nestjs/testing');

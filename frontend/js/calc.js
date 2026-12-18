@@ -259,6 +259,49 @@
     return { shape, valid: valid && capacityL > 0, errors, maxH, capacityL, volumeAt, heightAt, parts };
   }
 
+  /* ------------------------------------------------------------------ *
+   *  BẢNG ĐO BỒN (theo bảng Excel của xưởng)
+   * ------------------------------------------------------------------ */
+  /** Hằng số π của bảng Excel — giữ đúng 3,14 để kết quả khớp bảng tính của xưởng. */
+  const SHEET_PI = 3.14;
+
+  /**
+   * Khối lượng sơn trong bồn trụ đứng, đúng công thức Excel  =B3*B7-(3.14*B5*B5*(B6/100)*B7):
+   *   V (B3) thể tích bồn, m³ · r (B5) bán kính = đường kính D ÷ 2, m
+   *   hCm (B6) chiều cao phần đo được, cm — đo từ miệng bồn xuống mặt sơn (phần trống)
+   *   density (B7) tỉ trọng sơn, g/cm³ (= tấn/m³ = kg/L)
+   * Kết quả tons = m³ × g/cm³ = tấn. Tính đúng thứ tự phép tính của ô Excel.
+   */
+  function sheetMass(V, D, hCm, density) {
+    const r = D / 2;
+    const tons = V * density - SHEET_PI * r * r * (hCm / 100) * density;
+    const emptyM3 = SHEET_PI * r * r * (hCm / 100);
+    return {
+      r,
+      tons,
+      kg: tons * 1000,
+      paintM3: V - emptyM3,
+      /** Chiều cao phần trống lớn nhất (cm) — tới đáy bồn thì khối lượng bằng 0. */
+      maxHcm: r > 0 ? (V / (SHEET_PI * r * r)) * 100 : 0,
+    };
+  }
+
+  /**
+   * Cấu hình bồn trụ đứng có đường kính Dmm (mm) và dung tích đúng capacityL (L): giữ kiểu đáy,
+   * tính lại chiều cao thân trụ H. Trả về null nếu dung tích không đủ cho phần đáy.
+   */
+  function fitVcyl(g, Dmm, capacityL) {
+    const base = { ...g, shape: 'vcyl', D: Dmm, H: 0 };
+    const bottom = geometry(base);
+    const bottomL = bottom.valid ? bottom.capacityL : 0;
+    const area = PI * (Dmm / 2) * (Dmm / 2);
+    if (!(area > 0) || !(capacityL > 0)) return null;
+    const H = Math.round((((capacityL - bottomL) * MM3_PER_L) / area) * 100) / 100;
+    if (!(H > 0)) return null;
+    const out = { ...base, H };
+    return geometry(out).valid ? out : null;
+  }
+
   /**
    * Lập barem (bảng chiều cao → thể tích) từ mô hình hình học.
    * Mỗi dòng: { h (mm), v (L), perMm (L trên 1 mm tại mức đó), pct (% dung tích) }.
@@ -596,6 +639,7 @@
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
+    SHEET_PI, sheetMass, fitVcyl,
     pad, localKey, toMs, makeKeyFn, keyToDate, addDays, keyRange, daysBetweenKeys, dayStartMs,
     txCompare, replay, balanceAt, dailyLedger, sumLedgers, averageDaily, fifoLots, tankMetrics,
     parseNumber, parseTableText, niceTicks,

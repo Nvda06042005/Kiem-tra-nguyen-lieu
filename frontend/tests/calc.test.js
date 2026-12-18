@@ -235,6 +235,34 @@ test('FIFO lô còn trong bồn', () => {
   near(lots[0].kg, 50);
 });
 
+test('bảng đo bồn: đúng công thức Excel =B3*B7-(3.14*B5*B5*(B6/100)*B7) của xưởng', () => {
+  // Ảnh bảng Excel: V 6,65 m³ · đường kính 1,90 m · bán kính 0,95 m · h 0,50 cm · tỉ trọng 1,30 g/cm³ → 8,63
+  const s = C.sheetMass(6.65, 1.9, 0.5, 1.3);
+  assert.equal(C.SHEET_PI, 3.14);
+  assert.equal(s.r, 0.95);
+  assert.equal(s.tons, 6.65 * 1.3 - 3.14 * 0.95 * 0.95 * (0.5 / 100) * 1.3);
+  assert.equal(s.tons.toFixed(2), '8.63');
+  near(s.kg, 8626.579975, 1e-9);
+  near(s.paintM3, 6.65 - 3.14 * 0.95 * 0.95 * 0.005, 1e-12);
+  // h = 0: đầy bồn → V × tỉ trọng; h tới đáy → 0; sâu hơn đáy → âm (form báo lỗi)
+  near(C.sheetMass(6.65, 1.9, 0, 1.3).tons, 8.645, 1e-12);
+  near(C.sheetMass(6.65, 1.9, s.maxHcm, 1.3).tons, 0, 1e-9);
+  assert.ok(C.sheetMass(6.65, 1.9, s.maxHcm + 1, 1.3).tons < 0);
+});
+
+test('đổi thể tích/đường kính bồn từ bảng đo: giữ kiểu đáy, tính lại chiều cao thân cho đúng dung tích', () => {
+  const flat = C.fitVcyl({ shape: 'vcyl', D: 1200, H: 1500, bottom: 'flat', code: '101' }, 1900, 6650);
+  assert.equal(flat.D, 1900);
+  assert.equal(flat.code, '101');
+  near(C.geometry(flat).capacityL, 6650, 1e-5);
+  const cone = C.fitVcyl({ shape: 'vcyl', D: 1200, H: 1500, bottom: 'cone', coneH: 300, coneD: 0 }, 1900, 6650);
+  assert.equal(cone.bottom, 'cone');
+  near(C.geometry(cone).capacityL, 6650, 1e-5);
+  assert.ok(cone.H < flat.H, 'đáy côn chứa một phần thể tích → thân trụ thấp hơn');
+  assert.equal(C.fitVcyl({ shape: 'vcyl', bottom: 'flat' }, 1900, 0), null);
+  assert.equal(C.fitVcyl({ shape: 'vcyl', bottom: 'hemi' }, 1900, 100), null, 'nhỏ hơn cả đáy bán cầu');
+});
+
 test('trạng thái bồn theo ngưỡng', () => {
   const geo = C.geometry({ shape: 'rect', L: 1000, W: 1000, H: 1000 }); // 1000 L
   const keyOf = C.makeKeyFn(0);

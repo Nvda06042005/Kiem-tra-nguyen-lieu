@@ -1,4 +1,4 @@
-/* KovaNano — Trang Cài đặt & sao lưu */
+/* KovaNano — Trang Cài đặt & sao lưu (không có trên menu; mở bằng địa chỉ #/settings) */
 (function () {
   'use strict';
   const KN = window.KN;
@@ -9,21 +9,81 @@
   function dataCard() {
     const st = KN.store;
     const admin = KN.api.can.admin();
-    const last = KN.app.lastBackupAt();
     return html`
       <dl class="kv cols-2">
         <div><dt>Nơi lưu</dt><dd>PostgreSQL trên máy chủ (Supabase) — mọi máy dùng chung, cập nhật tức thì</dd></div>
         <div><dt>Số liệu</dt><dd>${st.tanks().length} bồn · ${st.materials().length} nguyên liệu · ${fmt.n(st.txAll().length, 0)} giao dịch</dd></div>
-        <div><dt>Sao lưu gần nhất (trên máy này)</dt><dd>${last ? fmt.dt(last) : html`<span class="text-warning">Chưa sao lưu</span>`}</dd></div>
+        <div><dt>Sao lưu tự động</dt><dd>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</dd></div>
         <div><dt>Nhật ký thay đổi</dt><dd>Máy chủ ghi lại mọi lần thêm/sửa/xóa kèm người thực hiện</dd></div>
       </dl>
       <div class="btn-row">
-        <button type="button" class="btn btn-primary" data-action="backup">${icon('download')}Sao lưu (tải file .json)</button>
+        <button type="button" class="btn" data-action="backup">${icon('download')}Tải file sao lưu (.json)</button>
         ${admin ? html`<button type="button" class="btn" data-act="import">${icon('upload')}Khôi phục từ file sao lưu…</button>
         <input type="file" id="st-import" accept=".json,application/json" hidden>` : ''}
       </div>
-      <p class="muted small">File sao lưu chứa toàn bộ cấu hình bồn, nguyên liệu và giao dịch — nên tải định kỳ và cất ở nơi an toàn.
-        ${admin ? html`Khôi phục sẽ <strong>thay thế toàn bộ</strong> dữ liệu trên máy chủ cho mọi máy (khôi phục nhầm vẫn đưa về được bằng lệnh ở trang <a href="#/account">Tài khoản &amp; máy chủ</a>).` : 'Chỉ quản trị viên khôi phục được từ file sao lưu.'}</p>`;
+      <p class="muted small">File sao lưu chứa toàn bộ cấu hình bồn, nguyên liệu và giao dịch.
+        ${admin ? html`Khôi phục sẽ <strong>thay thế toàn bộ</strong> dữ liệu trên máy chủ cho mọi máy.` : 'Chỉ quản trị viên khôi phục được từ file sao lưu.'}</p>`;
+  }
+
+  /* ---------------- Bản sao lưu tự động trên máy chủ ---------------- */
+  let serverList = null; // { backups, keep } | { error } | null (đang tải)
+
+  /** Bản sao lưu của máy chủ (dạng dòng như /api/data) → file sao lưu của trang (cùng dạng nút "Tải file sao lưu"). */
+  function backupFile(d) {
+    return { app: 'KovaNano-TMS', schema: KN.store.SCHEMA, exportedAt: d.createdAt, settings: d.settings || {}, ...window.KNDbMap.fromRows(d) };
+  }
+
+  function serverCard() {
+    if (!KN.api.can.admin()) return html`<p class="muted">Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày. Chỉ quản trị viên xem và khôi phục được các bản sao lưu.</p>`;
+    if (!serverList) return html`<p class="muted">Đang tải danh sách bản sao lưu…</p>`;
+    if (serverList.error) {
+      return html`<div class="callout tone-warning">${icon('alert')}<div>Chưa tải được danh sách bản sao lưu: ${serverList.error}</div></div>
+        <div class="btn-row"><button type="button" class="btn btn-sm" data-act="bk-reload">${icon('refresh')}Thử lại</button></div>`;
+    }
+    const list = serverList.backups;
+    return html`
+      <p class="muted small">Mỗi ngày (giờ Việt Nam) máy chủ chụp toàn bộ dữ liệu một lần — lúc máy chủ chạy lần đầu trong ngày — và giữ ${serverList.keep} bản gần nhất.</p>
+      ${list.length
+        ? html`<div class="table-wrap">
+            <table class="data">
+              <thead><tr><th scope="col">Sao lưu lúc</th><th scope="col" class="num">Bồn</th><th scope="col" class="num">Nguyên liệu</th><th scope="col" class="num">Giao dịch</th><th scope="col" class="num">Dung lượng</th><th scope="col" class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <tbody>${list.map((b) => html`<tr>
+                <td>${fmt.dt(b.created_at)}</td>
+                <td class="num">${fmt.n(b.tanks, 0)}</td><td class="num">${fmt.n(b.materials, 0)}</td><td class="num">${fmt.n(b.tx, 0)}</td>
+                <td class="num">${fmt.n(Math.max(1, b.stored_bytes / 1024), 0)} KB</td>
+                <td class="actions"><button type="button" class="btn btn-sm" data-act="bk-get" data-day="${b.day}">${icon('download')}Tải file</button>
+                  <button type="button" class="btn btn-sm btn-danger-ghost" data-act="bk-restore" data-day="${b.day}">Khôi phục…</button></td>
+              </tr>`)}</tbody>
+            </table>
+          </div>`
+        : html`<p class="muted">Chưa có bản sao lưu nào — máy chủ tạo bản đầu tiên ít phút sau khi khởi động.</p>`}
+      <div class="btn-row"><button type="button" class="btn" data-act="bk-now">${icon('cloudUp')}Sao lưu ngay trên máy chủ</button></div>`;
+  }
+
+  /** Hỏi rồi khôi phục dữ liệu (file tải lên hoặc bản sao lưu của máy chủ): thay toàn bộ dữ liệu trên máy chủ trong một lần ghi. */
+  async function restore(obj, source) {
+    const st = KN.store;
+    let parsed;
+    try {
+      parsed = st.parseBackup(obj);
+    } catch (er) {
+      toast('critical', er.message);
+      return;
+    }
+    const ok = await confirmBox({
+      title: 'Khôi phục dữ liệu?',
+      message: html`<p>${source} — sao lưu lúc ${obj.exportedAt ? fmt.dt(obj.exportedAt) : '—'}: ${parsed.tanks.length} bồn, ${parsed.materials.length} nguyên liệu, ${fmt.n(parsed.tx.length, 0)} giao dịch${parsed.demo ? ` (bỏ ${fmt.n(parsed.demo, 0)} giao dịch mẫu của bản cũ)` : ''}.</p>
+        <p>Toàn bộ dữ liệu hiện tại trên máy chủ sẽ bị <strong>thay thế</strong> — mọi máy đều thấy dữ liệu này. Dữ liệu hiện tại vẫn còn trong bản sao lưu tự động của hôm nay và nhật ký thay đổi.</p>`,
+      confirmText: 'Khôi phục',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const r = await st.importData(obj);
+      toast('good', `Đã khôi phục ${r.tanks} bồn, ${r.materials} nguyên liệu, ${fmt.n(r.tx, 0)} giao dịch${r.dropped ? ` (bỏ qua ${r.dropped} dòng lỗi)` : ''}.`, 6500);
+    } catch (er) {
+      toast('critical', 'Không khôi phục được: ' + er.message, 8000);
+    }
   }
 
   KN.pages.settings = {
@@ -82,6 +142,10 @@
         <section class="card">
           <header class="card-head"><h2>Dữ liệu & sao lưu</h2></header>
           <div data-slot="data">${dataCard()}</div>
+        </section>
+        <section class="card">
+          <header class="card-head"><h2>Sao lưu tự động trên máy chủ</h2></header>
+          <div data-slot="server-backups">${serverCard()}</div>
         </section>`;
     },
     mount(root) {
@@ -128,32 +192,51 @@
           toast('critical', 'File không đọc được (không phải JSON hợp lệ).');
           return;
         }
-        let parsed;
-        try {
-          parsed = st.parseBackup(obj);
-        } catch (er) {
-          toast('critical', er.message);
-          return;
-        }
-        const ok = await confirmBox({
-          title: 'Khôi phục từ file sao lưu?',
-          message: html`<p>File <strong>${file.name}</strong> — sao lưu lúc ${obj.exportedAt ? fmt.dt(obj.exportedAt) : '—'}: ${parsed.tanks.length} bồn, ${parsed.materials.length} nguyên liệu, ${fmt.n(parsed.tx.length, 0)} giao dịch${parsed.demo ? ` (bỏ ${fmt.n(parsed.demo, 0)} giao dịch mẫu của bản cũ)` : ''}.</p>
-            <p>Toàn bộ dữ liệu hiện tại trên máy chủ sẽ bị <strong>thay thế</strong> — mọi máy đều thấy dữ liệu của file này. Nên tải file sao lưu dữ liệu hiện tại trước.</p>`,
-          confirmText: 'Khôi phục',
-          danger: true,
-        });
-        if (!ok) return;
-        try {
-          const r = await st.importData(obj);
-          toast('good', `Đã khôi phục ${r.tanks} bồn, ${r.materials} nguyên liệu, ${fmt.n(r.tx, 0)} giao dịch${r.dropped ? ` (bỏ qua ${r.dropped} dòng lỗi)` : ''}.`, 6500);
-        } catch (er) {
-          toast('critical', 'Không khôi phục được: ' + er.message, 8000);
-        }
+        await restore(obj, html`File <strong>${file.name}</strong>`);
       });
 
-      root.addEventListener('click', (e) => {
+      const slot = () => root.querySelector('[data-slot="server-backups"]');
+      const paint = () => { const el = slot(); if (el && el.isConnected) el.innerHTML = String(serverCard()); };
+      async function load() {
+        if (!KN.api.can.admin()) return;
+        try {
+          serverList = await KN.api.backups.list();
+        } catch (er) {
+          serverList = { error: er.message };
+        }
+        paint();
+      }
+      serverList = null;
+      load();
+
+      root.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-act]');
-        if (b && b.dataset.act === 'import') root.querySelector('#st-import').click();
+        if (!b) return;
+        const act = b.dataset.act;
+        if (act === 'import') { root.querySelector('#st-import').click(); return; }
+        if (act === 'bk-reload') { serverList = null; paint(); load(); return; }
+        if (!['bk-now', 'bk-get', 'bk-restore'].includes(act) || b.disabled) return;
+        b.disabled = true;
+        try {
+          if (act === 'bk-now') {
+            const r = await KN.api.backups.now();
+            toast('good', `Đã sao lưu trên máy chủ: ${r.backup.tanks} bồn, ${r.backup.materials} nguyên liệu, ${fmt.n(r.backup.tx, 0)} giao dịch.`);
+            await load();
+            return;
+          }
+          const obj = backupFile(await KN.api.backups.get(b.dataset.day));
+          if (act === 'bk-get') {
+            const name = `KovaNano_saoluu_maychu_${b.dataset.day}.json`;
+            KN.ui.downloadText(name, JSON.stringify(obj));
+            toast('good', `Đã tải file ${name} (${fmt.n(obj.tx.length, 0)} giao dịch).`);
+          } else {
+            await restore(obj, html`Bản sao lưu tự động của máy chủ ngày <strong>${fmt.dayKey(b.dataset.day)}</strong>`);
+          }
+        } catch (er) {
+          toast('critical', er.message, 6500);
+        } finally {
+          if (b.isConnected) b.disabled = false;
+        }
       });
     },
     update(root) {

@@ -20,6 +20,8 @@ import { AppController } from './app.controller';
 import { AuthController } from './auth/auth.controller';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
+import { BackupService } from './backup/backup.service';
+import { BackupsController } from './backup/backups.controller';
 import { config } from './config';
 import { DatabaseService } from './database/database.service';
 import { EventsController } from './events/events.controller';
@@ -31,8 +33,8 @@ import { UsersService } from './users/users.service';
 
 @Module({
   imports: [JwtModule.register({ secret: config.authSecret, signOptions: { expiresIn: config.tokenTtlHours * 3600 } })],
-  controllers: [AppController, AuthController, UsersController, InventoryController, EventsController],
-  providers: [DatabaseService, EventsService, UsersService, AuthService, AuthGuard, InventoryService],
+  controllers: [AppController, AuthController, UsersController, InventoryController, EventsController, BackupsController],
+  providers: [DatabaseService, EventsService, UsersService, AuthService, AuthGuard, InventoryService, BackupService],
 })
 export class AppModule {}
 

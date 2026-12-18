@@ -24,11 +24,7 @@
       out.push(html`<div class="banner tone-info">${icon('info')}<div><strong>Bắt đầu sử dụng:</strong>
         ${st.materials().length ? '' : html`thêm <a href="#/materials">nguyên liệu</a> (khối lượng riêng); `}${configured ? '' : html`vào <a href="#/tanks">Bồn chứa</a> nhập kích thước thật và gán nguyên liệu; `}rồi ghi <strong>Đo kiểm</strong> từng bồn để có tồn đầu kỳ.</div></div>`);
     }
-    // Dữ liệu đã nằm trên máy chủ; quản trị viên vẫn nên giữ thêm bản sao lưu định kỳ
-    const last = Date.parse(KN.app.lastBackupAt() || '') || 0;
-    if (KN.api.can.admin() && st.txAll().length > 0 && Date.now() - last > 14 * 864e5) {
-      out.push(html`<div class="banner tone-neutral">${icon('download')}<div>${last ? html`Lần sao lưu gần nhất trên máy này: ${fmt.dt(last)}.` : 'Máy này chưa tải file sao lưu lần nào.'} Nên tải file sao lưu định kỳ (2 tuần/lần) và cất ở nơi an toàn.</div><button type="button" class="btn btn-sm" data-action="backup">Sao lưu ngay</button></div>`);
-    }
+    // Không nhắc tải file sao lưu: máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày
     return out;
   }
 

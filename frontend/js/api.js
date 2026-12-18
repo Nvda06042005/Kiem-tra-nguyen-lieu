@@ -414,10 +414,17 @@
     admin: () => Boolean(state.user && state.user.role === 'admin'),
   };
 
+  /** Sao lưu tự động mỗi ngày trên máy chủ (chỉ quản trị viên): danh sách, sao lưu ngay, nội dung một bản (dạng dòng như /api/data). */
+  const backups = {
+    list: () => request('GET', '/api/backups', undefined, { retries: 1 }),
+    now: () => request('POST', '/api/backups', undefined, { timeout: 120000 }),
+    get: (day) => request('GET', '/api/backups/' + encodeURIComponent(day), undefined, { timeout: 120000, retries: 1 }),
+  };
+
   KN.api = {
     BASE, state, ApiError, can,
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     init, retry: connect, login, logout, logoutAll, changePassword, updateProfile, lastUser,
-    health, request, adapter,
+    health, request, adapter, backups,
   };
 })();

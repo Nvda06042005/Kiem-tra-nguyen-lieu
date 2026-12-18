@@ -36,4 +36,10 @@ export const config = {
   changeWatchSeconds: Math.max(0, Number(env('CHANGE_WATCH_SECONDS', '15')) || 0),
   /** Nhịp giữ kết nối của kênh cập nhật tức thì (giây) */
   heartbeatSeconds: Math.max(1, Number(env('EVENTS_HEARTBEAT_SECONDS', '20')) || 20),
+  /** Sao lưu tự động: kiểm tra mỗi chừng này phút, hôm nay (giờ Việt Nam) chưa có bản sao lưu thì tạo; 0 = tắt */
+  backupCheckMinutes: Math.max(0, Number(env('BACKUP_CHECK_MINUTES', '60')) || 0),
+  /** Lần kiểm tra sao lưu đầu tiên sau khi máy chủ khởi động (giây) */
+  backupFirstDelaySeconds: Math.max(0, Number(env('BACKUP_FIRST_DELAY_SECONDS', '30')) || 0),
+  /** Số bản sao lưu giữ lại (mỗi ngày một bản, bỏ bản cũ nhất) */
+  backupKeep: Math.max(1, Number(env('BACKUP_KEEP', '30')) || 30),
 };

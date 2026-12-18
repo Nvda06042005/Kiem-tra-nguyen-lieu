@@ -87,7 +87,7 @@ describeDb('migration trên PostgreSQL', () => {
       update kovanano_tanks set code = '112' where code = 'FM112';
       update kovanano_tanks set extra = extra || '{"models": ["tote"]}' where code = '101';
       insert into kovanano_tanks (id, code, shape) values ('tu205', '205', 'hcyl');`);
-    expect(await applyMigrations(db, DIR)).toEqual(['006_tank_models.sql']);
+    expect(await applyMigrations(db, DIR)).toEqual(loadMigrations(DIR).filter((x) => x.version >= 6).map((x) => x.name));
     const tanks = await sql<{ id: string; code: string; shape: string; extra: { models?: string[] } }>(db, 'select id, code, shape, extra from kovanano_tanks');
     const by = (code: string) => tanks.find((t) => t.code === code)!;
     expect(tanks).toHaveLength(32);

@@ -875,6 +875,45 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .calc-strip strong { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .calc-strip em { font-style: normal; font-size: 12px; color: var(--text-3); }
 .calc-strip.big strong { font-size: 21px; letter-spacing: -.01em; }
+/* Bảng đo bồn — giống bảng Excel của xưởng: lưới mảnh, ô xanh nhập số đo, ô vàng là khối lượng sơn */
+.xl-wrap { margin-bottom: 14px; }
+.xl-sheet {
+  --xl-in-bg: #c6efce; --xl-in-ink: #0b3d14; --xl-in-field: rgba(255, 255, 255, .6);
+  --xl-out-bg: #ffeb84; --xl-out-ink: #3d2f00;
+  width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; background: var(--surface);
+}
+[data-theme="dark"] .xl-sheet {
+  --xl-in-bg: #1f3a25; --xl-in-ink: #c3ebca; --xl-in-field: rgba(0, 0, 0, .28);
+  --xl-out-bg: #4b410f; --xl-out-ink: #ffe68a;
+}
+.xl-sheet caption {
+  padding: 9px 10px; font-weight: 700; letter-spacing: .02em; text-align: center; color: var(--text);
+  border: 1px solid var(--border-strong); border-bottom: 0; background: var(--surface-3);
+}
+.xl-sheet th, .xl-sheet td { border: 1px solid var(--border-strong); padding: 6px 10px; text-align: left; vertical-align: middle; }
+.xl-sheet thead th { font-size: 12.5px; font-weight: 700; background: var(--surface-2); }
+.xl-sheet tbody th { font-weight: 600; color: var(--text); }
+.xl-sheet th label { font: inherit; color: inherit; cursor: pointer; }
+.xl-sheet td:last-child { width: 5.5em; color: var(--text-2); }
+.xl-sheet tr > :last-child { white-space: nowrap; }
+.xl-sheet .xl-num { width: 9.5em; text-align: right; }
+.xl-num output { display: block; font-weight: 650; }
+.xl-sheet input { height: 34px; padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.xl-sheet .field-error { margin-top: 3px; text-align: left; }
+.xl-in > th, .xl-in > td { background: var(--xl-in-bg); color: var(--xl-in-ink); }
+.xl-in input { background: var(--xl-in-field); border-color: color-mix(in srgb, var(--xl-in-ink) 40%, transparent); color: var(--text); font-weight: 600; }
+.xl-out > th, .xl-out > td { background: var(--xl-out-bg); color: var(--xl-out-ink); font-weight: 700; }
+.xl-out output { font-size: 18px; font-weight: 750; }
+.xl-formula {
+  display: flex; flex-direction: column; gap: 3px; margin: 10px 0 6px; padding: 9px 12px; font-size: 13px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2);
+}
+.xl-calc { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.xl-save {
+  display: flex; gap: 9px; align-items: flex-start; margin-top: 10px; padding: 9px 12px; font-size: 13.5px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--warning) 60%, transparent); border-radius: var(--radius-sm); background: var(--warning-bg);
+}
+.xl-save input { margin-top: 3px; flex: none; }
 .helper { border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; margin-bottom: 14px; }
 .helper > summary { cursor: pointer; padding: 10px 0; font-size: 13.5px; font-weight: 600; color: var(--text-2); display: flex; gap: 8px; align-items: center; }
 .helper[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 10px; }
@@ -1115,6 +1154,9 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .tb-actions [data-action="theme"] { display: none; }
   .tb-title h1 { font-size: 16.5px; }
   .auth-card { padding: 22px 18px 20px; }
+  .xl-sheet th, .xl-sheet td { padding: 5px 6px; }
+  .xl-sheet .xl-num { width: 7.5em; }
+  .xl-sheet td:last-child { width: 3.8em; }
 }
 @media (pointer: coarse) {
   .btn, input, select { min-height: 44px; }

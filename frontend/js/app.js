@@ -26,16 +26,13 @@
       ['calculator', '#/calculator', 'calculator', 'Tính bồn'],
       ['guide', '#/guide', 'book', 'Hướng dẫn & công thức'],
     ]],
-    ['Hệ thống', [
-      ['account', '#/account', 'user', 'Tài khoản & máy chủ'],
-      ['settings', '#/settings', 'settings', 'Cài đặt & sao lưu'],
-    ]],
+    // Nhóm "Hệ thống" (Tài khoản & máy chủ, Cài đặt & sao lưu) không hiện trên menu: máy chủ tự sao lưu mỗi ngày.
+    // Hai trang vẫn mở được bằng địa chỉ #/account và #/settings khi cần.
   ];
-  const NAV_OF = { tank: 'tanks', sync: 'account', cloud: 'account' };
+  const NAV_OF = { tank: 'tanks' };
   const ROLE_LABEL = { admin: 'Quản trị viên', operator: 'Vận hành', viewer: 'Chỉ xem' };
   /** Giao diện sáng/tối chọn trên máy này; chưa chọn thì dùng giao diện sáng. */
   const THEME_KEY = 'kovanano.theme';
-  const BACKUP_KEY = 'kovanano.lastBackupAt';
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['calculator', 'guide']);
   /** Nút thao tác cần quyền ghi dữ liệu (tài khoản "Chỉ xem" không dùng được). */
@@ -73,7 +70,7 @@
               <div class="tb-sub"><time data-slot="clock"></time></div>
             </div>
             <div class="tb-actions">
-              <a class="sync-pill" href="#/account" data-slot="sync"></a>
+              <span class="sync-pill" role="img" data-slot="sync"></span>
               <span class="tb-sep" aria-hidden="true"></span>
               <div class="tb-quick" role="group" aria-label="Ghi nhanh giao dịch">
                 <button type="button" class="btn btn-primary" data-action="refill" aria-label="Ghi phiếu nạp">${icon('refill')}<span class="lbl">Nạp</span></button>
@@ -108,11 +105,6 @@
     }
   }
 
-  /* ---------------- Lần sao lưu gần nhất (ghi nhớ trên máy này) ---------------- */
-  function lastBackupAt() {
-    try { return localStorage.getItem(BACKUP_KEY) || null; } catch { return null; }
-  }
-
   /* ---------------- Dọn dữ liệu của các phiên bản trước trên trình duyệt ---------------- */
   /** Bản cũ lưu dữ liệu trong trình duyệt (localStorage/IndexedDB) và phiên Supabase: nay mọi thứ nằm trên máy chủ. */
   function purgeLegacy() {
@@ -121,7 +113,8 @@
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         // kovanano.ui-theme: lựa chọn sáng/tối của bản cũ (luôn tự ghi "tối") — bản này mặc định giao diện sáng
-        if (k === 'kovaNano_tanks' || k === 'kovaNano_history' || k === 'kovanano.ui-theme' || /^kovanano\.v3\./.test(k) || /^kovanano-auth/.test(k)) drop.push(k);
+        // kovanano.lastBackupAt: ngày tải file sao lưu trên máy này — nay máy chủ tự sao lưu mỗi ngày
+        if (k === 'kovaNano_tanks' || k === 'kovaNano_history' || k === 'kovanano.ui-theme' || k === 'kovanano.lastBackupAt' || /^kovanano\.v3\./.test(k) || /^kovanano-auth/.test(k)) drop.push(k);
       }
       drop.forEach((k) => localStorage.removeItem(k));
     } catch { /* trình duyệt chặn localStorage */ }
@@ -389,7 +382,7 @@
       pill.className = 'sync-pill ' + cls;
       pill.innerHTML = String(html`<span class="sync-dot" aria-hidden="true"></span>${icon(ic)}<span class="lbl">${text}</span>`);
       pill.title = title;
-      pill.setAttribute('aria-label', `${text}. ${title} Bấm để xem tài khoản và máy chủ.`);
+      pill.setAttribute('aria-label', `${text}. ${title}`);
     }
     const conn = appEl.querySelector('[data-slot="conn"]');
     if (conn) conn.innerHTML = String(connBanner(cs));
@@ -498,7 +491,6 @@
     const data = KN.store.exportData();
     const name = `KovaNano_saoluu_${KN.ui.stamp()}.json`;
     KN.ui.downloadText(name, JSON.stringify(data));
-    try { localStorage.setItem(BACKUP_KEY, new Date().toISOString()); } catch { /* bỏ qua */ }
     toast('good', `Đã tải file sao lưu ${name} (${fmt.n(data.tx.length, 0)} giao dịch). Hãy cất file ở nơi an toàn.`);
     if (cur && cur.page.update) { try { cur.page.update(cur.el, { type: 'backup' }); } catch (e) { console.error(e); } }
   }
@@ -608,7 +600,7 @@
     setInterval(tickClock, 30e3);
   }
 
-  KN.app = { applyTheme, backup, render, setKiosk, refreshChrome, lastBackupAt, ROLE_LABEL };
+  KN.app = { applyTheme, backup, render, setKiosk, refreshChrome, ROLE_LABEL };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

@@ -292,6 +292,39 @@ test('loại bồn lưu trong cột extra: chọn 2 bồn, máy khác thấy đ�
   assert.ok(!('models' in srv.db.tanks.get('t118').extra));
 });
 
+test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const t = store.tank('t101');
+  assert.equal(store.densityOf(t), 1, 'chưa đo lần nào → 1 kg/L');
+  const C = require('../js/calc.js');
+  const fitted = C.fitVcyl(t, 1900, 6650);
+  const s = C.sheetMass(6.65, 1.9, 0.5, 1.3);
+  const tx = { type: 'measure', tankId: 't101', ts: new Date(Date.now() - 60e3).toISOString(), density: 1.3, measuredKg: s.kg, volumeL: s.paintM3 * 1000, heightMm: 0, input: { mode: 'sheet', V: 6.65, D: 1.9, hCm: 0.5, density: 1.3 } };
+  // Theo cấu hình cũ (1,7 m³) số đo vượt dung tích; xem trước với kích thước mới thì hợp lệ
+  assert.match(store.checkTx(tx).errors.join(' '), /vượt dung tích/);
+  assert.equal(store.checkTx(tx, { tank: fitted }).errors.length, 0);
+  const applies = srv.calls.filter((c) => c === 'apply').length;
+  await store.addMeasure(tx, fitted);
+  assert.equal(srv.calls.filter((c) => c === 'apply').length, applies + 1, 'một lần ghi');
+  assert.equal(srv.db.tanks.get('t101').geometry.D, 1900);
+  assert.ok(Math.abs(store.geoOf(store.tank('t101')).capacityL - 6650) < 0.1);
+  const saved = [...srv.db.tx.values()].find((x) => x.tank_id === 't101');
+  assert.equal(saved.density, 1.3);
+  assert.deepEqual(saved.input, { mode: 'sheet', V: 6.65, D: 1.9, hCm: 0.5, density: 1.3 });
+  // Tồn = khối lượng đo; quy đổi lít theo tỉ trọng của lần đo (bồn chưa gán nguyên liệu)
+  assert.equal(store.densityOf(store.tank('t101')), 1.3);
+  const m = store.metrics('t101');
+  assert.ok(Math.abs(m.balanceKg - 8626.579975) < 1e-6);
+  assert.ok(Math.abs(m.volL - s.kg / 1.3) < 1e-6);
+  assert.ok(m.pct > 99 && m.pct <= 100);
+  // Lỗi ở kết quả đo → không ghi gì, kích thước bồn giữ nguyên
+  const bad = { ...tx, ts: new Date(Date.now() + 3600e3).toISOString() };
+  await assert.rejects(store.addMeasure(bad, C.fitVcyl(t, 2000, 7000)), /tương lai/);
+  assert.equal(srv.db.tanks.get('t101').geometry.D, 1900);
+});
+
 test('ánh xạ dòng: planRows/fromRows giữ nguyên dữ liệu qua máy chủ', () => {
   const tx = { id: 'x1', tankId: 't1', type: 'refill', ts: '2026-12-16T01:02:03.456Z', qtyKg: 12.345678, unit: 'kg', lot: 'L01', createdAt: 1765846923456, demo: true, custom: { a: 1 } };
   const plan = { materials: { insert: [], update: [], delete: ['m9'] }, tanks: { insert: [], update: [], delete: [] }, tx: { insert: [tx], update: [], delete: [] }, settings: { plantName: 'X', theme: 'dark' } };

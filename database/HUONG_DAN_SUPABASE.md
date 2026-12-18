@@ -36,6 +36,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `004_api_only_access.sql` | Gỡ phần của bản cũ dùng Supabase trực tiếp (kho JSON, Supabase Auth, Realtime, quyền anon/authenticated). |
 | `005_fresh_start.sql` | Xóa dữ liệu các bản trước (còn trong nhật ký), tạo sẵn 26 bồn 101–126 (112, 124, 126 mã FM). |
 | `006_tank_models.sql` | Gán loại bồn (hình trên màn hình giám sát) cho các bồn có sẵn, lưu ở `extra.models` (117 và 125 gồm 2 bồn; 113, 115, 122 để trống); tạo thêm 6 bồn 205–208 (14 m³), 218, 219 (7 m³). Bồn đã chọn loại hoặc đã có mã đó thì giữ nguyên. |
+| `007_daily_backups.sql` | Bảng `kovanano_backups`: máy chủ tự sao lưu toàn bộ dữ liệu kho mỗi ngày (JSON nén gzip, giữ 30 bản). Bật RLS, không có chính sách, không gắn trigger nhật ký (không phải dữ liệu kho). |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -50,6 +51,8 @@ select username, full_name, role, is_active, last_login_at
 select at, table_name, op, row_id, actor
   from public.kovanano_audit order by id desc limit 50;               -- 50 thay đổi gần nhất
 select name, applied_at from public.kovanano_schema_migrations order by version;
+select day, created_at, materials, tanks, tx, pg_size_pretty(octet_length(data)::bigint) as size
+  from public.kovanano_backups order by day desc;                     -- các bản sao lưu tự động
 ```
 
 ### Quay dữ liệu về thời điểm trước

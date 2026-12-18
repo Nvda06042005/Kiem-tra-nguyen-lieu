@@ -31,7 +31,8 @@ trên máy) — **không bao giờ** ghi vào mã nguồn hay đưa lên GitHub.
    - `DATABASE_URL`: chuỗi ở bước 1.
    - `ADMIN_PASSWORD`: mật khẩu của tài khoản quản trị `KOVANL` (ít nhất 6 ký tự, khác tên đăng nhập), dùng luôn để đăng nhập.
      Chỉ nhập trên Render — kho GitHub công khai nên không ghi mật khẩu vào mã nguồn.
-     Biến này chỉ có tác dụng khi chưa có quản trị viên nào đang hoạt động; đổi mật khẩu về sau thì làm ở trang **Tài khoản**.
+     Biến này chỉ có tác dụng khi chưa có quản trị viên nào đang hoạt động; đổi mật khẩu về sau thì làm ở trang **Tài khoản**
+     (không có trên menu — mở https://kova-nl.vercel.app/#/account).
 3. Bấm **Apply**. Lần build đầu mất vài phút. Khi xong, mở https://kova-nl-api.onrender.com/api/health — phải thấy
    `"database":"ok"` và `"admin_ready":true`.
    - `"database":"missing_url"`: chưa đặt `DATABASE_URL` (Environment của dịch vụ → thêm → **Save, rebuild and deploy**).
@@ -68,7 +69,19 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
   (Starter) hoặc đặt ở workspace riêng.
 - **Supabase (gói Free)**: dự án không có hoạt động trong một thời gian dài (khoảng một tuần) có thể bị tạm dừng — mở lại ở
   Supabase Dashboard. Dữ liệu không mất.
-- Nên tải **file sao lưu** định kỳ (Cài đặt & sao lưu → **Sao lưu (tải file .json)**) và cất ở nơi an toàn.
+
+## Sao lưu
+
+- **Máy chủ tự sao lưu mỗi ngày**: lần đầu máy chủ chạy trong ngày (giờ Việt Nam) nó chụp toàn bộ dữ liệu kho vào bảng
+  `kovanano_backups` (nén gzip) và giữ 30 bản gần nhất. Không cần ai bấm hay tải file.
+- Kiểm tra: `/api/health` có `"backup_day":"YYYY-MM-DD"` (ngày của bản sao lưu đã có; `null` trong 30 giây đầu sau khi máy
+  chủ khởi động).
+- Xem / tải file / khôi phục / sao lưu ngay: quản trị viên mở https://kova-nl.vercel.app/#/settings (trang này và trang
+  Tài khoản không có trên menu).
+- Biến môi trường (không bắt buộc): `BACKUP_CHECK_MINUTES` (mặc định 60; 0 = tắt), `BACKUP_FIRST_DELAY_SECONDS`
+  (mặc định 30), `BACKUP_KEEP` (mặc định 30).
+- Bản sao lưu nằm cùng cơ sở dữ liệu với dữ liệu chính. Muốn có thêm bản ngoài Supabase thì thỉnh thoảng bấm "Tải file"
+  ở trang `#/settings` và cất file ở nơi khác.
 
 ## Tốc độ
 
@@ -85,7 +98,7 @@ bước cũng ở mục đó.
 | Đăng nhập báo "Máy chủ chưa kết nối được cơ sở dữ liệu: …" | Làm theo lý do ghi sau dấu hai chấm (sai mật khẩu, dùng nhầm chuỗi Direct, Supabase tạm dừng…). Sửa `DATABASE_URL` ở **Environment** của `kova-nl-api` → **Save, rebuild and deploy**. Lý do cũng hiện ở `/api/health` (`database_problem`). |
 | Trang báo "Chưa kết nối được máy chủ dữ liệu" quá 2 phút | Mở `/api/health` của máy chủ; xem **Logs** của `kova-nl-api` trên Render. Dịch vụ bị tạm dừng (hết giờ Free) thì xem mục trên. |
 | Quên mật khẩu tài khoản dùng chung | Xem `database/HUONG_DAN_SUPABASE.md` → "Lấy lại quyền quản trị". |
-| Lỡ xóa / khôi phục nhầm dữ liệu | Quản trị viên: trang **Tài khoản & máy chủ** → "Lỡ xóa nhầm? Đưa dữ liệu về lúc trước", hoặc `database/HUONG_DAN_SUPABASE.md` → "Quay dữ liệu về thời điểm trước". |
+| Lỡ xóa / khôi phục nhầm dữ liệu | Quản trị viên: trang `#/settings` → **Sao lưu tự động trên máy chủ** → "Khôi phục…" bản của ngày cần lấy lại; hoặc trang `#/account` → "Lỡ xóa nhầm? Đưa dữ liệu về lúc trước", hoặc `database/HUONG_DAN_SUPABASE.md` → "Quay dữ liệu về thời điểm trước". |
 | Đổi tên miền / thêm trang web gọi API | Thêm địa chỉ vào `CORS_ORIGINS` (Environment trên Render, cách nhau dấu phẩy) và `connect-src` nếu cần. |
 
 ## Phần còn lại của bản cũ

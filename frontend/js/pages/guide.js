@@ -53,8 +53,8 @@
                 <li><strong>Đo kiểm lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: nhập kg hoặc lít (tự quy đổi theo KLR), hoặc nhập chiều cao trước/sau khi nạp để tính lượng đã vào bồn. Ghi số lô, nhà cung cấp, số chứng từ.</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi số mẻ/lệnh sản xuất, sản phẩm.</li>
-                <li><strong>Đo kiểm định kỳ</strong> (nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
-                <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo; <strong>sao lưu</strong> dữ liệu hằng tuần.</li>
+                <li><strong>Đo kiểm định kỳ → “Đo mức”</strong> (nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống mặt sơn) và <em>tỉ trọng</em> sơn (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
+                <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
               </ol>
             </section>
 
@@ -83,6 +83,14 @@
 
             <section class="card" id="g-measure">
               <h2>3. Từ số đo đến khối lượng</h2>
+              <h3>Bảng đo bồn trụ đứng (như bảng Excel của xưởng)</h3>
+              <ul class="formula-list">
+                <li><code>Khối lượng sơn (tấn) = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</code> — trong Excel: <code>=B3*B7-(3.14*B5*B5*(B6/100)*B7)</code>.</li>
+                <li>V: thể tích bồn (m³) · r = đường kính ÷ 2 (m) · h: chiều cao phần đo được (cm), đo từ miệng bồn xuống mặt sơn (phần trống) · Tỉ trọng: g/cm³ (= tấn/m³ = kg/L). Dùng đúng 3,14 như bảng Excel.</li>
+                <li>Ví dụ: V 6,65 m³, đường kính 1,9 m (r 0,95 m), h 0,5 cm, tỉ trọng 1,3 → 6,65 × 1,3 − 3,14 × 0,95 × 0,95 × 0,005 × 1,3 = <strong>8,63 tấn</strong> (8.626,6 kg).</li>
+                <li>V và đường kính lấy theo cấu hình bồn; sửa trong bảng thì hệ thống hỏi lưu luôn vào cấu hình bồn (giữ kiểu đáy, tính lại chiều cao thân để dung tích đúng bằng V). Bồn chưa gán nguyên liệu thì tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít.</li>
+              </ul>
+              <h3>Các cách nhập khác (bồn nằm ngang, hộp, barem)</h3>
               <ul>
                 <li><strong>Chiều cao chất lỏng</strong> h (thước nhúng, đầu đo mức) → V = V(h) → <strong>khối lượng = V × KLR</strong>.</li>
                 <li><strong>Khoảng trống</strong> (đo từ điểm tham chiếu trên miệng bồn xuống mặt chất lỏng): h = chiều cao tham chiếu − khoảng trống. Chiều cao tham chiếu khai báo trong cấu hình bồn (mặc định = chiều cao bồn).</li>
@@ -105,8 +113,8 @@
                 <li><code>Tiêu thụ thực tế = Xuất đã ghi − Chênh lệch đo = Tồn đầu + Khởi tạo + Nạp ± Điều chỉnh − Tồn cuối</code></li>
                 <li><code>Hao hụt = −Chênh lệch đo</code> (dương: thực tế ít hơn sổ sách).</li>
               </ul>
-              <p>Chênh lệch nhỏ, lúc âm lúc dương là sai số đo bình thường. Chênh lệch <strong>âm lặp lại nhiều ngày</strong> cần kiểm tra rò rỉ, bay hơi, xuất chưa ghi, hoặc kích thước bồn/KLR khai báo sai. Ngưỡng cảnh báo chênh lệch đặt trong Cài đặt (mặc định 1%). Nên đo vào cùng một thời điểm mỗi ngày để số liệu các ngày so sánh được.</p>
-              <p>“Ngày sản xuất” có thể bắt đầu từ một giờ khác 0:00 (ví dụ 6:00 nếu ca 3 kết thúc lúc 6 giờ sáng) — chỉnh trong Cài đặt.</p>
+              <p>Chênh lệch nhỏ, lúc âm lúc dương là sai số đo bình thường. Chênh lệch <strong>âm lặp lại nhiều ngày</strong> cần kiểm tra rò rỉ, bay hơi, xuất chưa ghi, hoặc kích thước bồn/KLR khai báo sai. Ngưỡng cảnh báo chênh lệch mặc định 1% (thông số dùng chung, quản trị viên chỉnh được). Nên đo vào cùng một thời điểm mỗi ngày để số liệu các ngày so sánh được.</p>
+              <p>“Ngày sản xuất” có thể bắt đầu từ một giờ khác 0:00 (ví dụ 6:00 nếu ca 3 kết thúc lúc 6 giờ sáng) — thông số dùng chung, quản trị viên chỉnh được.</p>
             </section>
 
             <section class="card" id="g-forecast">
@@ -153,8 +161,8 @@
                 <li>Dữ liệu lưu trong cơ sở dữ liệu <strong>PostgreSQL</strong> trên máy chủ, không lưu trên trình duyệt: mỗi lần nạp/xuất/đo ghi thẳng vào cơ sở dữ liệu và hiện ngay trên các máy đang mở trang.</li>
                 <li>Cả xưởng dùng chung một tài khoản đăng nhập, không cần tạo tài khoản riêng cho nhân viên. Ở mỗi phiếu nạp / xuất dùng / đo kiểm, gõ tên vào ô <strong>Người thực hiện</strong> để biết ai làm; máy chủ vẫn ghi nhật ký mọi lần thêm/sửa/xóa.</li>
                 <li>Mất mạng hoặc máy chủ đang khởi động thì trang báo và tự kết nối lại; trong lúc đó chưa ghi được — không có bản lưu tạm trên máy để tránh lệch số liệu giữa các máy.</li>
-                <li>Mọi lần thêm/sửa/xóa đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước (lệnh cần chạy có ở trang <a href="#/account">Tài khoản &amp; máy chủ</a>).</li>
-                <li>Vẫn nên <strong>tải file sao lưu .json định kỳ</strong> (Cài đặt → Sao lưu) và cất ở nơi an toàn. Khôi phục từ file sao lưu (chỉ quản trị viên) sẽ thay toàn bộ dữ liệu cho mọi máy.</li>
+                <li>Mọi lần thêm/sửa/xóa đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước.</li>
+                <li><strong>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</strong> và giữ bản sao lưu 30 ngày gần nhất — không cần tải file sao lưu thủ công.</li>
                 <li>Mọi bảng đều xuất được Excel (.xlsx) để báo cáo.</li>
               </ul>
             </section>

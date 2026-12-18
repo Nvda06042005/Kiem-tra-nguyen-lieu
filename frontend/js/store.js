@@ -45,6 +45,7 @@
   const byTank = new Map();
   const replayCache = new Map();
   const metricCache = new Map();
+  const densCache = new Map();
   const geoCache = new WeakMap();
   const listeners = new Set();
   let keyFnCache = { hour: null, fn: null };
@@ -231,6 +232,7 @@
     for (const arr of byTank.values()) arr.sort(C.txCompare);
     replayCache.clear();
     metricCache.clear();
+    densCache.clear();
   }
 
   function emit(what) {
@@ -275,9 +277,24 @@
     return r;
   }
 
+  /**
+   * Khối lượng riêng (kg/L = g/cm³) để quy đổi kg ↔ lít của bồn: theo nguyên liệu đang chứa; bồn chưa gán
+   * nguyên liệu thì theo tỉ trọng nhập ở lần đo bồn gần nhất (bảng đo); chưa đo lần nào thì 1 kg/L.
+   */
   function densityOf(t) {
     const m = t && material(t.materialId);
-    return m && m.density > 0 ? m.density : 1;
+    if (m && m.density > 0) return m.density;
+    if (!t) return 1;
+    let d = densCache.get(t.id);
+    if (d === undefined) {
+      d = 1;
+      const list = txOfTank(t.id);
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].type === 'measure' && +list[i].density > 0) { d = +list[i].density; break; }
+      }
+      densCache.set(t.id, d);
+    }
+    return d;
   }
 
   /** Chỉ mục id giao dịch → dòng sổ (tồn trước/sau, chênh lệch...). Cache theo phiên bản dữ liệu. */
@@ -343,11 +360,13 @@
   /**
    * Kiểm tra 1 giao dịch trước khi lưu: mô phỏng chèn vào sổ & phát lại.
    * Trả về { errors[], warnings[], row (dòng sổ của giao dịch), metricsAfter }.
+   * over.tank: kích thước bồn dùng thay cấu hình đang lưu (xem trước khi lưu kết quả đo cùng kích thước bồn mới).
    */
-  function checkTx(tx) {
+  function checkTx(tx, over) {
     const errors = [];
     const warnings = [];
-    const t = tank(tx.tankId);
+    const saved = tank(tx.tankId);
+    const t = saved && over && over.tank ? { ...saved, ...over.tank, id: saved.id } : saved;
     if (!t) return { errors: ['Chưa chọn bồn.'], warnings };
     const ms = Date.parse(tx.ts);
     if (!Number.isFinite(ms)) errors.push('Thời gian không hợp lệ.');
@@ -391,8 +410,18 @@
         warnings.push(`Chênh lệch so với sổ sách ${pctText} — vượt ngưỡng ${tolText}%. Kiểm tra rò rỉ, sai số đo hoặc giao dịch chưa ghi.`);
       }
     }
-    if (tx.type === 'measure' && geo.valid && tx.measuredKg > capKg * 1.002) errors.push('Giá trị đo vượt dung tích bồn.');
+    // So theo thể tích với tỉ trọng của chính lần đo (bảng đo nhập tỉ trọng sơn, có thể khác 1 kg/L mặc định)
+    const measuredL = tx.type === 'measure' ? tx.measuredKg / (+tx.density > 0 ? +tx.density : dens) : 0;
+    if (tx.type === 'measure' && geo.valid && measuredL > geo.capacityL * 1.002) {
+      errors.push(`Giá trị đo vượt dung tích bồn (${KN.fmt ? KN.fmt.n(geo.capacityL / 1000, 3) : (geo.capacityL / 1000).toFixed(3)} m³).`);
+    }
     return { errors, warnings, row };
+  }
+
+  /** Lưu kết quả đo bồn, kèm kích thước bồn mới nếu có, trong cùng một lần ghi lên máy chủ. */
+  function addMeasure(tx, tankInput) {
+    if (tankInput) saveTank(tankInput);
+    return addTx(tx);
   }
 
   function normalizeTx(tx) {
@@ -571,7 +600,7 @@
     tanks, tanksSorted, tank, materials, material, txAll, txOfTank,
     geoOf, replayOf, densityOf, metrics, rowIndex, ledgers, firstKey,
     checkTx, normalizeTx, checkDelete, parseBackup,
-    addTx: mutate(addTx), deleteTx: mutate(deleteTx),
+    addTx: mutate(addTx), addMeasure: mutate(addMeasure), deleteTx: mutate(deleteTx),
     saveTank: mutate(saveTank), deleteTank: mutate(deleteTank),
     saveMaterial: mutate(saveMaterial), deleteMaterial: mutate(deleteMaterial), saveSettings: mutate(saveSettings),
     exportData, importData: mutate(importData),

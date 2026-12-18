@@ -20,7 +20,7 @@ ngay khi người đó đổi mật khẩu, bị đặt lại mật khẩu, bị
 
 | Lệnh | Quyền | Trả về |
 |---|---|---|
-| `GET /api/health` | ai cũng gọi được | `{ status, version, database: "ok" \| "missing_url" \| "starting" \| "error", database_problem, admin_ready, commit, time }` — `database_problem`: lý do chưa kết nối được (tiếng Việt) khi `database` là `"error"` |
+| `GET /api/health` | ai cũng gọi được | `{ status, version, database: "ok" \| "missing_url" \| "starting" \| "error", database_problem, admin_ready, backup_day, commit, time }` — `database_problem`: lý do chưa kết nối được (tiếng Việt) khi `database` là `"error"`; `backup_day`: ngày (`YYYY-MM-DD`, giờ Việt Nam) của bản sao lưu tự động đã có, `null` khi máy chủ chưa kiểm tra sao lưu từ lúc khởi động |
 
 ## Đăng nhập — `/api/auth`
 
@@ -78,6 +78,19 @@ Gửi lên `apply` (mục nào không đổi thì bỏ):
 - `tx.insert` gửi lại mã giao dịch đã có → 409 (chống ghi trùng khi bấm hai lần hoặc gửi lại sau lỗi mạng).
 - `settings` chỉ quản trị viên được đổi. Tối đa 200.000 dòng một lần (khôi phục file sao lưu).
 - `rows` / `deleted` trả về các dòng đúng như đã lưu, để trang cập nhật ngay.
+
+## Sao lưu tự động — `/api/backups` (chỉ quản trị viên)
+
+Máy chủ tự sao lưu toàn bộ dữ liệu kho mỗi ngày (giờ Việt Nam) và giữ `BACKUP_KEEP` bản gần nhất (mặc định 30).
+
+| Lệnh | Trả về |
+|---|---|
+| `GET /api/backups` | `{ backups: [ { day, created_at, version, materials, tanks, tx, size_bytes, stored_bytes } ], keep }` — mới nhất trước; `size_bytes` / `stored_bytes`: trước / sau khi nén |
+| `POST /api/backups` | 201 `{ backup }` — sao lưu ngay dữ liệu hiện tại, thay bản của hôm nay |
+| `GET /api/backups/:day` | Nội dung bản sao lưu ngày `day` (`YYYY-MM-DD`): `{ app: "KovaNano-TMS", kind: "server-backup", day, createdAt, version, settings, materials, tanks, tx }` — dòng dữ liệu giống `GET /api/data`. Ngày sai dạng → 400; không có bản sao lưu → 404 |
+
+Khôi phục: trang chuyển nội dung này thành file sao lưu của trang rồi ghi bằng `POST /api/data/apply` như khi khôi phục từ
+file.
 
 ## Cập nhật tức thì — `GET /api/events`
 

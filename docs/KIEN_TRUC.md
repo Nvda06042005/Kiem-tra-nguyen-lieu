@@ -10,7 +10,7 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
   quyền và dữ liệu rồi mới ghi vào PostgreSQL.
 - **Không lưu dữ liệu trên trình duyệt.** Trang chỉ giữ số liệu trong bộ nhớ khi đang mở; mất kết nối thì không ghi được
   (báo lỗi ngay, không lưu tạm để gửi sau). Trên máy chỉ còn token đăng nhập và vài lựa chọn riêng của máy: tên đăng nhập
-  gần nhất, giao diện sáng/tối, tên người ghi phiếu gần nhất, ngày tải file sao lưu gần nhất.
+  gần nhất, giao diện sáng/tối, tên người ghi phiếu gần nhất.
 
 ## Thư mục
 
@@ -24,8 +24,9 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: ánh sơn chạy khoảng 2,6 giây khi mở trang và một lúc khi rê chuột qua thanh trên, rồi chậm dần và đứng yên (không vẽ khung hình nào khi đứng yên). Không có WebGL2 thì không hiện; máy vẽ bằng CPU hoặc bật giảm chuyển động thì luôn đứng yên. |
 | `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. |
 | `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20 m³, tote, phuy. Loại bồn lưu ở trường `models` (danh sách, tối đa 2 bồn cho một mã) trong cột `extra` của `kovanano_tanks`, không cần cột mới; chỉ để hiển thị, thể tích vẫn tính theo kích thước hoặc barem. |
-| `frontend/js/pages/` | Từng trang: Tổng quan (chỉ số, cảnh báo, tiêu thụ; hình từng bồn chỉ ở Giám sát), Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. |
-| `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `database` (kết nối + migration). |
+| `frontend/js/pages/` | Từng trang: Tổng quan (chỉ số, cảnh báo, tiêu thụ; hình từng bồn chỉ ở Giám sát), Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
+| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**). |
+| `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `backup` (sao lưu tự động mỗi ngày), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
 | `render.yaml` | Cấu hình dịch vụ API trên Render (Blueprint). |
 | `vercel.json`, `.vercelignore` | Cấu hình trang web trên Vercel (thư mục `frontend/`, header bảo mật, CSP chỉ cho gọi API KovaNano). |
@@ -49,6 +50,44 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 Hai máy cùng sửa: các thay đổi được áp theo thứ tự máy chủ nhận; một giao dịch đã lưu thì gửi lại lần nữa bị từ chối (409)
 và trang tự tải lại số liệu mới nhất.
 
+## Đo mức bồn (bảng đo như Excel của xưởng)
+
+Bồn trụ đứng đo bằng bảng giống bảng Excel "KHỐI LƯỢNG SƠN TRONG BỒN" của xưởng, đúng công thức của ô kết quả
+`=B3*B7-(3.14*B5*B5*(B6/100)*B7)`:
+
+```
+Khối lượng sơn (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
+```
+
+| Ô | Ý nghĩa | Đơn vị |
+|---|---|---|
+| V (B3) | Thể tích bồn — điền sẵn theo cấu hình bồn | m³ |
+| Đường kính (B4), r = đường kính ÷ 2 (B5) | Điền sẵn theo cấu hình bồn | m |
+| h (B6, ô xanh) | Chiều cao phần đo được: từ miệng bồn xuống mặt sơn (phần trống) | cm |
+| d (B7, ô xanh) | Tỉ trọng sơn — điền sẵn theo nguyên liệu của bồn hoặc lần đo trước | g/cm³ (= tấn/m³ = kg/L) |
+| Kết quả (B8, ô vàng) | Khối lượng sơn trong bồn. Ô Excel ghi đơn vị "m3" nhưng m³ × g/cm³ là **tấn** | tấn |
+
+- Dùng đúng hằng số 3,14 như bảng Excel (`SHEET_PI`, hàm `sheetMass` trong `calc.js`); ví dụ trong ảnh: 6,65 m³, đường kính
+  1,9 m, h 0,5 cm, tỉ trọng 1,3 → 8,63 tấn.
+- Giao dịch lưu `measured_kg` = tấn × 1000, `density` = d, `volume_l` = (V − 3,14·r²·h/100) × 1000 và các ô của bảng trong
+  cột `input` (`mode: 'sheet'`).
+- Sửa V hoặc đường kính trong bảng thì trang hỏi lưu luôn vào cấu hình bồn (mặc định có): giữ kiểu đáy, tính lại chiều cao
+  thân để dung tích đúng bằng V (`fitVcyl`). Kích thước bồn và kết quả đo được ghi trong **một** lần gửi (`store.addMeasure`).
+- Bồn chưa gán nguyên liệu: kg ↔ lít quy đổi theo tỉ trọng của lần đo gần nhất (trước đây luôn là 1 kg/L).
+- Bồn nằm ngang, hình hộp hoặc theo barem không dùng được công thức trụ đứng nên vẫn nhập theo chiều cao, khoảng trống,
+  thể tích hoặc khối lượng như trước.
+
+## Sao lưu tự động
+
+- Máy chủ (`backend/src/backup/`) kiểm tra 30 giây sau khi khởi động và mỗi giờ: hôm nay (giờ Việt Nam) chưa có bản sao lưu
+  thì chụp toàn bộ dữ liệu kho (như `GET /api/data`), nén gzip, lưu vào bảng `kovanano_backups` — mỗi ngày một bản, giữ 30
+  bản gần nhất (`BACKUP_KEEP`). Không ai phải bấm sao lưu; giao diện không còn nhắc tải file sao lưu.
+- Render gói miễn phí cho máy chủ ngủ khi không ai dùng, nên bản của một ngày được chụp lúc máy chủ chạy lần đầu trong ngày
+  (tức dữ liệu cuối ngày làm việc trước). Ngày không ai mở trang thì dữ liệu cũng không đổi.
+- Ghi bản sao lưu không ghi nhật ký kho: các máy đang mở trang không phải tải lại, `kovanano_rollback_to` không đụng tới.
+- Quản trị viên xem, tải file, khôi phục, "Sao lưu ngay" ở trang Cài đặt & sao lưu (`#/settings`, không có trên menu) —
+  API `/api/backups` (xem `docs/API.md`). `/api/health` có `backup_day`: ngày của bản sao lưu đã có.
+
 ## Tài khoản và quyền
 
 Cả xưởng dùng chung tài khoản quản trị `KOVANL`; giao diện không có trang tạo tài khoản cho nhân viên. Ai làm phiếu nào thì
@@ -57,7 +96,7 @@ quản trị viên gọi được) để dùng sau nếu cần.
 
 | Vai trò | Được làm |
 |---|---|
-| `admin` — Quản trị viên | Mọi việc: tạo/khóa/xóa tài khoản, đặt lại mật khẩu, đổi thông số dùng chung, khôi phục file sao lưu. |
+| `admin` — Quản trị viên | Mọi việc: tạo/khóa/xóa tài khoản, đặt lại mật khẩu, đổi thông số dùng chung, xem/tải/khôi phục bản sao lưu tự động, khôi phục file sao lưu. |
 | `operator` — Vận hành | Ghi nạp / xuất dùng / đo kiểm / điều chỉnh, sửa bồn và nguyên liệu. |
 | `viewer` — Chỉ xem | Xem số liệu, xuất Excel, tải file sao lưu. |
 
@@ -81,6 +120,7 @@ quản trị viên gọi được) để dùng sau nếu cần.
 | `kovanano_tx` | Sổ giao dịch: nạp, xuất dùng, đo kiểm, điều chỉnh (người tạo ghi ở `created_by`). |
 | `kovanano_settings` | Thông số tính toán dùng chung (một dòng). |
 | `kovanano_audit` | Nhật ký mọi lần thêm/sửa/xóa: bản trước, bản sau, người thực hiện, thời điểm. |
+| `kovanano_backups` | Sao lưu tự động mỗi ngày (JSON nén gzip, giữ 30 bản). Không gắn trigger nhật ký. |
 | `kovanano_tank_stock` | View tồn kho hiện tại theo bồn (để xem nhanh trong SQL Editor). |
 | `kovanano_rollback_to(thời điểm)` | Quay dữ liệu kho về đúng một thời điểm trước (lần quay cũng được ghi nhật ký). |
 | `kovanano_schema_migrations` | Các file migration đã chạy (tên + mã kiểm tra nội dung). |
@@ -103,7 +143,7 @@ nên khóa công khai của Supabase không đọc/ghi được dữ liệu. Ch�
   - Kết nối tới Supabase được giữ 10 phút khi rảnh, vì mở kết nối mới tốn thêm vài lượt cho TCP, TLS và xác thực.
 - **Muốn nhanh hơn nữa**: đặt cơ sở dữ liệu cùng vùng với Render, tức tạo dự án Supabase ở Southeast Asia (Singapore).
   Supabase không đổi được vùng của dự án đã tạo. Muốn chuyển thì làm theo các bước:
-  1. Tải file sao lưu trong trang.
+  1. Tải file sao lưu (trang `#/settings`: "Tải file sao lưu" hoặc "Tải file" của bản sao lưu tự động).
   2. Tạo dự án mới ở Singapore.
   3. Đổi `DATABASE_URL` trên Render. Máy chủ tự tạo bảng và tài khoản `KOVANL`.
   4. Đăng nhập và khôi phục file sao lưu.

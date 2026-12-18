@@ -10,7 +10,8 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; mỗi phiếu ghi tên người thực hiện; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
-- Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; sao lưu/khôi phục bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
+- **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống mặt sơn) và tỉ trọng sơn → khối lượng sơn = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn.
+- Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 30 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
 
@@ -32,11 +33,11 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, dự báo
   js/paint-fx.js     hiệu ứng sơn bóng (WebGL) cho dải sơn ở thanh trên, chuyển từ React Bits "Metallic Paint"
   js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, nguyên liệu, tính bồn,
-                     hướng dẫn, tài khoản & máy chủ, cài đặt & sao lưu)
+                     hướng dẫn; tài khoản & máy chủ, cài đặt & sao lưu không có trên menu: #/account, #/settings)
   assets/tanks/      hình các loại bồn (WebP nền trong) cho màn hình giám sát
   third-party/       giấy phép mã bên thứ ba (React Bits: MIT + Commons Clause)
   tests/             kiểm thử Node: công thức, đồng bộ dữ liệu
-backend/           máy chủ API NestJS: đăng nhập, tài khoản, dữ liệu kho, cập nhật tức thì, migration
+backend/           máy chủ API NestJS: đăng nhập, tài khoản, dữ liệu kho, cập nhật tức thì, sao lưu mỗi ngày, migration
   test/              kiểm thử trên PostgreSQL tạm
 database/
   migrations/        file SQL cấu trúc cơ sở dữ liệu (máy chủ tự chạy khi khởi động)
@@ -93,12 +94,12 @@ Sổ kho của mỗi bồn ghi theo sự kiện (nạp +, xuất −, điều ch
 - Chênh lệch đo = số đo thực tế − tồn sổ sách (lần đo đầu tiên là tồn đầu kỳ).
 - Tồn cuối ngày = Tồn đầu + Khởi tạo + Nạp − Xuất đã ghi ± Điều chỉnh + Chênh lệch đo.
 - **Tiêu thụ thực tế** = Xuất đã ghi − Chênh lệch đo.
-- **TB tiêu thụ/ngày** = tổng tiêu thụ thực tế của N ngày đã kết thúc gần nhất ÷ N (mặc định 14, chỉnh trong Cài đặt).
+- **TB tiêu thụ/ngày** = tổng tiêu thụ thực tế của N ngày đã kết thúc gần nhất ÷ N (mặc định 14, chỉnh ở trang Cài đặt `#/settings`).
 - **Đủ dùng (ngày)** = (tồn − thể tích chết × KLR) ÷ TB tiêu thụ/ngày.
 - **Điểm cần nạp** = TB tiêu thụ/ngày × (chờ hàng + dự phòng) + tồn chết.
 - **Còn nạp được** = dung tích × mức nạp tối đa (%) − thể tích hiện tại.
 
-Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (Cài đặt). Giải thích đầy đủ và trạng thái cảnh báo: trang **Hướng dẫn & công thức** trong ứng dụng.
+Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (trang Cài đặt `#/settings`, không có trên menu). Giải thích đầy đủ và trạng thái cảnh báo: trang **Hướng dẫn & công thức** trong ứng dụng.
 
 ## Dữ liệu
 
@@ -109,6 +110,7 @@ Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (Cài đ�
 | `kovanano_tx` | giao dịch `refill / usage / measure / adjust`: `tank_id, ts, qty_kg, qty_l, measured_kg, height_mm, volume_l, density, material_id, lot, supplier, doc_no, batch_no, product, reason, operator, note` + `created_by`, `inserted_at` do máy chủ ghi |
 | `kovanano_settings` | thông số dùng chung: tên nhà máy, số ngày tính trung bình, giờ bắt đầu ngày sản xuất, ngưỡng chênh lệch đo, số ngày cảnh báo sắp hết |
 | `kovanano_users`, `kovanano_audit` | tài khoản; nhật ký mọi lần thêm/sửa/xóa |
+| `kovanano_backups` | sao lưu tự động mỗi ngày (toàn bộ dữ liệu kho, nén gzip, giữ 30 bản) |
 
 Tồn kho không lưu sẵn mà luôn được tính lại từ giao dịch, nên sửa/xóa một giao dịch cũ thì mọi số liệu phía sau tự đúng.
 Hệ thống không cho lưu giao dịch làm tồn âm hoặc vượt dung tích. Chi tiết: [docs/KIEN_TRUC.md](docs/KIEN_TRUC.md), [docs/API.md](docs/API.md).
