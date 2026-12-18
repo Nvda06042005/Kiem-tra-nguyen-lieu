@@ -51,10 +51,10 @@
               <ol class="steps">
                 <li><strong>Khai báo nguyên liệu</strong> (trang Nguyên liệu): mã, tên, khối lượng riêng (KLR, kg/L) theo TDS/CoA, thời gian chờ hàng và số ngày dự phòng.</li>
                 <li><strong>Cấu hình bồn</strong> (Bồn chứa → Sửa cấu hình): nguyên liệu đang chứa, <em>loại bồn</em> (hình hiện trên Màn hình giám sát; mã gồm 2 bồn thì chọn thêm bồn thứ hai), hình dạng và <em>kích thước bên trong</em>, mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết. Thể tích và % luôn tính theo kích thước hoặc barem, không theo loại bồn. Nếu có biên bản kiểm định, chọn “Theo barem” và dán bảng chiều cao → thể tích.</li>
-                <li><strong>Đo kiểm lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>.</li>
-                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: nhập kg hoặc lít (tự quy đổi theo KLR), hoặc nhập chiều cao trước/sau khi nạp để tính lượng đã vào bồn.</li>
+                <li><strong>Đo kiểm lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
+                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (tự quy đổi theo KLR).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra, số mẻ/lệnh sản xuất và sản phẩm.</li>
-                <li><strong>Đo kiểm định kỳ → “Đo mức”</strong> (nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống mặt sơn) và <em>tỉ trọng</em> sơn (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
+                <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc; nếu đo định kỳ thì nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống mặt sơn) và <em>tỉ trọng</em> sơn (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
                 <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
               </ol>
             </section>
@@ -118,7 +118,8 @@
               <ul class="formula-list">
                 <li>Bảng đo bồn trụ đứng, dòng “% thể tích bồn”: <code>(V − 3,14 × r × r × (h ÷ 100)) ÷ V × 100</code> — ra cùng kết quả vì tỉ trọng triệt tiêu.</li>
                 <li>Tổng quan, Màn hình giám sát: <code>% tổng dung tích = tổng thể tích các bồn có dữ liệu ÷ tổng dung tích mọi bồn × 100</code>.</li>
-                <li><strong>Còn nạp được</strong> (ullage) = dung tích × mức nạp tối đa (%) − thể tích hiện tại. Không nạp tới 100% để chừa khoảng giãn nở nhiệt.</li>
+                <li><strong>Còn trống</strong> (đến đầy bồn): <code>Còn trống = Thể tích bồn × Tỉ trọng − Khối lượng tồn</code> (m³ × g/cm³ ra tấn). Phiếu Nạp báo số này: nạp thêm chừng đó là đầy bồn. Ví dụ trên: 6 m³ × 1,2 − 4,2 tấn = <strong>3 tấn</strong>.</li>
+                <li><strong>Còn nạp được</strong> (ullage, tới mức an toàn) = dung tích × mức nạp tối đa (%) − thể tích hiện tại. Không nạp tới 100% để chừa khoảng giãn nở nhiệt.</li>
                 <li>Trạng thái “Mức thấp”, “Rất thấp”, “Vượt mức nạp” so trên % này (ngưỡng mặc định 20%, 10% và mức nạp tối đa 95%; mỗi bồn chỉnh riêng được).</li>
               </ul>
               <p class="muted small">% chỉ đúng khi kích thước bồn khai báo đúng với bồn thật. Kiểm tra ở Bồn chứa → Sửa cấu hình, hoặc khi đo bằng bảng thì sửa thể tích (V) và đường kính rồi để dấu tick lưu vào cấu hình bồn.</p>

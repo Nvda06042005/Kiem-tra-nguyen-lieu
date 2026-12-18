@@ -146,6 +146,8 @@
     ['mass', 'Khối lượng', 'kg'],
   ];
   let lastMode = 'height';
+  const CONV_HELP = 'Nhập theo kg, tấn hoặc lít — tự quy đổi theo khối lượng riêng của nguyên liệu.';
+  const tons = (kg) => `${fmt.n(kg / 1000, 2)} tấn`;
   const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
   /** Một dòng nhập của bảng đo bồn (giống bảng Excel của xưởng); green = ô xanh nhập số đo. */
   const xlRow = (name, label, unit, green) => html`
@@ -189,6 +191,7 @@
         </div>
       </div>
       <div class="tank-brief" data-slot="brief"></div>
+      ${type === 'refill' ? html`<div data-slot="room" aria-live="polite"></div>` : ''}
       ${type === 'measure'
         ? html`
           <div class="xl-wrap" data-slot="sheet">
@@ -229,22 +232,11 @@
             <label for="tx-qty">${qtyLabel} <span class="req" aria-hidden="true">*</span></label>
             <div class="input-group">
               <input id="tx-qty" name="qty" type="text" inputmode="decimal" required autocomplete="off" placeholder="0">
-              <select name="unit" aria-label="Đơn vị"><option value="kg">kg</option><option value="L">L</option></select>
+              <select name="unit" aria-label="Đơn vị"><option value="kg">kg</option><option value="t">tấn</option><option value="L">L</option></select>
             </div>
-            <div class="help" data-slot="conv">Nhập theo kg hoặc lít — tự quy đổi theo khối lượng riêng của nguyên liệu.</div>
+            <div class="help" data-slot="conv">${CONV_HELP}</div>
             <div class="field-error" data-err="qty"></div>
           </div>`}
-      ${type === 'refill'
-        ? html`
-          <details class="helper">
-            <summary>${icon('measure')} Tính lượng nạp từ chiều cao đo trước và sau khi nạp</summary>
-            <div class="form-grid">
-              <div class="field"><label for="tx-hb">Chiều cao trước khi nạp (mm)</label><input id="tx-hb" type="text" inputmode="decimal" data-dv="before" autocomplete="off"></div>
-              <div class="field"><label for="tx-ha">Chiều cao sau khi nạp (mm)</label><input id="tx-ha" type="text" inputmode="decimal" data-dv="after" autocomplete="off"></div>
-            </div>
-            <div class="helper-out" data-slot="dv"></div>
-          </details>`
-        : ''}
       ${type === 'usage'
         ? html`
           <div class="form-grid">
@@ -369,8 +361,10 @@
       ['tankId', 'ts', 'qty', 'value', 'xlV', 'xlD', 'xlH', 'xlDen'].forEach((n) => setErr(n, ''));
       const t = store.tank(E('tankId').value);
       if (type === 'measure') showSheet(t);
+      const room = slot('room'); // chỉ phiếu nạp: bồn còn trống bao nhiêu
       if (!t) {
         slot('brief').innerHTML = html`<p class="muted">Chọn bồn để xem tồn hiện tại và mức còn nạp được.</p>`;
+        if (room) room.innerHTML = '';
         slot('preview').innerHTML = '';
         if (final) setErr('tankId', 'Hãy chọn bồn.');
         return null;
@@ -384,8 +378,9 @@
         <div class="brief-text">
           <div><strong>${t.code}</strong> · ${mat ? mat.name : 'Chưa gán nguyên liệu'} <span class="muted">· KLR ${fmt.n(dens, 3)} kg/L</span></div>
           <div>Tồn hiện tại: <strong>${fmt.kg(cur.balanceKg)}</strong> · ${fmt.L(cur.volL)} · ${fmt.mm(cur.heightMm)} · ${fmt.pct(cur.pct)}</div>
-          <div class="muted">Còn nạp được tới mức an toàn ${fmt.n(t.maxFillPct, 0)}%: ${fmt.kg(cur.ullageKg)} (${fmt.L(cur.ullageL)}) · Dung tích ${fmt.L(geo.capacityL)}</div>
+          ${room ? '' : html`<div class="muted">Còn nạp được tới mức an toàn ${fmt.n(t.maxFillPct, 0)}%: ${fmt.kg(cur.ullageKg)} (${fmt.L(cur.ullageL)}) · Dung tích ${fmt.L(geo.capacityL)}</div>`}
         </div>`;
+      if (room) room.innerHTML = roomNote(geo, dens, cur);
       const tsMs = fromInputDT(E('ts').value);
       if (!Number.isFinite(tsMs)) { setErr('ts', 'Nhập thời gian hợp lệ.'); return null; }
       const tx = { type, tankId: t.id, ts: new Date(tsMs).toISOString(), density: dens };
@@ -440,14 +435,16 @@
         const q = readNum(E('qty'));
         const unit = E('unit').value;
         if (!Number.isFinite(q) || (type !== 'adjust' && q <= 0) || q === 0) {
-          slot('conv').textContent = 'Nhập theo kg hoặc lít — tự quy đổi theo khối lượng riêng của nguyên liệu.';
+          slot('conv').textContent = CONV_HELP;
           if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', type === 'adjust' ? 'Nhập số khác 0 (âm để giảm tồn).' : `Nhập ${qtyLabel.toLowerCase()} lớn hơn 0.`);
           slot('preview').innerHTML = '';
           return null;
         }
-        const kg = unit === 'kg' ? q : q * dens;
-        const L = unit === 'L' ? q : q / dens;
-        slot('conv').textContent = unit === 'kg' ? `= ${fmt.L(L)} (KLR ${fmt.n(dens, 3)} kg/L)` : `= ${fmt.kg(kg)} (KLR ${fmt.n(dens, 3)} kg/L)`;
+        // tấn → kg làm tròn tới gam (0,05 tấn = đúng 50 kg)
+        const kg = unit === 'kg' ? q : unit === 't' ? Math.round(q * 1e6) / 1e3 : q * dens;
+        const L = unit === 'L' ? q : kg / dens;
+        const klr = `(KLR ${fmt.n(dens, 3)} kg/L)`;
+        slot('conv').textContent = unit === 'kg' ? `= ${fmt.L(L)} ${klr}` : unit === 't' ? `= ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}` : `= ${fmt.kg(kg)} ${klr}`;
         Object.assign(tx, { qtyKg: kg, qtyL: L, unit });
         if (type === 'usage') Object.assign(tx, { batchNo: E('batchNo').value, product: E('product').value });
         if (type === 'adjust') tx.reason = E('reason').value;
@@ -462,7 +459,8 @@
               <div><span>${type === 'measure' ? (r.opening ? 'Tồn đầu kỳ' : 'Chênh lệch so với sổ') : 'Thay đổi'}</span>
                 <strong>${type === 'measure' && r.opening ? fmt.kg(r.after) : fmt.signed(r.delta, 'kg')}</strong>
                 <em>${type === 'measure' && !r.opening && r.before > 0 ? fmt.signed((r.variance / r.before) * 100, '%', 2) : ''}</em></div>
-              <div><span>Tồn sau</span><strong>${fmt.kg(r.after)}</strong><em>${fmt.pct(pctOf(r.after))}</em></div>
+              <div><span>Tồn sau</span><strong>${fmt.kg(r.after)}</strong><em>${fmt.pct(pctOf(r.after))}${type === 'refill' && geoP.capacityL > 0
+                ? ` · còn trống ${tons(Math.max(0, geoP.capacityL * densP - r.after))}` : ''}</em></div>
             </div>`
           : ''}
         ${type === 'measure' && r && r.opening ? html`<div class="callout tone-info">${icon('info')}<div>Đây là lần đo đầu tiên của bồn — được ghi nhận là <strong>tồn đầu kỳ</strong>.</div></div>` : ''}
@@ -471,19 +469,28 @@
       return { tx, chk, tank: newTank };
     }
 
-    function computeDv() {
-      const t = store.tank(E('tankId').value);
-      const out = slot('dv');
-      if (!out) return;
-      const hb = readNum(form.querySelector('[data-dv="before"]'));
-      const ha = readNum(form.querySelector('[data-dv="after"]'));
-      if (!t || !Number.isFinite(hb) || !Number.isFinite(ha)) { out.innerHTML = html`<p class="muted">Nhập 2 chiều cao để tính lượng đã nạp theo hình dạng bồn.</p>`; return; }
-      const geo = store.geoOf(t);
-      const dens = store.densityOf(t);
-      const dV = geo.volumeAt(ha) - geo.volumeAt(hb);
-      if (ha <= hb) { out.innerHTML = html`<div class="callout tone-warning">${icon('alert')}<div>Chiều cao sau phải lớn hơn chiều cao trước.</div></div>`; return; }
-      out.innerHTML = html`<div class="dv-row"><span>V(${fmt.n(ha, 0)}) − V(${fmt.n(hb, 0)}) = <strong>${fmt.L(dV)}</strong> = <strong>${fmt.kg(dV * dens)}</strong></span>
-        <button type="button" class="btn btn-sm" data-act="use-dv" data-kg="${(dV * dens).toFixed(3)}">Dùng giá trị này</button></div>`;
+    /**
+     * Phiếu nạp: phần còn trống của bồn tính ra khối lượng (đến đầy bồn = 100% thể tích bồn) để biết cần nạp bao nhiêu,
+     * không cần đo. Còn trống = thể tích bồn × tỉ trọng − khối lượng tồn (như bảng Excel: V × tỉ trọng − khối lượng sơn).
+     */
+    function roomNote(geo, dens, cur) {
+      if (!geo.valid) return '';
+      const fullKg = geo.capacityL * dens;
+      const emptyKg = Math.max(0, fullKg - Math.max(0, cur.balanceKg));
+      const basis = `Tính theo thể tích bồn ${fmt.n(geo.capacityL / 1000, 3)} m³ và tỉ trọng ${fmt.n(dens, 3)}.`;
+      if (!cur.hasData) {
+        return html`<div class="callout tone-info" data-room>${icon('info')}<div>
+          <div>Bồn chưa có số liệu. Nếu bồn đang rỗng thì nạp <strong>${tons(fullKg)}</strong> (${fmt.kg(fullKg)}) là đầy bồn;
+            nếu bồn đang có sơn, ghi “Đo mức” một lần trước để biết phần còn trống.</div>
+          <div class="muted small">${basis}</div></div></div>`;
+      }
+      if (emptyKg < 0.5) {
+        return html`<div class="callout tone-warning" data-room>${icon('alert')}<div>Bồn đã đầy (${fmt.pct(cur.pct)} thể tích bồn) — không nạp thêm được.</div></div>`;
+      }
+      const safe = cur.maxFillPct < 100 ? `Mức nạp an toàn ${fmt.n(cur.maxFillPct, 0)}%: nên nạp tối đa ${tons(Math.max(0, cur.ullageKg))}. ` : '';
+      return html`<div class="callout tone-info" data-room>${icon('info')}<div>
+        <div>Bồn còn trống khoảng <strong>${tons(emptyKg)}</strong> (${fmt.kg(emptyKg)}) — nạp thêm chừng đó là đầy bồn.</div>
+        <div class="muted small">${safe}${basis}</div></div></div>`;
     }
 
     modal({
@@ -494,8 +501,7 @@
       onMount: (dlg, f) => {
         form = f;
         compute(false);
-        computeDv();
-        const update = KN.ui.debounce(() => { compute(false); computeDv(); }, 120);
+        const update = KN.ui.debounce(() => compute(false), 120);
         form.addEventListener('input', update);
         form.addEventListener('change', (e) => {
           if (e.target.name === 'mode') {
@@ -504,13 +510,6 @@
             E('value').focus();
           }
           update();
-        });
-        form.addEventListener('click', (e) => {
-          const b = e.target.closest('[data-act="use-dv"]');
-          if (!b) return;
-          E('qty').value = String(+(+b.dataset.kg).toFixed(1)).replace('.', ',');
-          E('unit').value = 'kg';
-          compute(false);
         });
         // Đã chọn sẵn bồn → con trỏ vào ô cần nhập (hộp thoại đặt con trỏ vào phần tử [autofocus] sau onMount)
         if (preset) {
