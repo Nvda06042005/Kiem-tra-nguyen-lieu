@@ -1022,9 +1022,6 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .auth-logo { display: block; width: 136px; height: auto; margin-bottom: 12px; }
 .auth-name { font-weight: 700; font-size: 18px; letter-spacing: -.01em; }
 .auth-sub { font-size: 13px; color: var(--text-3); }
-.wake-hint { display: flex; gap: 8px; align-items: flex-start; max-width: 460px; margin: 0; text-align: left; }
-.wake-hint[hidden] { display: none; }
-.wake-hint .ic { flex: none; margin-top: 1px; }
 .btn.is-busy { position: relative; color: transparent; pointer-events: none; }
 .btn.is-busy > * { visibility: hidden; }
 .btn.is-busy::after {

@@ -1,0 +1,49 @@
+name: Đánh thức API KovaNano
+
+on:
+  schedule:
+    # Khởi động trước 06:00, sau đó gọi mỗi 10 phút trong ca 06:00–22:00.
+    - cron: '44,54 5 * * *'
+      timezone: Asia/Ho_Chi_Minh
+    - cron: '4,14,24,34,44,54 6-21 * * *'
+      timezone: Asia/Ho_Chi_Minh
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: kovanano-wake-render
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Kiểm tra API và kết nối Supabase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Gọi health của Render
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            local_time=$(TZ=Asia/Ho_Chi_Minh date +%H%M)
+            if (( 10#$local_time < 544 || 10#$local_time >= 2200 )); then
+              echo 'Ngoài giờ đánh thức máy chủ.'
+              exit 0
+            fi
+          fi
+
+          url='https://kova-nl-api.onrender.com/api/health'
+          result="$RUNNER_TEMP/kovanano-health.json"
+          for attempt in 1 2 3; do
+            if curl --silent --show-error --fail --max-time 55 \
+              --header 'Accept: application/json' --output "$result" "$url" &&
+              jq -e '.status == "healthy" and .database == "ok" and .admin_ready == true' "$result" > /dev/null; then
+              echo 'KovaNano đã sẵn sàng và kết nối Supabase.'
+              exit 0
+            fi
+            echo "Lượt $attempt chưa nhận được API sẵn sàng."
+            if (( attempt < 3 )); then sleep 7; fi
+          done
+
+          echo '::error::API KovaNano chưa sẵn sàng sau ba lần kiểm tra.'
+          exit 1

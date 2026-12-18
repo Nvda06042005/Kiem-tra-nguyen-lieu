@@ -157,8 +157,6 @@
   function authBrand() {
     return html`<div class="auth-brand"><img class="auth-logo" src="assets/kova-logo-r.svg" alt="KOVA" width="136" height="68"><div class="auth-name">KovaNano</div><div class="auth-sub">Quản lý bồn nguyên liệu</div></div>`;
   }
-  const wakeHint = () => html`<p class="muted small wake-hint" data-slot="wake" ${KN.api.state.waking ? '' : 'hidden'}>${icon('clock')}<span>Máy chủ đang khởi động lại sau thời gian nghỉ (gói miễn phí) — thường mất 30–60 giây, vui lòng chờ…</span></p>`;
-
   function loginView(cs) {
     return html`
       <section class="card auth-card" aria-labelledby="auth-title">
@@ -173,7 +171,6 @@
           <div class="field-error" data-slot="auth-error" role="alert"></div>
           <button type="submit" class="btn btn-primary btn-block">${icon('logIn')}<span>Đăng nhập</span></button>
         </form>
-        ${wakeHint()}
         <p class="muted small">Quên mật khẩu? Báo người quản lý hệ thống để đặt lại.</p>
       </section>`;
   }
@@ -231,16 +228,18 @@
       showError('');
       btn.disabled = true;
       btn.classList.add('is-busy');
+      btn.setAttribute('aria-label', 'Đang kết nối…');
       try {
         await KN.api.login(username, f.password.value);
       } catch (err) {
         if (form.isConnected) {
-          f.password.value = '';
-          showError(err.message, f.password);
+          if (err.status === 401) f.password.value = '';
+          showError(err.message, err.status === 401 ? f.password : null);
         }
       } finally {
         btn.disabled = false;
         btn.classList.remove('is-busy');
+        btn.removeAttribute('aria-label');
       }
     } else {
       const problem = newPasswordProblem(f.next.value, f.again.value, KN.api.state.user && KN.api.state.user.username);
@@ -264,7 +263,7 @@
   /* ---------------- Đang tải / mất kết nối ---------------- */
   function busyView(cs) {
     const text = { init: 'Đang khởi động…', connecting: 'Đang kết nối máy chủ…', loading: 'Đang tải dữ liệu…' }[cs.phase] || 'Đang tải…';
-    return html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span><div>${text}</div>${wakeHint()}</div>`;
+    return html`<div class="loading" role="status"><span class="spinner" aria-hidden="true"></span><div>${text}</div></div>`;
   }
 
   function errorView(cs) {
@@ -449,11 +448,6 @@
       refreshChrome();
       render({ initial: true });
       return;
-    }
-    if (screen !== 'online') {
-      // cùng màn hình: chỉ cập nhật dòng "máy chủ đang khởi động" (không vẽ lại form đang nhập)
-      const wake = viewEl.querySelector('[data-slot="wake"]');
-      if (wake) wake.hidden = !cs.waking;
     }
     refreshUser();
     refreshSync();

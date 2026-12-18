@@ -8,7 +8,6 @@
  * state.phase:  init → connecting (kiểm tra phiên) → login | password (phải đổi mật khẩu tạm)
  *               → loading (tải dữ liệu) → online.  error: chưa tới được máy chủ / máy chủ chưa sẵn sàng.
  * state.live:   kênh cập nhật tức thì GET /api/events — off | connecting | live | down.
- * state.waking: đang chờ lâu (máy chủ miễn phí đang khởi động lại sau thời gian nghỉ).
  */
 (function () {
   'use strict';
@@ -20,7 +19,7 @@
 
   const state = {
     phase: 'init', user: null, live: 'off', saving: 0, lastSync: null,
-    error: null, errorKind: '', waking: false, notice: '',
+    error: null, errorKind: '', notice: '',
   };
   const listeners = new Set();
   function set(patch) {
@@ -63,8 +62,11 @@
   const NETWORK = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
   const OFFLINE = 'Máy tính đang mất mạng — kiểm tra kết nối Internet rồi thử lại.';
   const NO_API = 'Máy chủ API chưa chạy hoặc chưa cho phép trang này kết nối (chưa tạo dịch vụ trên Render, đang triển khai, hoặc địa chỉ trang chưa có trong CORS_ORIGINS). Thử lại sau ít phút.';
-  const TIMEOUT = 'Máy chủ không phản hồi kịp. Có thể máy chủ đang khởi động lại sau thời gian nghỉ — thử lại sau ít phút.';
-  const GATEWAY = 'Máy chủ đang khởi động hoặc đang cập nhật phiên bản mới. Thử lại sau ít phút.';
+  const TIMEOUT = 'Máy chủ chưa phản hồi. Vui lòng thử lại.';
+  const GATEWAY = 'Máy chủ chưa sẵn sàng. Vui lòng thử lại sau ít phút.';
+  const STARTUP_WAIT = 80_000;
+  const STARTUP_PAUSE = 2_500;
+  const READY_FOR = 60_000;
 
   function statusMessage(status) {
     if (status === 401) return 'Phiên đăng nhập đã hết hạn — đăng nhập lại.';
@@ -97,16 +99,20 @@
   }
 
   /**
-   * Gọi API, trả về JSON. opts: { timeout (ms), retries (thử lại khi mất mạng hoặc cổng Render trả trang lỗi), auth }.
+   * Gọi API, trả về JSON. `startup` chỉ dùng cho các lần đọc lúc mở web, khi Render có thể chưa chạy.
    * 401 → hết phiên (về màn hình đăng nhập); 403 password_change_required → màn hình đổi mật khẩu.
    */
   async function request(method, path, body, opts = {}) {
     const timeout = opts.timeout || 30000;
     const retries = opts.retries || 0;
+    const startupDeadline = opts.startup && BASE === KN.config.PRODUCTION_API ? Date.now() + STARTUP_WAIT : 0;
+    const canWait = () => Date.now() + STARTUP_PAUSE < startupDeadline && navigator.onLine !== false &&
+      (!opts.isCurrent || opts.isCurrent());
     for (let attempt = 0; ; attempt++) {
       const used = opts.auth === false ? null : token;
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), timeout);
+      const remaining = startupDeadline ? Math.max(1, startupDeadline - Date.now()) : timeout;
+      const timer = setTimeout(() => ctrl.abort(), Math.min(timeout, remaining));
       let res, text;
       try {
         const headers = { Accept: 'application/json' };
@@ -117,16 +123,23 @@
       } catch {
         const timedOut = ctrl.signal.aborted;
         clearTimeout(timer);
+        if (canWait()) { await sleep(STARTUP_PAUSE); continue; }
         if (attempt < retries && !timedOut) { await sleep(1500 * (attempt + 1)); continue; }
         throw new ApiError(timedOut ? TIMEOUT : await networkMessage(), 0, '', timedOut ? 'timeout' : 'network');
       }
       clearTimeout(timer);
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = null; }
-      if (res.ok) return data;
-      // Lỗi từ cổng của Render (trang HTML, không phải JSON) khi dịch vụ đang khởi động/cập nhật → thử lại
       const fromProxy = !data || typeof data !== 'object';
-      if (fromProxy && [502, 503, 504].includes(res.status) && attempt < retries) { await sleep(3000 * (attempt + 1)); continue; }
+      const gatewayUnavailable = fromProxy && [502, 503, 504].includes(res.status);
+      const starting = opts.startup && (gatewayUnavailable || (res.ok && (fromProxy || data.database === 'starting')));
+      if (starting) {
+        if (canWait()) { await sleep(STARTUP_PAUSE); continue; }
+        throw new ApiError(GATEWAY, res.status, '', 'gateway');
+      }
+      if (res.ok && fromProxy && /^\s*</.test(text)) throw new ApiError(GATEWAY, res.status, '', 'gateway');
+      if (res.ok) return data;
+      if (gatewayUnavailable && attempt < retries) { await sleep(3000 * (attempt + 1)); continue; }
       const detail = !fromProxy && typeof data.detail === 'string' && data.detail ? data.detail : statusMessage(res.status);
       const code = (!fromProxy && typeof data.code === 'string' && data.code) || '';
       const err = new ApiError(detail, res.status, code, fromProxy ? 'gateway' : res.status >= 500 ? 'server' : 'request');
@@ -141,19 +154,23 @@
   let retryTimer = null;
   let retryDelay = 0;
   let byeReason = '';
+  let loginStartup = null;
+  let loginReadyUntil = 0;
 
   function stopRetry() {
     clearTimeout(retryTimer);
     retryTimer = null;
   }
 
-  /** Chờ quá 4 giây → báo "máy chủ đang khởi động" (bản miễn phí của Render nghỉ sau 15 phút không dùng). */
-  function waitingHint(my) {
-    const t = setTimeout(() => { if (my === gen) set({ waking: true }); }, 4000);
-    return () => {
-      clearTimeout(t);
-      if (my === gen && state.waking) set({ waking: false });
-    };
+  /** Bắt đầu gọi máy chủ khi hiện form. Lúc bấm Đăng nhập, dùng lại lần kiểm tra còn hiệu lực. */
+  function prepareLogin() {
+    if (Date.now() < loginReadyUntil) return Promise.resolve();
+    if (!loginStartup) {
+      loginStartup = request('GET', '/api/health', undefined, { auth: false, timeout: 15_000, startup: true })
+        .then(() => { loginReadyUntil = Date.now() + READY_FOR; })
+        .finally(() => { loginStartup = null; });
+    }
+    return loginStartup;
   }
 
   function endSession(notice) {
@@ -161,7 +178,7 @@
     stopRetry();
     dropToken();
     KN.store.close();
-    set({ phase: 'login', user: null, live: 'off', notice: notice || '', error: null, errorKind: '', waking: false });
+    set({ phase: 'login', user: null, live: 'off', notice: notice || '', error: null, errorKind: '' });
   }
 
   function expire(message, used) {
@@ -210,35 +227,35 @@
       return;
     }
     set({ phase: 'connecting', error: null, errorKind: '' });
-    const done = waitingHint(my);
     try {
-      const me = await request('GET', '/api/auth/me', undefined, { timeout: 90000, retries: 3 });
+      const me = await request('GET', '/api/auth/me', undefined, { timeout: 15_000, startup: true, isCurrent: () => my === gen });
       if (my !== gen) return;
       set({ user: me.user });
       if (me.user.must_change_password) { set({ phase: 'password' }); return; }
       await openData(my);
     } catch (e) {
       if (my === gen) fail(e);
-    } finally {
-      done();
     }
   }
 
   async function login(username, password) {
     stopRetry();
     const my = ++gen;
-    const done = waitingHint(my);
+    await prepareLogin();
+    if (my !== gen) return;
+    let r;
     try {
-      const r = await request('POST', '/api/auth/login', { username, password }, { auth: false, timeout: 90000, retries: 2 });
-      if (my !== gen) return;
-      saveToken(r.token);
-      try { localStorage.setItem(LAST_USER_KEY, r.user.username); } catch { /* bỏ qua */ }
-      set({ user: r.user, notice: '' });
-      if (r.user.must_change_password) { set({ phase: 'password' }); return; }
-      await openData(my).catch((e) => { if (my === gen) fail(e); });
-    } finally {
-      done();
+      r = await request('POST', '/api/auth/login', { username, password }, { auth: false });
+    } catch (e) {
+      if (['network', 'timeout', 'gateway'].includes(e.kind)) loginReadyUntil = 0;
+      throw e;
     }
+    if (my !== gen) return;
+    saveToken(r.token);
+    try { localStorage.setItem(LAST_USER_KEY, r.user.username); } catch { /* bỏ qua */ }
+    set({ user: r.user, notice: '' });
+    if (r.user.must_change_password) { set({ phase: 'password' }); return; }
+    await openData(my).catch((e) => { if (my === gen) fail(e); });
   }
 
   /** Đổi mật khẩu của chính mình (cả lần bắt buộc đổi mật khẩu tạm). Máy chủ cấp token mới. */
@@ -406,7 +423,9 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && state.phase === 'error' && retryDelay > 5000) connect();
     });
-    return connect();
+    const connecting = connect();
+    if (!token) prepareLogin().catch(() => { /* Báo lỗi khi người dùng bấm Đăng nhập. */ });
+    return connecting;
   }
 
   const can = {
