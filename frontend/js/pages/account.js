@@ -87,7 +87,6 @@
         <header class="card-head"><h2>${icon('users')}Dùng chung một tài khoản</h2></header>
         <ul class="plain-list">
           <li>${icon('check')}<span>Mọi người trong xưởng đăng nhập bằng tài khoản này — không cần tạo tài khoản riêng cho nhân viên.</span></li>
-          <li>${icon('pencil')}<span>Khi ghi phiếu nạp / xuất dùng / đo kiểm, gõ tên vào ô <strong>Người thực hiện</strong> để biết ai làm; mỗi máy nhớ tên gõ lần trước.</span></li>
           <li>${icon('lock')}<span>Đổi mật khẩu thì mọi máy phải đăng nhập lại bằng mật khẩu mới. Quên mật khẩu: báo người quản lý hệ thống để đặt lại.</span></li>
         </ul>
       </section>`;

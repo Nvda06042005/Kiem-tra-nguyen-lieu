@@ -163,21 +163,10 @@
   }
 
   /**
-   * Ô "Người thực hiện": cả xưởng dùng chung một tài khoản nên tên người làm do người ghi gõ vào;
-   * máy này nhớ tên gõ lần trước để lần ghi sau điền sẵn (chưa gõ lần nào thì để trống).
+   * Phiếu giao dịch không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện, ghi chú (bỏ theo yêu cầu của xưởng);
+   * giao dịch cũ đã có các thông tin này vẫn giữ nguyên trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, ghi chú
+   * vẫn hiện ở cột "Chi tiết" của nhật ký).
    */
-  const operatorKey = () => 'kovanano.operator.' + ((KN.api.state.user || {}).id || '');
-  function defaultOperator() {
-    try { return localStorage.getItem(operatorKey()) || ''; } catch { return ''; }
-  }
-  function rememberOperator(name) {
-    const op = String(name || '').trim();
-    try {
-      if (op) localStorage.setItem(operatorKey(), op);
-      else localStorage.removeItem(operatorKey());
-    } catch { /* bỏ qua */ }
-  }
-
   function openTx(type, tankId) {
     const store = st();
     if (!store.tanks().some((t) => store.geoOf(t).valid)) {
@@ -254,13 +243,7 @@
               <div class="field"><label for="tx-ha">Chiều cao sau khi nạp (mm)</label><input id="tx-ha" type="text" inputmode="decimal" data-dv="after" autocomplete="off"></div>
             </div>
             <div class="helper-out" data-slot="dv"></div>
-          </details>
-          <div class="form-grid three">
-            <div class="field"><label for="tx-lot">Số lô</label><input id="tx-lot" name="lot" maxlength="60"></div>
-            <div class="field"><label for="tx-sup">Nhà cung cấp</label><input id="tx-sup" name="supplier" maxlength="120" list="dl-sup"></div>
-            <div class="field"><label for="tx-doc">Số chứng từ / phiếu nhập</label><input id="tx-doc" name="docNo" maxlength="60"></div>
-          </div>
-          <datalist id="dl-sup">${distinct('supplier').map((s) => html`<option value="${s}"></option>`)}</datalist>`
+          </details>`
         : ''}
       ${type === 'usage'
         ? html`
@@ -274,10 +257,6 @@
         ? html`<div class="field"><label for="tx-reason">Lý do <span class="req" aria-hidden="true">*</span></label>
             <select id="tx-reason" name="reason">${ADJ_REASONS.map((r) => html`<option>${r}</option>`)}</select></div>`
         : ''}
-      <div class="form-grid">
-        <div class="field"><label for="tx-op">Người thực hiện</label><input id="tx-op" name="operator" value="${defaultOperator()}" maxlength="80" placeholder="Tên người làm"></div>
-        <div class="field"><label for="tx-note">Ghi chú</label><input id="tx-note" name="note" maxlength="300"></div>
-      </div>
       <div data-slot="preview" aria-live="polite"></div>`;
 
     let form;
@@ -409,7 +388,7 @@
         </div>`;
       const tsMs = fromInputDT(E('ts').value);
       if (!Number.isFinite(tsMs)) { setErr('ts', 'Nhập thời gian hợp lệ.'); return null; }
-      const tx = { type, tankId: t.id, ts: new Date(tsMs).toISOString(), operator: E('operator').value, note: E('note').value, density: dens };
+      const tx = { type, tankId: t.id, ts: new Date(tsMs).toISOString(), density: dens };
       let valid = true;
       let geoP = geo;    // hình học để tính % trong phần xem trước (kích thước mới nếu lưu cùng kết quả đo)
       let densP = dens;  // tỉ trọng bồn sau khi lưu
@@ -470,7 +449,6 @@
         const L = unit === 'L' ? q : q / dens;
         slot('conv').textContent = unit === 'kg' ? `= ${fmt.L(L)} (KLR ${fmt.n(dens, 3)} kg/L)` : `= ${fmt.kg(kg)} (KLR ${fmt.n(dens, 3)} kg/L)`;
         Object.assign(tx, { qtyKg: kg, qtyL: L, unit });
-        if (type === 'refill') Object.assign(tx, { lot: E('lot').value, supplier: E('supplier').value, docNo: E('docNo').value });
         if (type === 'usage') Object.assign(tx, { batchNo: E('batchNo').value, product: E('product').value });
         if (type === 'adjust') tx.reason = E('reason').value;
       }
@@ -564,7 +542,6 @@
           toast('critical', e.message);
           return;
         }
-        rememberOperator(r.tx.operator);
         const t = store.tank(r.tx.tankId);
         const msg = {
           refill: `Đã lưu phiếu nạp ${fmt.kg(r.tx.qtyKg)} vào bồn ${t.code}.`,

@@ -24,7 +24,8 @@
       const k = kf(x.ts);
       if (k < from || k > to) continue;
       if (needle) {
-        const hay = [t.code, x.lot, x.supplier, x.docNo, x.batchNo, x.product, x.operator, x.note, x.reason, x.materialName].filter(Boolean).join(' ').toLowerCase();
+        // Số lô, nhà cung cấp, chứng từ, ghi chú: phiếu mới không còn ô nhập, chỉ giao dịch cũ có (hiện ở cột "Chi tiết")
+        const hay = [t.code, x.batchNo, x.product, x.reason, x.materialName, x.lot, x.supplier, x.docNo, x.note].filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(needle)) continue;
       }
       out.push({ x, t, r: idx.get(x.id), k });
@@ -61,10 +62,9 @@
     const by = new Map();
     for (const o of rows) {
       const key = o.matName || '(không rõ)';
-      const g = by.get(key) || { name: key, n: 0, kg: 0, L: 0, last: 0, sups: new Set() };
+      const g = by.get(key) || { name: key, n: 0, kg: 0, L: 0, last: 0 };
       g.n++; g.kg += o.kg; g.L += o.L;
       g.last = Math.max(g.last, Date.parse(o.x.ts));
-      if (o.x.supplier) g.sups.add(o.x.supplier);
       by.set(key, g);
     }
     return [...by.values()].sort((a, b) => b.kg - a.kg);
@@ -95,8 +95,7 @@
     const { rows } = res;
     const kg = rows.reduce((a, o) => a + o.kg, 0);
     const L = rows.reduce((a, o) => a + o.L, 0);
-    const lots = new Set(rows.map((o) => o.x.lot).filter(Boolean));
-    const sups = new Set(rows.map((o) => o.x.supplier).filter(Boolean));
+    const tanks = new Set(rows.map((o) => o.t.id));
     const sum = refillSummary(rows);
     const shown = rows.slice(0, R.limit);
     return html`
@@ -104,7 +103,7 @@
         <div class="tile"><div class="tile-label">Số lần nạp</div><div class="tile-value">${fmt.n(rows.length, 0)}</div><div class="tile-sub">${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)}</div></div>
         <div class="tile"><div class="tile-label">Tổng khối lượng nạp</div><div class="tile-value">${fmt.kg(kg, 0)}</div><div class="tile-sub">TB ${fmt.kg(rows.length ? kg / rows.length : 0, 0)}/lần</div></div>
         <div class="tile"><div class="tile-label">Tổng thể tích nạp</div><div class="tile-value">${fmt.L(L, 0)}</div><div class="tile-sub">${fmt.n(L / 1000, 2)} m³</div></div>
-        <div class="tile"><div class="tile-label">Lô / nhà cung cấp</div><div class="tile-value">${lots.size} <span class="tile-unit">lô</span></div><div class="tile-sub">${sups.size} nhà cung cấp</div></div>
+        <div class="tile"><div class="tile-label">Bồn được nạp</div><div class="tile-value">${tanks.size} <span class="tile-unit">bồn</span></div><div class="tile-sub">${sum.length} nguyên liệu</div></div>
       </section>
       <div class="grid-2 wide-left">
         <section class="card">
@@ -128,7 +127,7 @@
               <thead><tr>
                 <th>Thời gian</th><th>Bồn</th><th>Nguyên liệu</th><th class="num">Lượng nạp (kg)</th><th class="num">Thể tích (L)</th>
                 <th class="num">Tồn trước (kg)</th><th class="num">Tồn sau (kg)</th><th class="num">Mức sau nạp</th>
-                <th>Số lô</th><th>Nhà cung cấp</th><th>Chứng từ</th><th>Người nạp</th><th>Ghi chú</th><th class="actions"><span class="sr-only">Xóa</span></th>
+                <th class="actions"><span class="sr-only">Xóa</span></th>
               </tr></thead>
               <tbody>${shown.map((o) => html`<tr>
                 <td class="nowrap">${fmt.dt(o.x.ts)}</td>
@@ -139,11 +138,9 @@
                 <td class="num">${o.r ? fmt.n(o.r.before, 1) : '—'}</td>
                 <td class="num">${o.r ? fmt.n(o.r.after, 1) : '—'}</td>
                 <td class="num">${o.pctAfter == null ? '—' : fmt.pct(o.pctAfter)}</td>
-                <td>${o.x.lot || ''}</td><td>${o.x.supplier || ''}</td><td>${o.x.docNo || ''}</td><td>${o.x.operator || ''}</td>
-                <td class="clip" title="${o.x.note || ''}">${o.x.note || ''}</td>
                 <td class="actions">${delBtn(o.x)}</td>
               </tr>`)}</tbody>
-              <tfoot><tr><th scope="row" colspan="3">Tổng ${fmt.n(rows.length, 0)} lần nạp</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="9"></td></tr></tfoot>
+              <tfoot><tr><th scope="row" colspan="3">Tổng ${fmt.n(rows.length, 0)} lần nạp</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="4"></td></tr></tfoot>
             </table></div>${more(shown.length, rows.length)}`
           : empty('Không có lần nạp nào', 'Không có phiếu nạp trong khoảng thời gian/bộ lọc đã chọn.', html`<button type="button" class="btn btn-primary" data-action="refill">${icon('refill')}Ghi phiếu nạp</button>`)}
       </section>`;
@@ -167,13 +164,8 @@
           { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
           { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
           { header: 'Mức sau nạp (%)', type: 'number', decimals: 1, width: 13 },
-          { header: 'Số lô', type: 'text', width: 14 },
-          { header: 'Nhà cung cấp', type: 'text', width: 22 },
-          { header: 'Chứng từ', type: 'text', width: 14 },
-          { header: 'Người nạp', type: 'text', width: 16 },
-          { header: 'Ghi chú', type: 'text', width: 30 },
         ],
-        rows: res.rows.map((o) => [new Date(o.x.ts), o.t.code, o.matName, o.kg, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter, o.x.lot || '', o.x.supplier || '', o.x.docNo || '', o.x.operator || '', o.x.note || '']),
+        rows: res.rows.map((o) => [new Date(o.x.ts), o.t.code, o.matName, o.kg, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
       },
       {
         name: 'Tổng hợp',
@@ -184,10 +176,9 @@
           { header: 'Số lần nạp', type: 'number', decimals: 0, width: 11 },
           { header: 'Tổng (kg)', type: 'number', decimals: 1, width: 13 },
           { header: 'Tổng (L)', type: 'number', decimals: 1, width: 13 },
-          { header: 'Nhà cung cấp', type: 'text', width: 36 },
           { header: 'Lần gần nhất', type: 'datetime', width: 17 },
         ],
-        rows: sum.map((g) => [g.name, g.n, g.kg, g.L, [...g.sups].join(', '), new Date(g.last)]),
+        rows: sum.map((g) => [g.name, g.n, g.kg, g.L, new Date(g.last)]),
       },
     ]);
   }
@@ -204,7 +195,7 @@
             <div class="field field-inline"><label for="rf-tank">Bồn</label><select id="rf-tank">${KN.ui.tankOptions(R.tank, { all: true })}</select></div>
             <div class="field field-inline"><label for="rf-mat">Nguyên liệu</label><select id="rf-mat">${KN.ui.materialOptions(R.material, { all: true })}</select></div>
             <div class="field field-inline grow"><label class="sr-only" for="rf-q">Tìm</label>
-              <div class="search">${icon('search')}<input id="rf-q" type="search" placeholder="Số lô, nhà cung cấp, chứng từ, người nạp…" value="${R.q}"></div></div>
+              <div class="search">${icon('search')}<input id="rf-q" type="search" placeholder="Bồn, nguyên liệu…" value="${R.q}"></div></div>
             <div class="toolbar-end">
               <button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button>
               <button type="button" class="btn btn-primary" data-action="refill">${icon('refill')}Ghi phiếu nạp</button>
@@ -256,7 +247,7 @@
               <thead><tr>
                 <th>Thời gian</th><th>Loại</th><th>Bồn</th><th>Nguyên liệu</th>
                 <th class="num">Số lượng (kg)</th><th class="num">Thể tích (L)</th><th class="num">Tồn trước (kg)</th><th class="num">Tồn sau (kg)</th>
-                <th>Chi tiết</th><th>Người thực hiện</th><th class="actions"><span class="sr-only">Xóa</span></th>
+                <th>Chi tiết</th><th class="actions"><span class="sr-only">Xóa</span></th>
               </tr></thead>
               <tbody>${shown.map((o) => {
                 const q = o.r ? KN.txQty(o.r) : 0;
@@ -272,7 +263,6 @@
                   <td class="num">${o.r ? fmt.n(o.r.before, 1) : '—'}</td>
                   <td class="num">${o.r ? fmt.n(o.r.after, 1) : '—'}</td>
                   <td class="clip" title="${det}">${det}</td>
-                  <td>${o.x.operator || ''}</td>
                   <td class="actions">${delBtn(o.x)}</td>
                 </tr>`;
               })}</tbody>
@@ -297,19 +287,14 @@
         { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
         { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
         { header: 'Chiều cao đo (mm)', type: 'number', decimals: 0, width: 13 },
-        { header: 'Số lô', type: 'text', width: 14 },
-        { header: 'Nhà cung cấp', type: 'text', width: 20 },
-        { header: 'Chứng từ', type: 'text', width: 12 },
         { header: 'Mẻ / lệnh SX', type: 'text', width: 12 },
         { header: 'Sản phẩm', type: 'text', width: 18 },
         { header: 'Lý do', type: 'text', width: 18 },
-        { header: 'Người thực hiện', type: 'text', width: 16 },
-        { header: 'Ghi chú', type: 'text', width: 30 },
       ],
       rows: res.rows.map((o) => [
         new Date(o.x.ts), KN.ui.txLabel(o.x.type), o.t.code, o.x.materialName || '', o.r ? KN.txQty(o.r) : null,
         o.r ? o.r.before : null, o.r ? o.r.after : null, o.x.type === 'measure' && o.x.heightMm != null ? o.x.heightMm : null,
-        o.x.lot || '', o.x.supplier || '', o.x.docNo || '', o.x.batchNo || '', o.x.product || '', o.x.reason || '', o.x.operator || '', o.x.note || '',
+        o.x.batchNo || '', o.x.product || '', o.x.reason || '',
       ]),
     }]);
   }
@@ -328,7 +313,7 @@
               <select id="lg-type"><option value="">Tất cả</option>${Object.entries(C.TX_TYPES).map(([k, v]) => html`<option value="${k}" ${Lg.type === k ? 'selected' : ''}>${v.label}</option>`)}</select></div>
             <div class="field field-inline"><label for="lg-tank">Bồn</label><select id="lg-tank">${KN.ui.tankOptions(Lg.tank, { all: true })}</select></div>
             <div class="field field-inline grow"><label class="sr-only" for="lg-q">Tìm</label>
-              <div class="search">${icon('search')}<input id="lg-q" type="search" placeholder="Lô, mẻ, sản phẩm, người, ghi chú…" value="${Lg.q}"></div></div>
+              <div class="search">${icon('search')}<input id="lg-q" type="search" placeholder="Bồn, mẻ, sản phẩm, lý do…" value="${Lg.q}"></div></div>
             <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
           </div>
         </section>

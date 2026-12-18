@@ -114,7 +114,8 @@
         const k = localStorage.key(i);
         // kovanano.ui-theme: lựa chọn sáng/tối của bản cũ (luôn tự ghi "tối") — bản này mặc định giao diện sáng
         // kovanano.lastBackupAt: ngày tải file sao lưu trên máy này — nay máy chủ tự sao lưu mỗi ngày
-        if (k === 'kovaNano_tanks' || k === 'kovaNano_history' || k === 'kovanano.ui-theme' || k === 'kovanano.lastBackupAt' || /^kovanano\.v3\./.test(k) || /^kovanano-auth/.test(k)) drop.push(k);
+        // kovanano.operator.*: tên người thực hiện gõ lần trước — phiếu không còn ô này
+        if (k === 'kovaNano_tanks' || k === 'kovaNano_history' || k === 'kovanano.ui-theme' || k === 'kovanano.lastBackupAt' || /^kovanano\.(v3|operator)\./.test(k) || /^kovanano-auth/.test(k)) drop.push(k);
       }
       drop.forEach((k) => localStorage.removeItem(k));
     } catch { /* trình duyệt chặn localStorage */ }

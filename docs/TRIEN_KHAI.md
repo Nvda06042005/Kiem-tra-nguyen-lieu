@@ -51,7 +51,6 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
 
 1. Mở https://kova-nl.vercel.app → đăng nhập `KOVANL` (gõ hoa hay thường đều được) với mật khẩu đã nhập ở `ADMIN_PASSWORD`.
 2. Cả xưởng dùng chung tài khoản này: báo tên đăng nhập và mật khẩu cho người cần dùng, không cần tạo tài khoản riêng.
-   Ai làm phiếu nào thì gõ tên ở ô **Người thực hiện** của phiếu.
 3. Cất mật khẩu ở nơi an toàn: quên thì phải đặt lại bằng SQL (`database/HUONG_DAN_SUPABASE.md` → "Lấy lại quyền quản trị").
 
 ## Hằng ngày

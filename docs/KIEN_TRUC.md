@@ -10,7 +10,7 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
   quyền và dữ liệu rồi mới ghi vào PostgreSQL.
 - **Không lưu dữ liệu trên trình duyệt.** Trang chỉ giữ số liệu trong bộ nhớ khi đang mở; mất kết nối thì không ghi được
   (báo lỗi ngay, không lưu tạm để gửi sau). Trên máy chỉ còn token đăng nhập và vài lựa chọn riêng của máy: tên đăng nhập
-  gần nhất, giao diện sáng/tối, tên người ghi phiếu gần nhất.
+  gần nhất, giao diện sáng/tối.
 
 ## Thư mục
 
@@ -90,9 +90,11 @@ Khối lượng sơn (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
 
 ## Tài khoản và quyền
 
-Cả xưởng dùng chung tài khoản quản trị `KOVANL`; giao diện không có trang tạo tài khoản cho nhân viên. Ai làm phiếu nào thì
-ghi ở ô **Người thực hiện** của phiếu. Máy chủ vẫn hỗ trợ nhiều tài khoản với ba vai trò dưới đây (API `/api/users`, chỉ
-quản trị viên gọi được) để dùng sau nếu cần.
+Cả xưởng dùng chung tài khoản quản trị `KOVANL`; giao diện không có trang tạo tài khoản cho nhân viên. Phiếu
+nạp / xuất / đo / điều chỉnh không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện, ghi chú (xưởng không dùng); giao
+dịch cũ đã có các thông tin này vẫn giữ trong cơ sở dữ liệu (số lô, nhà cung cấp, chứng từ, ghi chú vẫn hiện ở cột
+"Chi tiết" của nhật ký). Máy chủ vẫn hỗ trợ nhiều tài khoản với ba vai trò dưới đây (API `/api/users`, chỉ quản trị viên
+gọi được) để dùng sau nếu cần.
 
 | Vai trò | Được làm |
 |---|---|

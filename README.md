@@ -5,11 +5,11 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu.
 - **Màn hình giám sát**: hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng. Bồn chưa chọn loại thì vẽ theo hình học bồn.
-- **Bồn đang chứa gì**: nguyên liệu, khối lượng riêng, các lô còn trong bồn (ước tính FIFO).
-- **Lịch sử nạp**: mọi lần nạp, kèm số lô, nhà cung cấp, chứng từ, tồn trước/sau.
+- **Bồn đang chứa gì**: nguyên liệu, khối lượng riêng, lượng còn lại của từng lần nạp (ước tính FIFO).
+- **Lịch sử nạp**: mọi lần nạp, kèm tồn trước/sau và mức sau khi nạp.
 - **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
 - **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
-- **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; mỗi phiếu ghi tên người thực hiện; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
+- **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
 - **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống mặt sơn) và tỉ trọng sơn → khối lượng sơn = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn.
 - Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 30 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 

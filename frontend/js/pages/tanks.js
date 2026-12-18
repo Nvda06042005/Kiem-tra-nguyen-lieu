@@ -342,14 +342,14 @@
 
       <div class="grid-2 wide-right">
         <section class="card">
-          <header class="card-head"><div><h2>Lô đang có trong bồn</h2><p class="card-sub">Ước tính theo nguyên tắc nhập trước – xuất trước (FIFO)</p></div></header>
+          <header class="card-head"><div><h2>Lần nạp còn trong bồn</h2><p class="card-sub">Ước tính theo nguyên tắc nhập trước – xuất trước (FIFO)</p></div></header>
           ${lots.length
             ? html`<div class="table-wrap"><table class="data">
-                <thead><tr><th>Ngày nạp</th><th>Số lô</th><th>Nhà cung cấp</th><th class="num">Còn lại (kg)</th></tr></thead>
-                <tbody>${lots.map((l) => html`<tr><td>${fmt.dt(l.ts)}</td><td>${l.lot || html`<span class="muted">${l.origin === 'opening' ? 'Tồn đầu kỳ' : '—'}</span>`}</td><td>${l.supplier || '—'}</td><td class="num">${fmt.n(l.kg, 1)}</td></tr>`)}</tbody>
+                <thead><tr><th>Ngày nạp</th><th class="num">Còn lại (kg)</th></tr></thead>
+                <tbody>${lots.map((l) => html`<tr><td>${fmt.dt(l.ts)}${l.origin === 'refill' ? '' : html` <span class="muted">· ${l.origin === 'opening' ? 'tồn đầu kỳ' : 'điều chỉnh'}</span>`}</td><td class="num">${fmt.n(l.kg, 1)}</td></tr>`)}</tbody>
               </table></div>
-              <p class="muted small">Chất lỏng trong bồn trộn lẫn nhau; bảng này dùng để truy xuất lô theo quy ước FIFO, không phản ánh vị trí vật lý.</p>`
-            : empty('Chưa có lô nào', 'Ghi phiếu nạp có số lô để theo dõi.')}
+              <p class="muted small">Chất lỏng trong bồn trộn lẫn nhau; bảng này chỉ ước tính lượng còn lại của từng lần nạp theo quy ước FIFO, không phản ánh vị trí vật lý.</p>`
+            : empty('Chưa có lần nạp nào', 'Ghi phiếu nạp hoặc đo mức để theo dõi lượng còn trong bồn.')}
         </section>
         <section class="card">
           <header class="card-head"><h2>Giao dịch gần đây</h2><a class="link" href="#/log?tank=${encodeURIComponent(t.id)}">Xem tất cả ${icon('chevronRight')}</a></header>

@@ -29,7 +29,7 @@
     ['g-ledger', 'Sổ kho & tiêu thụ thực tế'],
     ['g-forecast', 'Dự báo & điểm cần nạp'],
     ['g-status', 'Trạng thái cảnh báo'],
-    ['g-lots', 'Truy xuất lô'],
+    ['g-lots', 'Truy xuất theo lần nạp'],
     ['g-barem', 'Barem & kiểm định bồn'],
     ['g-data', 'Lưu trữ & sao lưu'],
     ['g-src', 'Nguồn tham khảo'],
@@ -51,7 +51,7 @@
                 <li><strong>Khai báo nguyên liệu</strong> (trang Nguyên liệu): mã, tên, khối lượng riêng (KLR, kg/L) theo TDS/CoA, thời gian chờ hàng và số ngày dự phòng.</li>
                 <li><strong>Cấu hình bồn</strong> (Bồn chứa → Sửa cấu hình): nguyên liệu đang chứa, <em>loại bồn</em> (hình hiện trên Màn hình giám sát; mã gồm 2 bồn thì chọn thêm bồn thứ hai), hình dạng và <em>kích thước bên trong</em>, mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết. Thể tích và % luôn tính theo kích thước hoặc barem, không theo loại bồn. Nếu có biên bản kiểm định, chọn “Theo barem” và dán bảng chiều cao → thể tích.</li>
                 <li><strong>Đo kiểm lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>.</li>
-                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: nhập kg hoặc lít (tự quy đổi theo KLR), hoặc nhập chiều cao trước/sau khi nạp để tính lượng đã vào bồn. Ghi số lô, nhà cung cấp, số chứng từ.</li>
+                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: nhập kg hoặc lít (tự quy đổi theo KLR), hoặc nhập chiều cao trước/sau khi nạp để tính lượng đã vào bồn.</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi số mẻ/lệnh sản xuất, sản phẩm.</li>
                 <li><strong>Đo kiểm định kỳ → “Đo mức”</strong> (nên cùng một giờ mỗi ngày, ví dụ đầu ca sáng): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống mặt sơn) và <em>tỉ trọng</em> sơn (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
                 <li><strong>Theo dõi</strong> Tổng quan, Màn hình giám sát (hình từng bồn), Tiêu thụ theo ngày, Lịch sử nạp; xuất Excel khi cần báo cáo. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
@@ -145,8 +145,8 @@
             </section>
 
             <section class="card" id="g-lots">
-              <h2>7. Truy xuất lô</h2>
-              <p>Ghi số lô và nhà cung cấp khi nạp, số mẻ/lệnh sản xuất khi xuất. Trang chi tiết bồn ước tính các lô còn trong bồn theo <strong>nhập trước – xuất trước (FIFO)</strong>. Lưu ý: chất lỏng trong bồn bị trộn lẫn nên FIFO chỉ là quy ước để truy xuất; khi có sự cố chất lượng nên coi mọi mẻ sản xuất trong khoảng thời gian lô đó còn trong bồn đều có thể liên quan.</p>
+              <h2>7. Truy xuất theo lần nạp</h2>
+              <p>Trang chi tiết bồn ước tính lượng còn lại của từng lần nạp theo <strong>nhập trước – xuất trước (FIFO)</strong>; khi xuất dùng có thể ghi số mẻ/lệnh sản xuất. Lưu ý: chất lỏng trong bồn bị trộn lẫn nên FIFO chỉ là quy ước để truy xuất; khi có sự cố chất lượng nên coi mọi mẻ sản xuất trong khoảng thời gian lần nạp đó còn trong bồn đều có thể liên quan.</p>
             </section>
 
             <section class="card" id="g-barem">
@@ -159,7 +159,7 @@
               <h2>9. Lưu trữ & sao lưu</h2>
               <ul>
                 <li>Dữ liệu lưu trong cơ sở dữ liệu <strong>PostgreSQL</strong> trên máy chủ, không lưu trên trình duyệt: mỗi lần nạp/xuất/đo ghi thẳng vào cơ sở dữ liệu và hiện ngay trên các máy đang mở trang.</li>
-                <li>Cả xưởng dùng chung một tài khoản đăng nhập, không cần tạo tài khoản riêng cho nhân viên. Ở mỗi phiếu nạp / xuất dùng / đo kiểm, gõ tên vào ô <strong>Người thực hiện</strong> để biết ai làm; máy chủ vẫn ghi nhật ký mọi lần thêm/sửa/xóa.</li>
+                <li>Cả xưởng dùng chung một tài khoản đăng nhập, không cần tạo tài khoản riêng cho nhân viên; máy chủ vẫn ghi nhật ký mọi lần thêm/sửa/xóa.</li>
                 <li>Mất mạng hoặc máy chủ đang khởi động thì trang báo và tự kết nối lại; trong lúc đó chưa ghi được — không có bản lưu tạm trên máy để tránh lệch số liệu giữa các máy.</li>
                 <li>Mọi lần thêm/sửa/xóa đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước.</li>
                 <li><strong>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</strong> và giữ bản sao lưu 30 ngày gần nhất — không cần tải file sao lưu thủ công.</li>

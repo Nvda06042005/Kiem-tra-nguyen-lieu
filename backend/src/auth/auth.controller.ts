@@ -30,7 +30,7 @@ export class AuthController {
     return { user: toPublic(user) };
   }
 
-  /** Tự sửa họ tên hiển thị (ghi vào ô "Người thực hiện" khi ghi giao dịch) */
+  /** Tự sửa họ tên hiển thị của tài khoản */
   @Patch('me')
   @UseGuards(AuthGuard)
   @AllowTempPassword()
