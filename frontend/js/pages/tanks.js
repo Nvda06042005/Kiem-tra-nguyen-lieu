@@ -58,7 +58,7 @@
       const f = list.f[c.k];
       if (f) rows = rows.filter((m) => passes(c, f, m, kf));
     }
-    if (q) rows = rows.filter((m) => [m.tank.code, C.tankLabel(m.tank)].some((s) => s && String(s).toLowerCase().includes(q)));
+    if (q) rows = rows.filter((m) => [m.tank.code, C.tankLabel(m.tank), C.TANK_KINDS[C.tankKind(m.tank)].label].some((s) => s && String(s).toLowerCase().includes(q)));
     const col = colOf(list.sort) || COLS[0];
     rows.sort((a, b) => {
       const x = sortVal(col, a), y = sortVal(col, b);
@@ -325,7 +325,8 @@
         { header: 'Mã bồn', width: 10, type: 'text' },
         { header: 'Tên gọi', width: 9, type: 'text' },
         { header: 'Nhóm giám sát', width: 20, type: 'text' },
-        { header: 'Loại bồn', width: 20, type: 'text' },
+        { header: 'Loại', width: 8, type: 'text' },
+        { header: 'Hình bồn', width: 20, type: 'text' },
         { header: 'Trạng thái', width: 16, type: 'text' },
         { header: '% dung tích', width: 11, type: 'number', decimals: 1 },
         { header: 'Chiều cao (mm)', width: 13, type: 'number', decimals: 0 },
@@ -340,7 +341,7 @@
         { header: 'Đo gần nhất', width: 17, type: 'datetime' },
       ],
       rows: rows.map((m) => [
-        m.tank.code, C.tankLabel(m.tank), C.TANK_GROUPS[C.tankGroup(m.tank)].label, C.tankModelText(m.tank),
+        m.tank.code, C.tankLabel(m.tank), C.TANK_GROUPS[C.tankGroup(m.tank)].label, C.TANK_KINDS[C.tankKind(m.tank)].label, C.tankModelText(m.tank),
         m.info.label, has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null,
         has(m) ? m.volL : null, m.capL, m.maxFillPct, has(m) ? m.ullageKg : null, m.density,
         KN.ui.alertText(m.alert), m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, m.lastMeasure ? new Date(m.lastMeasure.tx.ts) : null,
@@ -362,7 +363,7 @@
           <div class="toolbar">
             <div class="field field-inline grow">
               <label class="sr-only" for="tk-q">Tìm bồn</label>
-              <div class="search">${icon('search')}<input id="tk-q" type="search" placeholder="Tìm mã bồn hoặc tên gọi (P5, PC…)" value="${list.q}"></div>
+              <div class="search">${icon('search')}<input id="tk-q" type="search" placeholder="Tìm mã bồn, tên gọi (P5, PC…) hoặc loại (Tote, Phuy…)" value="${list.q}"></div>
             </div>
             <div class="toolbar-end">
               <button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button>
@@ -538,6 +539,7 @@
           </div>
           <dl class="kv cols-2">
             ${kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
+            ${kv('Loại', C.TANK_KINDS[C.tankKind(t)].label, t.kind ? '' : 'tự theo hình bồn / nhóm — đổi trong Sửa cấu hình')}
             ${kv('Hình dạng', geoText(t, geo))}
             ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ')}
             ${kv('Tỉ trọng', fmt.n(m.density, 3), m.lastMeasure ? 'theo lần đo mức gần nhất' : 'chưa đo — tạm tính 1')}
@@ -608,7 +610,7 @@
           <div class="ph-main">
             <h2 class="ph-title">Bồn ${tankName(t)}</h2>
             ${badge(m.status)}
-            <span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label}</span>
+            <span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label} · ${C.TANK_KINDS[C.tankKind(t)].label}</span>
           </div>
           <div class="ph-actions">
             <button type="button" class="btn btn-primary" data-action="refill" data-tank="${t.id}" ${valid ? '' : 'disabled'}>${icon('refill')}Nạp</button>

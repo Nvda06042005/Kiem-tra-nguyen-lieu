@@ -5,12 +5,14 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu; danh sách bồn lọc và sắp xếp theo từng cột như Excel.
 - **Tổng quan**: chọn kỳ bằng lịch (từ ngày – đến ngày, lùi được nhiều năm) → tổng tồn cuối kỳ, lượng đã dùng và đã nạp trong kỳ, bảng mọi bồn trong cơ sở dữ liệu (tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức ±, tồn cuối kỳ, mức cuối kỳ).
-- **Màn hình giám sát**: chọn nhóm trong ô sổ xuống — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA); hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; tự chuyển nhóm, toàn màn hình cho TV xưởng. Bồn chưa chọn loại thì vẽ theo hình học bồn.
+- **Màn hình giám sát**: mở ra là **Giám sát tổng** (mọi bồn), rồi lọc theo nhóm — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA) — và theo **Loại**: Lỏng, Bột, Tote, Phuy. Hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; toàn màn hình cho TV xưởng. Bồn chưa chọn hình thì vẽ theo hình học bồn. Lựa chọn nằm trên địa chỉ trang (VD `#/monitor?group=liquid&kind=tote`).
+- **Loại bồn** (Lỏng / Bột / Tote / Phuy): hiện trên thẻ bồn và trang chi tiết bồn, đổi trong Sửa cấu hình. Chưa chọn thì tự theo hình bồn (tote → Tote, phuy → Phuy) và nhóm (chất rắn → Bột), còn lại là Lỏng.
 - **Ngưỡng cảnh báo** từng bồn (nút gạt ở phiếu Đo mức hoặc cấu hình bồn): báo khi tồn dưới số kg / tấn đã đặt và khi bồn còn từ 5% thể tích trở xuống.
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
-- **Lịch sử nạp**: mọi lần nạp, kèm tồn trước/sau và mức sau khi nạp; tổng hợp theo bồn.
-- **Tiêu thụ theo ngày**: chọn bồn và từ ngày – đến ngày để biết đã dùng bao nhiêu; sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn. Nhật ký giao dịch lọc theo bồn và khoảng ngày như vậy.
-- **Tính bồn** giống bảng Đo mức: chọn bồn, nhập thể tích V, đường kính D, chiều cao phần trống và tỉ trọng → khối lượng trong bồn, thể tích còn, còn trống bao nhiêu tấn; lập barem của bồn và xuất Excel. Hình dạng bồn (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) chọn khi thêm / sửa bồn.
+- **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
+- **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
+- Hình dạng bồn (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) chọn khi thêm / sửa bồn; lập barem của bồn ở trang chi tiết bồn.
+- **Giờ Việt Nam**: mọi ngày giờ trên trang (đồng hồ, bảng, phiếu, Excel) theo giờ Việt Nam (UTC+7), dù máy đặt múi giờ nào.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
 - **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống bề mặt trong bồn) và tỉ trọng → khối lượng = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn.
 - Cảnh báo dưới ngưỡng / gần hết / vượt mức nạp, cảnh báo chênh lệch khi đo mức; xuất Excel (.xlsx) mọi báo cáo; **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 30 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
@@ -34,8 +36,8 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/store.js        số liệu đang mở: đọc/ghi qua máy chủ, nhận thay đổi của máy khác
   js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, nhóm giám sát, ngưỡng cảnh báo
   js/paint-fx.js     hiệu ứng sơn bóng (WebGL) cho dải sơn ở thanh trên, chuyển từ React Bits "Metallic Paint"
-  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, tính bồn,
-                     hướng dẫn; tài khoản & máy chủ, cài đặt & sao lưu không có trên menu: #/account, #/settings)
+  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, hướng dẫn;
+                     tài khoản & máy chủ, cài đặt & sao lưu không có trên menu: #/account, #/settings)
   assets/tanks/      hình các loại bồn (WebP nền trong) cho màn hình giám sát
   third-party/       giấy phép mã bên thứ ba (React Bits: MIT + Commons Clause)
   tests/             kiểm thử Node: công thức, đồng bộ dữ liệu

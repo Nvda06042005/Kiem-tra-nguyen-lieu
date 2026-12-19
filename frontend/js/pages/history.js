@@ -1,4 +1,7 @@
-/* KovaNano — Trang Lịch sử nạp và Nhật ký giao dịch */
+/*
+ * KovaNano — Trang Lịch sử nạp (chọn bồn trước → các lần nạp của riêng bồn đó, có lịch từ ngày – đến ngày)
+ * và Nhật ký giao dịch (mọi bồn, có bộ lọc). Bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
+ */
 (function () {
   'use strict';
   const KN = window.KN;
@@ -6,6 +9,9 @@
   const fmt = KN.fmt;
   const { html, icon, empty, txChip, tankName } = KN.ui;
   const PAGE = 200;
+  /** Chữ chỉ chiều sắp xếp theo kiểu cột (thời gian / chữ / số). */
+  const WORDS = { ts: ['cũ → mới', 'mới → cũ'], type: ['A → Z', 'Z → A'], tank: ['A → Z', 'Z → A'] };
+  const newestFirst = (a, b) => C.txCompare(b.x, a.x);
 
   /** Lọc giao dịch theo khoảng ngày sản xuất, loại, bồn, từ khóa → mới nhất trước. */
   function query({ types, range, tank, q }) {
@@ -29,7 +35,7 @@
       }
       out.push({ x, t, r: idx.get(x.id), k });
     }
-    out.sort((a, b) => C.txCompare(b.x, a.x));
+    out.sort(newestFirst);
     return { rows: out, from, to };
   }
 
@@ -38,13 +44,34 @@
     ? html`<div class="more-row"><span class="muted">Đang hiển thị ${fmt.n(shown, 0)}/${fmt.n(total, 0)} dòng.</span><button type="button" class="btn btn-sm" data-act="more">Hiển thị thêm ${Math.min(PAGE, total - shown)} dòng</button></div>`
     : '');
 
+  /** Bấm tên cột (nút data-sort) → đổi cách sắp xếp rồi vẽ lại, giữ tiêu điểm trên nút vừa bấm. */
+  function bindSort(root, s, draw) {
+    root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sort]');
+      if (!b || !root.contains(b)) return;
+      KN.ui.toggleSort(s, b.dataset.sort);
+      KN.ui.keepFocus(root, draw);
+    });
+  }
+
   /* ================================================================== *
-   *  LỊCH SỬ NẠP
+   *  LỊCH SỬ NẠP — chọn bồn trước
    * ================================================================== */
-  const R = { range: { preset: '30d' }, tank: '', q: '', limit: PAGE };
+  const R = { range: { preset: '30d' }, tank: '', limit: PAGE, sort: { k: 'ts', dir: -1 } };
+  const rfActions = (t) => html`<button type="button" class="btn btn-primary" data-action="refill" data-tank="${t.id}">${icon('refill')}Ghi phiếu nạp</button>`;
+  const RF_COLS = [
+    { k: 'ts', label: 'Thời gian' },
+    { k: 'kg', label: 'Lượng nạp (kg)', num: true },
+    { k: 'L', label: 'Thể tích (L)', num: true },
+    { k: 'before', label: 'Tồn trước (kg)', num: true },
+    { k: 'after', label: 'Tồn sau (kg)', num: true },
+    { k: 'pct', label: 'Mức sau nạp', num: true },
+  ];
+  const rfGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'kg' ? o.kg : k === 'L' ? o.L
+    : k === 'before' ? (o.r ? o.r.before : null) : k === 'after' ? (o.r ? o.r.after : null) : o.pctAfter);
 
   function refillData() {
-    const res = query({ types: ['refill'], range: R.range, tank: R.tank, q: R.q });
+    const res = query({ types: ['refill'], range: R.range, tank: R.tank });
     const st = KN.store;
     res.rows.forEach((o) => {
       const dens = o.x.density || st.densityOf(o.t);
@@ -53,26 +80,18 @@
       o.L = o.x.qtyL != null ? o.x.qtyL : o.kg / dens;
       o.pctAfter = geo.valid && o.r ? (o.r.after / dens / geo.capacityL) * 100 : null;
     });
+    res.last = res.rows[0] || null; // mới nhất (trước khi xếp theo cột)
+    res.rows = KN.ui.sortBy(res.rows, R.sort, rfGet, newestFirst);
     return res;
-  }
-
-  /** Tổng hợp lượng nạp theo bồn. */
-  function refillSummary(rows) {
-    const by = new Map();
-    for (const o of rows) {
-      const g = by.get(o.t.id) || { t: o.t, n: 0, kg: 0, L: 0, last: 0 };
-      g.n++; g.kg += o.kg; g.L += o.L;
-      g.last = Math.max(g.last, Date.parse(o.x.ts));
-      by.set(o.t.id, g);
-    }
-    return [...by.values()].sort((a, b) => b.kg - a.kg || a.t.code.localeCompare(b.t.code, 'vi', { numeric: true }));
   }
 
   /** Lượng nạp theo ngày; khoảng dài gộp theo tuần (> 92 ngày) hoặc theo tháng (> 400 ngày). */
   function refillChart(root, rows, from, to) {
+    const el = root.querySelector('[data-slot="chart"]');
+    if (!el) return;
     const days = C.keyRange(from, to);
     const by = days.length > 400 ? 'month' : days.length > 92 ? 'week' : 'day';
-    const keyOfDay = (k) => (by === 'month' ? k.slice(0, 8) + '01' : by === 'week' ? C.addDays(k, -((C.keyToDate(k).getDay() + 6) % 7)) : k);
+    const keyOfDay = (k) => (by === 'month' ? k.slice(0, 8) + '01' : by === 'week' ? C.addDays(k, -((C.keyWeekday(k) + 6) % 7)) : k);
     const buckets = [];
     const per = new Map();
     for (const k of days) {
@@ -81,11 +100,10 @@
       per.get(b).last = k;
     }
     for (const o of rows) { const d = per.get(keyOfDay(o.k)); if (d) { d.kg += o.kg; d.n++; } }
-    const el = root.querySelector('[data-slot="chart"]');
     const todayKey = KN.store.keyOf()(Date.now());
     root.querySelector('[data-slot="chart-sub"]').textContent = by === 'month'
       ? 'kg/tháng · khoảng dài nên gộp theo tháng'
-      : by === 'week' ? 'kg/tuần · khoảng dài nên gộp theo tuần (bắt đầu thứ Hai)' : 'kg/ngày · các bồn trong bộ lọc';
+      : by === 'week' ? 'kg/tuần · khoảng dài nên gộp theo tuần (bắt đầu thứ Hai)' : 'kg/ngày';
     KN.charts.barChart(el, {
       height: 200,
       unit: 'kg',
@@ -100,47 +118,41 @@
     });
   }
 
-  function refillBody(res) {
+  /** Câu trả lời ngắn: bồn nào, từ ngày nào đến ngày nào, nạp mấy lần, bao nhiêu kg. */
+  function refillAnswer(t, res) {
+    const kg = res.rows.reduce((a, o) => a + o.kg, 0);
+    return html`
+      <div class="cs-answer">
+        ${icon('calendar')}
+        <p><strong>Bồn ${tankName(t)}</strong> từ <strong>${fmt.dayKey(res.from)}</strong> đến <strong>${fmt.dayKey(res.to)}</strong>
+          nạp <strong>${fmt.n(res.rows.length, 0)} lần</strong>, tổng <strong class="cs-big">${fmt.kg(kg, 1)}</strong> <span class="muted">(${fmt.n(kg / 1000, 3)} tấn)</span></p>
+      </div>`;
+  }
+
+  function refillBody(t, res) {
     const { rows } = res;
     const kg = rows.reduce((a, o) => a + o.kg, 0);
     const L = rows.reduce((a, o) => a + o.L, 0);
-    const tanks = new Set(rows.map((o) => o.t.id));
-    const sum = refillSummary(rows);
     const shown = rows.slice(0, R.limit);
     return html`
-      <section class="tiles tiles-4" aria-label="Tổng hợp lượng nạp">
+      <section class="tiles" aria-label="Tổng hợp lượng nạp">
         <div class="tile"><div class="tile-label">Số lần nạp</div><div class="tile-value">${fmt.n(rows.length, 0)}</div><div class="tile-sub">${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)}</div></div>
         <div class="tile"><div class="tile-label">Tổng khối lượng nạp</div><div class="tile-value">${fmt.kg(kg, 0)}</div><div class="tile-sub">TB ${fmt.kg(rows.length ? kg / rows.length : 0, 0)}/lần</div></div>
         <div class="tile"><div class="tile-label">Tổng thể tích nạp</div><div class="tile-value">${fmt.L(L, 0)}</div><div class="tile-sub">${fmt.n(L / 1000, 2)} m³</div></div>
-        <div class="tile"><div class="tile-label">Bồn được nạp</div><div class="tile-value">${tanks.size} <span class="tile-unit">bồn</span></div><div class="tile-sub">trên tổng ${KN.store.tanks().length} bồn</div></div>
+        <div class="tile"><div class="tile-label">Lần nạp gần nhất</div><div class="tile-value tile-value-sm">${res.last ? html`<span class="nowrap">${fmt.date(res.last.x.ts)}</span> <span class="nowrap">${fmt.time(res.last.x.ts)}</span>` : '—'}</div><div class="tile-sub">${res.last ? fmt.kg(res.last.kg, 0) : 'không có trong khoảng này'}</div></div>
       </section>
-      <div class="grid-2 wide-left">
-        <section class="card">
-          <header class="card-head"><div><h2>Lượng nạp</h2><p class="card-sub" data-slot="chart-sub"></p></div></header>
-          <div class="chart" data-slot="chart"></div>
-        </section>
-        <section class="card">
-          <header class="card-head"><h2>Tổng hợp theo bồn</h2></header>
-          ${sum.length
-            ? html`<div class="table-wrap scroll-y"><table class="data compact">
-                <thead><tr><th>Bồn</th><th class="num">Số lần</th><th class="num">Tổng (kg)</th><th>Lần gần nhất</th></tr></thead>
-                <tbody>${sum.map((g) => html`<tr><td><a href="#/tank/${encodeURIComponent(g.t.id)}">${g.t.code}</a>${C.tankLabel(g.t) ? html` <span class="muted">${C.tankLabel(g.t)}</span>` : ''}</td><td class="num">${g.n}</td><td class="num">${fmt.n(g.kg, 0)}</td><td class="nowrap">${fmt.dtShort(g.last)}</td></tr>`)}</tbody>
-              </table></div>`
-            : html`<p class="muted">Không có dữ liệu.</p>`}
-        </section>
-      </div>
       <section class="card">
-        <header class="card-head"><h2>Chi tiết các lần nạp</h2><span class="muted small">${fmt.n(rows.length, 0)} dòng · mới nhất trước</span></header>
+        <header class="card-head"><div><h2>Lượng nạp</h2><p class="card-sub" data-slot="chart-sub"></p></div></header>
+        <div class="chart" data-slot="chart"></div>
+      </section>
+      <section class="card">
+        <header class="card-head wrap"><h2>Các lần nạp</h2><span class="muted small">${KN.ui.sortNote(RF_COLS, R.sort, WORDS)}</span></header>
         ${rows.length
           ? html`<div class="table-wrap scroll-y"><table class="data">
-              <thead><tr>
-                <th>Thời gian</th><th>Bồn</th><th class="num">Lượng nạp (kg)</th><th class="num">Thể tích (L)</th>
-                <th class="num">Tồn trước (kg)</th><th class="num">Tồn sau (kg)</th><th class="num">Mức sau nạp</th>
-                <th class="actions"><span class="sr-only">Xóa</span></th>
-              </tr></thead>
+              <caption class="sr-only">Các lần nạp bồn ${t.code}</caption>
+              <thead><tr>${RF_COLS.map((c) => KN.ui.sortTh(c, R.sort))}<th class="actions"><span class="sr-only">Xóa</span></th></tr></thead>
               <tbody>${shown.map((o) => html`<tr>
                 <td class="nowrap">${fmt.dt(o.x.ts)}</td>
-                <td><a href="#/tank/${encodeURIComponent(o.t.id)}">${o.t.code}</a></td>
                 <td class="num strong">${fmt.n(o.kg, 1)}</td>
                 <td class="num">${fmt.n(o.L, 1)}</td>
                 <td class="num">${o.r ? fmt.n(o.r.before, 1) : '—'}</td>
@@ -148,92 +160,105 @@
                 <td class="num">${o.pctAfter == null ? '—' : fmt.pct(o.pctAfter)}</td>
                 <td class="actions">${delBtn(o.x)}</td>
               </tr>`)}</tbody>
-              <tfoot><tr><th scope="row" colspan="2">Tổng ${fmt.n(rows.length, 0)} lần nạp</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="4"></td></tr></tfoot>
+              <tfoot><tr><th scope="row">Tổng ${fmt.n(rows.length, 0)} lần nạp</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="4"></td></tr></tfoot>
             </table></div>${more(shown.length, rows.length)}`
-          : empty('Không có lần nạp nào', 'Không có phiếu nạp trong khoảng thời gian/bộ lọc đã chọn.', html`<button type="button" class="btn btn-primary" data-action="refill">${icon('refill')}Ghi phiếu nạp</button>`)}
+          : empty('Không có lần nạp nào', `Bồn ${t.code} không có phiếu nạp trong khoảng thời gian đã chọn.`, html`<button type="button" class="btn btn-primary" data-action="refill" data-tank="${t.id}">${icon('refill')}Ghi phiếu nạp</button>`)}
       </section>`;
   }
 
   function exportRefills() {
+    const t = KN.store.tank(R.tank);
+    if (!t) return;
     const res = refillData();
-    const sum = refillSummary(res.rows);
-    const range = `${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)}`;
-    KN.ui.exportXlsx(`Lich_su_nap_${res.from}_${res.to}.xlsx`, [
-      {
-        name: 'Lịch sử nạp',
-        title: 'LỊCH SỬ NẠP VÀO BỒN',
-        note: `${R.tank && KN.store.tank(R.tank) ? `Bồn ${tankName(KN.store.tank(R.tank))} · ` : ''}Khoảng: ${range} · Xuất lúc ${fmt.dt(Date.now())}`,
-        columns: [
-          { header: 'Thời gian', type: 'datetime', width: 17 },
-          { header: 'Bồn', type: 'text', width: 9 },
-          { header: 'Lượng nạp (kg)', type: 'number', decimals: 1, width: 14 },
-          { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 12 },
-          { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
-          { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
-          { header: 'Mức sau nạp (%)', type: 'number', decimals: 1, width: 13 },
-        ],
-        rows: res.rows.map((o) => [new Date(o.x.ts), o.t.code, o.kg, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
-      },
-      {
-        name: 'Tổng hợp',
-        title: 'TỔNG HỢP LƯỢNG NẠP THEO BỒN',
-        note: `Khoảng: ${range}`,
-        columns: [
-          { header: 'Bồn', type: 'text', width: 12 },
-          { header: 'Số lần nạp', type: 'number', decimals: 0, width: 11 },
-          { header: 'Tổng (kg)', type: 'number', decimals: 1, width: 13 },
-          { header: 'Tổng (L)', type: 'number', decimals: 1, width: 13 },
-          { header: 'Lần gần nhất', type: 'datetime', width: 17 },
-        ],
-        rows: sum.map((g) => [tankName(g.t), g.n, g.kg, g.L, new Date(g.last)]),
-      },
-    ]);
+    KN.ui.exportXlsx(`Lich_su_nap_bon_${t.code}_${res.from}_${res.to}.xlsx`, [{
+      name: 'Lịch sử nạp',
+      title: `LỊCH SỬ NẠP BỒN ${tankName(t).toUpperCase()}`,
+      note: `Khoảng: ${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)} · ${res.rows.length} lần nạp · Xuất lúc ${fmt.dt(Date.now())} (giờ Việt Nam)`,
+      columns: [
+        { header: 'Thời gian', type: 'datetime', width: 17 },
+        { header: 'Lượng nạp (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 12 },
+        { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
+        { header: 'Mức sau nạp (%)', type: 'number', decimals: 1, width: 13 },
+      ],
+      rows: res.rows.map((o) => [new Date(o.x.ts), o.kg, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
+    }]);
   }
 
   KN.pages.refills = {
     title: 'Lịch sử nạp',
     render(param, query) {
-      if (query && query.tank != null) R.tank = query.tank;
+      R.tank = query && query.tank && KN.store.tank(query.tank) ? query.tank : '';
       R.limit = PAGE;
+      const t = R.tank ? KN.store.tank(R.tank) : null;
       return html`
-        <section class="card filters">
-          <div class="toolbar">
-            <div class="field field-inline"><label for="rf-tank">Bồn</label><select id="rf-tank">${KN.ui.tankOptions(R.tank, { all: true })}</select></div>
-            ${KN.ui.rangeControls(R.range, 'rf')}
-            <div class="field field-inline grow"><label class="sr-only" for="rf-q">Tìm</label>
-              <div class="search">${icon('search')}<input id="rf-q" type="search" placeholder="Tìm mã bồn…" value="${R.q}"></div></div>
-            <div class="toolbar-end">
-              <button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button>
-              <button type="button" class="btn btn-primary" data-action="refill">${icon('refill')}Ghi phiếu nạp</button>
-            </div>
-          </div>
+        <section class="card pick-card">
+          <header class="card-head"><div><h2>Chọn bồn</h2><p class="card-sub">${t ? 'Đang xem các lần nạp của bồn được tô đậm · bấm bồn khác để đổi' : 'Bấm một bồn để xem bồn đó đã được nạp những lần nào, bao nhiêu kg'}</p></div></header>
+          ${KN.ui.tankPicker(R.tank, (x) => '#/refills?tank=' + encodeURIComponent(x.id))}
         </section>
-        <div data-slot="body"></div>`;
+        ${t ? html`
+          ${KN.ui.tankHeadSlot(t, rfActions(t))}
+          <section class="card filters">
+            <div class="toolbar">
+              ${KN.ui.rangeControls(R.range, 'rf')}
+              <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
+            </div>
+            <div data-slot="answer" aria-live="polite"></div>
+          </section>
+          <div class="page-stack" data-slot="body"></div>` : ''}`;
     },
     mount(root) {
+      const t = KN.store.tank(R.tank);
+      if (!t) return;
       const draw = () => {
+        const tank = KN.store.tank(R.tank);
+        if (!tank) return;
         const res = refillData();
-        root.querySelector('[data-slot="body"]').innerHTML = refillBody(res);
+        KN.ui.refreshTankHead(root, tank, rfActions(tank));
+        root.querySelector('[data-slot="answer"]').innerHTML = refillAnswer(tank, res);
+        root.querySelector('[data-slot="body"]').innerHTML = refillBody(tank, res);
         refillChart(root, res.rows, res.from, res.to);
       };
       this._draw = draw;
       KN.ui.bindRange(root, R.range, () => { R.limit = PAGE; draw(); });
-      root.querySelector('#rf-tank').addEventListener('change', (e) => { R.tank = e.target.value; R.limit = PAGE; draw(); });
-      root.querySelector('#rf-q').addEventListener('input', KN.ui.debounce((e) => { R.q = e.target.value; R.limit = PAGE; draw(); }, 200));
+      bindSort(root, R.sort, draw);
       root.querySelector('[data-act="xlsx"]').addEventListener('click', exportRefills);
       root.addEventListener('click', (e) => { if (e.target.closest('[data-act="more"]')) { R.limit += PAGE; draw(); } });
       draw();
     },
-    update() { if (this._draw) this._draw(); },
+    update() { if (this._draw && KN.store.tank(R.tank)) this._draw(); },
+    unmount() { this._draw = null; },
   };
 
   /* ================================================================== *
-   *  NHẬT KÝ GIAO DỊCH
+   *  NHẬT KÝ GIAO DỊCH — bấm tên cột để sắp xếp
    * ================================================================== */
-  const Lg = { range: { preset: '7d' }, type: '', tank: '', q: '', limit: PAGE };
+  const Lg = { range: { preset: '7d' }, type: '', tank: '', q: '', limit: PAGE, sort: { k: 'ts', dir: -1 } };
+  const LG_COLS = [
+    { k: 'ts', label: 'Thời gian' },
+    { k: 'type', label: 'Loại' },
+    { k: 'tank', label: 'Bồn' },
+    { k: 'qty', label: 'Số lượng (kg)', num: true },
+    { k: 'L', label: 'Thể tích (L)', num: true },
+    { k: 'before', label: 'Tồn trước (kg)', num: true },
+    { k: 'after', label: 'Tồn sau (kg)', num: true },
+    { k: '', label: 'Chi tiết' },
+  ];
+  const lgGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'type' ? KN.ui.txLabel(o.x.type) : k === 'tank' ? String(o.t.code)
+    : k === 'qty' ? o.qty : k === 'L' ? o.L : k === 'before' ? (o.r ? o.r.before : null) : k === 'after' ? (o.r ? o.r.after : null) : null);
 
   function logData() {
-    return query({ types: Lg.type ? [Lg.type] : null, range: Lg.range, tank: Lg.tank, q: Lg.q });
+    const res = query({ types: Lg.type ? [Lg.type] : null, range: Lg.range, tank: Lg.tank, q: Lg.q });
+    res.rows.forEach((o) => {
+      const dens = o.x.density || KN.store.densityOf(o.t);
+      o.qty = o.r ? KN.txQty(o.r) : null;
+      o.L = o.x.type === 'measure'
+        ? (o.x.volumeL != null ? o.x.volumeL : o.r ? o.r.after / dens : null)
+        : o.qty == null ? null : Math.abs(o.qty) / dens;
+    });
+    res.rows = KN.ui.sortBy(res.rows, Lg.sort, lgGet, newestFirst);
+    return res;
   }
 
   function logBody(res) {
@@ -253,25 +278,20 @@
           ${fmt.n(rows.length, 0)} giao dịch · nạp <strong>${fmt.kg(kg.refill, 1)}</strong> · đã dùng <strong>${fmt.kg(kg.usage, 1)}</strong></span></p>
         <header class="card-head wrap">
           <div class="type-counts">${Object.keys(cnt).map((k) => html`<span class="count-chip">${txChip(k)}<strong>${fmt.n(cnt[k], 0)}</strong></span>`)}</div>
-          <span class="muted small">mới nhất trước</span>
+          <span class="muted small" data-slot="sort-note">${KN.ui.sortNote(LG_COLS, Lg.sort, WORDS)}</span>
         </header>
         ${rows.length
           ? html`<div class="table-wrap scroll-y"><table class="data">
-              <thead><tr>
-                <th>Thời gian</th><th>Loại</th><th>Bồn</th>
-                <th class="num">Số lượng (kg)</th><th class="num">Thể tích (L)</th><th class="num">Tồn trước (kg)</th><th class="num">Tồn sau (kg)</th>
-                <th>Chi tiết</th><th class="actions"><span class="sr-only">Xóa</span></th>
-              </tr></thead>
+              <caption class="sr-only">Nhật ký giao dịch — bấm tên cột để sắp xếp</caption>
+              <thead><tr>${LG_COLS.map((c) => KN.ui.sortTh(c, Lg.sort))}<th class="actions"><span class="sr-only">Xóa</span></th></tr></thead>
               <tbody>${shown.map((o) => {
-                const q = o.r ? KN.txQty(o.r) : 0;
-                const dens = o.x.density || KN.store.densityOf(o.t);
                 const det = KN.txDetail(o.x, o.r);
                 return html`<tr>
                   <td class="nowrap">${fmt.dt(o.x.ts)}</td>
                   <td>${txChip(o.x.type)}</td>
                   <td><a href="#/tank/${encodeURIComponent(o.t.id)}">${o.t.code}</a></td>
-                  <td class="num strong">${o.x.type === 'measure' && o.r && o.r.opening ? fmt.n(q, 1) : fmt.signed(q, '', 1)}</td>
-                  <td class="num">${o.x.type === 'measure' ? fmt.n(o.x.volumeL != null ? o.x.volumeL : (o.r ? o.r.after / dens : null), 1) : fmt.n(Math.abs(q) / dens, 1)}</td>
+                  <td class="num strong">${o.qty == null ? '—' : o.x.type === 'measure' && o.r && o.r.opening ? fmt.n(o.qty, 1) : fmt.signed(o.qty, '', 1)}</td>
+                  <td class="num">${fmt.n(o.L, 1)}</td>
                   <td class="num">${o.r ? fmt.n(o.r.before, 1) : '—'}</td>
                   <td class="num">${o.r ? fmt.n(o.r.after, 1) : '—'}</td>
                   <td class="clip" title="${det}">${det}</td>
@@ -289,7 +309,7 @@
     KN.ui.exportXlsx(`Nhat_ky_giao_dich_${res.from}_${res.to}.xlsx`, [{
       name: 'Nhật ký',
       title: 'NHẬT KÝ GIAO DỊCH BỒN',
-      note: `${Lg.tank && KN.store.tank(Lg.tank) ? `Bồn ${tankName(KN.store.tank(Lg.tank))} · ` : ''}Khoảng: ${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)} · Xuất lúc ${fmt.dt(Date.now())}`,
+      note: `${Lg.tank && KN.store.tank(Lg.tank) ? `Bồn ${tankName(KN.store.tank(Lg.tank))} · ` : ''}Khoảng: ${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)} · Xuất lúc ${fmt.dt(Date.now())} (giờ Việt Nam)`,
       columns: [
         { header: 'Thời gian', type: 'datetime', width: 17 },
         { header: 'Loại', type: 'text', width: 11 },
@@ -300,7 +320,7 @@
         { header: 'Chiều cao đo (mm)', type: 'number', decimals: 0, width: 13 },
       ],
       rows: res.rows.map((o) => [
-        new Date(o.x.ts), KN.ui.txLabel(o.x.type), o.t.code, o.r ? KN.txQty(o.r) : null,
+        new Date(o.x.ts), KN.ui.txLabel(o.x.type), o.t.code, o.qty,
         o.r ? o.r.before : null, o.r ? o.r.after : null, o.x.type === 'measure' && o.x.heightMm != null ? o.x.heightMm : null,
       ]),
     }]);
@@ -327,9 +347,11 @@
         <div data-slot="body"></div>`;
     },
     mount(root) {
-      const draw = () => { root.querySelector('[data-slot="body"]').innerHTML = logBody(logData()); };
+      const body = root.querySelector('[data-slot="body"]');
+      const draw = () => { body.innerHTML = logBody(logData()); };
       this._draw = draw;
       KN.ui.bindRange(root, Lg.range, () => { Lg.limit = PAGE; draw(); });
+      bindSort(root, Lg.sort, draw);
       root.querySelector('#lg-type').addEventListener('change', (e) => { Lg.type = e.target.value; Lg.limit = PAGE; draw(); });
       root.querySelector('#lg-tank').addEventListener('change', (e) => { Lg.tank = e.target.value; Lg.limit = PAGE; draw(); });
       root.querySelector('#lg-q').addEventListener('input', KN.ui.debounce((e) => { Lg.q = e.target.value; Lg.limit = PAGE; draw(); }, 200));

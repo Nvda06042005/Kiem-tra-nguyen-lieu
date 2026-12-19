@@ -154,7 +154,7 @@ test('lập barem', () => {
 });
 
 // ---- Sổ kho ----
-const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).toISOString(); // tháng 12/2026, giờ địa phương
+const at = (d, h, m = 0) => new Date(C.vnMs(2026, 12, d, h, m)).toISOString(); // tháng 12/2026, giờ Việt Nam
 let seq = 0;
 const tx = (type, ts, extra) => ({ id: 'x' + ++seq, createdAt: seq, type, ts, ...extra });
 
@@ -318,6 +318,52 @@ test('nhóm Màn hình giám sát: chất lỏng = mọi bồn trừ 214, 215; p
   const labels = ['208', '207', '206', '205', '218', '219'].map((c) => C.tankLabel(t(c))).join(',');
   assert.equal(labels, 'P5,P6,PC,P3,PD2,PA');
   assert.equal(C.tankLabel(t('101')), '');
+});
+
+test('loại bồn (lỏng / bột / tote / phuy): tự theo hình bồn và nhóm, chọn tay thì giữ', () => {
+  assert.deepEqual(Object.keys(C.TANK_KINDS), ['liquid', 'powder', 'tote', 'drum']);
+  assert.deepEqual(Object.values(C.TANK_KINDS).map((k) => k.label), ['Lỏng', 'Bột', 'Tote', 'Phuy']);
+  assert.equal(C.tankKind({ code: '101' }), 'liquid');
+  assert.equal(C.tankKind({ code: '208' }), 'liquid', 'pasti vẫn là chất lỏng');
+  assert.equal(C.tankKind({ code: '214' }), 'powder');
+  assert.equal(C.tankKind({ code: '215' }), 'powder');
+  assert.equal(C.tankKind({ code: '301', group: 'solid' }), 'powder');
+  assert.equal(C.tankKind({ code: '113', models: ['tote'] }), 'tote');
+  assert.equal(C.tankKind({ code: '117', models: ['6m3', 'phuy'] }), 'drum');
+  assert.equal(C.tankKind({ code: '214', models: ['tote'] }), 'tote', 'hình bồn đứng trước nhóm');
+  assert.equal(C.tankKind({ code: '101', kind: 'drum' }), 'drum', 'chọn tay thì giữ');
+  assert.equal(C.tankKind({ code: '214', kind: 'liquid' }), 'liquid');
+  assert.equal(C.tankKind({ code: '101', kind: 'toString' }), 'liquid', 'giá trị lạ → tự theo bồn');
+  assert.equal(C.tankKind({ code: '101', kind: 'abc' }), 'liquid');
+  assert.equal(C.tankKind(null), 'liquid');
+  assert.equal(C.defaultKind({ code: '101', kind: 'drum' }), 'liquid', 'mặc định không xét lựa chọn tay');
+});
+
+test('ngày giờ luôn theo giờ Việt Nam (UTC+7), không theo múi giờ của máy', () => {
+  // 17:00 UTC ngày 18/12 = 00:00 ngày 19/12 giờ Việt Nam
+  assert.equal(C.localKey('2026-12-18T16:59:59Z'), '2026-12-18');
+  assert.equal(C.localKey('2026-12-18T17:00:00Z'), '2026-12-19');
+  assert.equal(C.localKey(new Date('2026-12-18T17:00:00Z')), '2026-12-19', 'nhận cả Date');
+  assert.equal(C.localKey(Date.parse('2026-12-31T17:30:00Z')), '2027-01-01', 'sang năm mới');
+  assert.deepEqual(C.vnParts('2026-12-19T01:02:03Z'), { y: 2026, mo: 12, d: 19, h: 8, mi: 2, s: 3, wd: 6 });
+  assert.equal(new Date(C.vnMs(2026, 12, 19, 8, 2, 3)).toISOString(), '2026-12-19T01:02:03.000Z');
+  assert.equal(new Date(C.vnMs(2026, 1, 1)).toISOString(), '2025-12-31T17:00:00.000Z');
+  assert.equal(C.keyToDate('2026-12-19').toISOString(), '2026-12-18T17:00:00.000Z', '0 giờ Việt Nam');
+  assert.equal(new Date(C.dayStartMs('2026-12-19', 6)).toISOString(), '2026-12-18T23:00:00.000Z', 'ngày sản xuất bắt đầu 6 giờ');
+  const k6 = C.makeKeyFn(6);
+  assert.equal(k6('2026-12-18T22:59:59Z'), '2026-12-18', '05:59 giờ Việt Nam vẫn thuộc ngày hôm trước');
+  assert.equal(k6('2026-12-18T23:00:00Z'), '2026-12-19');
+  assert.equal(C.keyWeekday('2026-12-19'), 6, 'thứ Bảy');
+  assert.equal(C.keyWeekday('2026-12-21'), 1, 'thứ Hai');
+  assert.equal(C.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(C.addDays('2024-03-01', -1), '2024-02-29');
+  assert.equal(C.addYears('2026-12-19', -3), '2023-12-19');
+  assert.equal(C.addYears('2024-02-29', 1), '2025-03-01', '29/02 sang năm không nhuận');
+  assert.equal(C.daysInMonth('2024-02-10'), 29);
+  assert.equal(C.daysInMonth('2026-02-10'), 28);
+  assert.equal(C.daysInMonth('2026-12-19'), 31);
+  assert.equal(C.daysBetweenKeys('2026-01-01', '2026-12-31'), 364);
+  assert.deepEqual(C.keyRange('2026-12-30', '2027-01-02'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
 });
 
 test('tổng hợp cả kỳ cho 1 bồn (kỳ dài nhiều năm) khớp sổ từng ngày', () => {

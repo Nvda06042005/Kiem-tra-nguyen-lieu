@@ -166,14 +166,13 @@
       // Nhãn ngày trên trục X
       const days = (x1 - x0) / 864e5;
       const step = days <= 8 ? 1 : days <= 16 ? 2 : days <= 45 ? 7 : days <= 120 ? 14 : 30;
-      const d0 = new Date(x0);
-      d0.setHours(0, 0, 0, 0);
-      if (d0.getTime() < x0) d0.setDate(d0.getDate() + 1);
-      if (step === 7) while (d0.getDay() !== 1) d0.setDate(d0.getDate() + 1);
-      for (let g = 0; d0.getTime() <= x1 && g < 400; g++) {
-        const xx = r1(X(d0.getTime()));
-        if (xx > m.l + 12 && xx < W - m.r - 12) s += `<text class="tick" x="${xx}" y="${H - 9}" text-anchor="middle">${KN.ui.pad(d0.getDate())}/${KN.ui.pad(d0.getMonth() + 1)}</text>`;
-        d0.setDate(d0.getDate() + step);
+      let k = C.localKey(x0);
+      if (C.dayStartMs(k, 0) < x0) k = C.addDays(k, 1);
+      if (step === 7) while (C.keyWeekday(k) !== 1) k = C.addDays(k, 1);
+      for (let g = 0; C.dayStartMs(k, 0) <= x1 && g < 400; g++) {
+        const xx = r1(X(C.dayStartMs(k, 0)));
+        if (xx > m.l + 12 && xx < W - m.r - 12) s += `<text class="tick" x="${xx}" y="${H - 9}" text-anchor="middle">${fmt.dayShort(k)}</text>`;
+        k = C.addDays(k, step);
       }
       // Đường tồn kho (bậc thang)
       let d = `M${r1(X(series[0].t))},${r1(Y(series[0].v))}`;
@@ -572,6 +571,7 @@
     const volText = vol == null ? null : m3 ? fmt.fixed(vol / 1000, vol >= 100000 ? 1 : 2) : fmt.n(vol, 0);
     const kgText = m.hasData ? fmt.n(m.balanceKg, Math.abs(m.balanceKg) >= 100 ? 0 : 1) : null;
     const label = C.tankLabel(t);
+    const kind = C.TANK_KINDS[C.tankKind(t)].label;
     const hit = m.status === 'low' || m.status === 'critical';
     // Mã bồn gồm 2 bồn: khung hình rộng hơn (thu lại khi thẻ hẹp để chừa chỗ cho số liệu)
     const wide = C.tankModels(t).length > 1;
@@ -586,8 +586,8 @@
       <article class="station status-${m.status}${lg ? ' lg' : ''}">
         <header class="st-head">
           <div class="st-id">
-            <a class="st-code" href="${href}" aria-label="Bồn ${t.code}${label ? ` (${label})` : ''}: xem chi tiết">${t.code}</a>
-            ${label ? html`<div class="st-mat">${label}</div>` : ''}
+            <a class="st-code" href="${href}" aria-label="Bồn ${t.code}${label ? ` (${label})` : ''}, loại ${kind}: xem chi tiết">${t.code}</a>
+            <div class="st-mat">${label ? `${label} · ${kind}` : kind}</div>
           </div>
           <span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>
         </header>

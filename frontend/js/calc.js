@@ -122,6 +122,28 @@
   }
 
   /**
+   * Loại của bồn (ô "Loại"): Lỏng, Bột, Tote, Phuy — để biết bồn chứa gì / là bồn gì và lọc trên Màn hình giám sát.
+   * Chưa chọn thì tự theo hình bồn và nhóm: hình tote → Tote, hình phuy → Phuy, nhóm chất rắn (214, 215) → Bột,
+   * còn lại → Lỏng. Chọn khác mặc định thì lưu ở trường kind (cột extra).
+   */
+  const TANK_KINDS = {
+    liquid: { label: 'Lỏng' },
+    powder: { label: 'Bột' },
+    tote: { label: 'Tote' },
+    drum: { label: 'Phuy' },
+  };
+  function defaultKind(t) {
+    const ms = tankModels(t);
+    if (ms.includes('tote')) return 'tote';
+    if (ms.includes('phuy')) return 'drum';
+    return tankGroup(t) === 'solid' ? 'powder' : 'liquid';
+  }
+  /** Loại của 1 bồn: 'liquid' | 'powder' | 'tote' | 'drum'. */
+  function tankKind(t) {
+    return t && Object.prototype.hasOwnProperty.call(TANK_KINDS, t.kind) ? t.kind : defaultKind(t);
+  }
+
+  /**
    * Ngưỡng cảnh báo của 1 bồn — bật bằng nút gạt "Đặt ngưỡng cảnh báo" ở phiếu Đo mức hoặc cấu hình bồn.
    * Khi bật: báo "Dưới ngưỡng" khi tồn ≤ kg đã đặt (đặt theo kg hoặc tấn, có thể bỏ trống) và
    * báo "Gần hết" khi bồn còn ≤ 5% thể tích. Chưa bật thì không cảnh báo mức thấp.
@@ -367,25 +389,52 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  NGÀY GIỜ (theo giờ địa phương; "ngày sản xuất" có thể bắt đầu lúc X giờ)
+   *  NGÀY GIỜ — luôn theo giờ Việt Nam (UTC+7, không đổi giờ theo mùa), dù máy đặt múi giờ nào;
+   *  "ngày sản xuất" có thể bắt đầu lúc X giờ
    * ------------------------------------------------------------------ */
+  const VN_OFFSET_MS = 7 * 3600e3;
   const pad = (n) => String(n).padStart(2, '0');
-  const localKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const toMs = (ts) => (typeof ts === 'number' ? ts : Date.parse(ts));
+  const toMs = (ts) => (ts instanceof Date ? ts.getTime() : typeof ts === 'number' ? ts : Date.parse(ts));
+  /** Ngày giờ Việt Nam của một thời điểm: { y, mo (1–12), d, h, mi, s, wd (0 = Chủ nhật) }. */
+  function vnParts(ts) {
+    const x = new Date(toMs(ts) + VN_OFFSET_MS);
+    return { y: x.getUTCFullYear(), mo: x.getUTCMonth() + 1, d: x.getUTCDate(), h: x.getUTCHours(), mi: x.getUTCMinutes(), s: x.getUTCSeconds(), wd: x.getUTCDay() };
+  }
+  /** Thời điểm (ms) của ngày giờ Việt Nam y-mo-d h:mi:s (mo tính từ 1). */
+  const vnMs = (y, mo, d, h = 0, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s) - VN_OFFSET_MS;
+  /** Khoá ngày 'YYYY-MM-DD' (giờ Việt Nam) của một thời điểm (ms, chuỗi ISO hoặc Date). */
+  const localKey = (ts) => { const p = vnParts(ts); return `${p.y}-${pad(p.mo)}-${pad(p.d)}`; };
+  const keyParts = (k) => k.split('-').map(Number);
+  const keyOfUTC = (x) => `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
 
   /** Tạo hàm ts → khoá ngày 'YYYY-MM-DD' với giờ bắt đầu ngày sản xuất. */
   function makeKeyFn(startHour) {
     const off = clamp(num(startHour), 0, 23) * 3600e3;
-    return (ts) => localKey(new Date(toMs(ts) - off));
+    return (ts) => localKey(toMs(ts) - off);
   }
+  /** Ngày k lúc 0 giờ (giờ Việt Nam) — dùng cho ô ngày trong Excel. */
   function keyToDate(k) {
-    const [y, m, d] = k.split('-').map(Number);
-    return new Date(y, m - 1, d, 12, 0, 0, 0); // giữa trưa để tránh lệch DST
+    const [y, m, d] = keyParts(k);
+    return new Date(vnMs(y, m, d));
+  }
+  /** Thứ của ngày k: 0 = Chủ nhật, 1 = thứ Hai … 6 = thứ Bảy. */
+  function keyWeekday(k) {
+    const [y, m, d] = keyParts(k);
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   }
   function addDays(k, n) {
-    const d = keyToDate(k);
-    d.setDate(d.getDate() + n);
-    return localKey(d);
+    const [y, m, d] = keyParts(k);
+    return keyOfUTC(new Date(Date.UTC(y, m - 1, d + n)));
+  }
+  /** Ngày k lùi / tiến n năm (như lịch: 29/02 sang năm không nhuận thành 01/03). */
+  function addYears(k, n) {
+    const [y, m, d] = keyParts(k);
+    return keyOfUTC(new Date(Date.UTC(y + n, m - 1, d)));
+  }
+  /** Số ngày của tháng có ngày k. */
+  function daysInMonth(k) {
+    const [y, m] = keyParts(k);
+    return new Date(Date.UTC(y, m, 0)).getUTCDate();
   }
   function keyRange(a, b) {
     const out = [];
@@ -394,13 +443,14 @@
     return out;
   }
   function daysBetweenKeys(a, b) {
-    return Math.round((keyToDate(b) - keyToDate(a)) / 864e5);
+    const [y1, m1, d1] = keyParts(a);
+    const [y2, m2, d2] = keyParts(b);
+    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 864e5);
   }
-  /** Thời điểm bắt đầu của ngày sản xuất k (ms). */
+  /** Thời điểm bắt đầu của ngày sản xuất k (ms), theo giờ Việt Nam. */
   function dayStartMs(k, startHour) {
-    const d = keyToDate(k);
-    d.setHours(clamp(num(startHour), 0, 23), 0, 0, 0);
-    return d.getTime();
+    const [y, m, d] = keyParts(k);
+    return vnMs(y, m, d, clamp(num(startHour), 0, 23));
   }
 
   /* ------------------------------------------------------------------ *
@@ -711,10 +761,10 @@
   return {
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
-    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, NEAR_EMPTY_PCT, alertOf,
+    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, TANK_KINDS, defaultKind, tankKind, NEAR_EMPTY_PCT, alertOf,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
     SHEET_PI, sheetMass, fitVcyl,
-    pad, localKey, toMs, makeKeyFn, keyToDate, addDays, keyRange, daysBetweenKeys, dayStartMs,
+    pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,
     txCompare, replay, balanceAt, dailyLedger, periodSummary, sumLedgers, averageDaily, fifoLots, tankMetrics,
     parseNumber, parseTableText, niceTicks,
   };

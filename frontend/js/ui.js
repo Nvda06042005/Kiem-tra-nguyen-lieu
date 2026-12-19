@@ -17,6 +17,8 @@
     return f;
   };
   const autoDec = (v) => { const a = Math.abs(v); return a >= 1000 ? 0 : a >= 10 ? 1 : 2; };
+  /** Ngày giờ Việt Nam của ts (ms, chuỗi ISO hoặc Date); không đọc được → null. Mọi ngày giờ trên web theo giờ VN. */
+  const vnp = (ts) => { const ms = ts == null ? NaN : C.toMs(ts); return Number.isFinite(ms) ? C.vnParts(ms) : null; };
   const ok = (v) => v != null && Number.isFinite(v);
   function n(v, d) {
     if (!ok(v)) return '—';
@@ -32,12 +34,14 @@
     pct: (v, d = 1) => (ok(v) ? nf(d, d).format(v) + '%' : '—'),
     signed: (v, unit, d) => (ok(v) ? (v > 1e-9 ? '+' : v < -1e-9 ? '−' : '') + n(Math.abs(v), d) + (unit ? (unit === '%' ? '%' : ' ' + unit) : '') : '—'),
     days: (v) => (v == null ? '—' : !Number.isFinite(v) ? 'Không tiêu thụ' : v >= 10 ? n(v, 0) + ' ngày' : nf(1, 1).format(Math.max(0, v)) + ' ngày'),
-    dt: (ts) => { const d = new Date(ts); return Number.isNaN(d.getTime()) ? '—' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; },
-    dtShort: (ts) => { const d = new Date(ts); return Number.isNaN(d.getTime()) ? '—' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; },
-    date: (ts) => { const d = new Date(ts); return Number.isNaN(d.getTime()) ? '—' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; },
+    dt: (ts) => { const p = vnp(ts); return p ? `${pad(p.d)}/${pad(p.mo)}/${p.y} ${pad(p.h)}:${pad(p.mi)}` : '—'; },
+    dtShort: (ts) => { const p = vnp(ts); return p ? `${pad(p.d)}/${pad(p.mo)} ${pad(p.h)}:${pad(p.mi)}` : '—'; },
+    date: (ts) => { const p = vnp(ts); return p ? `${pad(p.d)}/${pad(p.mo)}/${p.y}` : '—'; },
+    /** Giờ:phút (thêm :giây nếu sec) theo giờ Việt Nam. */
+    time: (ts, sec) => { const p = vnp(ts); return p ? `${pad(p.h)}:${pad(p.mi)}${sec ? ':' + pad(p.s) : ''}` : '—'; },
     dayKey: (k) => { const [y, m, d] = k.split('-'); return `${d}/${m}/${y}`; },
     dayShort: (k) => { const [, m, d] = k.split('-'); return `${d}/${m}`; },
-    weekday: (k) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][C.keyToDate(k).getDay()],
+    weekday: (k) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][C.keyWeekday(k)],
     /**
      * Trục biểu đồ: đầy đủ dưới 10.000, rút gọn "k" từ 10.000 trở lên (một kiểu cho cả trục).
      * step = bước giữa hai vạch: số chữ số thập phân vừa đủ để vạch hiện đúng (bước 0,25 → "0,25", không phải "0,3").
@@ -87,7 +91,6 @@
     chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
     list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
     flask: '<path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/>',
-    calculator: '<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     settings: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
@@ -128,8 +131,6 @@
     cloudOff: '<path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/>',
     cloudUp: '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
     hardDrive: '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
-    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
-    pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
     shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
     eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
     factory: '<path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/>',
@@ -181,10 +182,14 @@
     return html`<div class="empty"><div class="empty-ic">${icon('database')}</div><div class="empty-title">${title}</div>${text ? html`<p>${text}</p>` : ''}${action || ''}</div>`;
   }
 
-  /* ---------------- Ngày giờ cho ô nhập ---------------- */
-  const toInputDT = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const toInputDate = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const fromInputDT = (s) => { const t = new Date(s).getTime(); return Number.isFinite(t) ? t : NaN; };
+  /* ---------------- Ngày giờ cho ô nhập (luôn theo giờ Việt Nam, không theo múi giờ của máy) ---------------- */
+  const toInputDT = (ms) => { const p = C.vnParts(ms); return `${p.y}-${pad(p.mo)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`; };
+  const toInputDate = (ms) => C.localKey(ms);
+  /** Giá trị ô datetime-local ('YYYY-MM-DDTHH:MM[:SS]'), hiểu là giờ Việt Nam → ms. */
+  const fromInputDT = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s || ''));
+    return m ? C.vnMs(+m[1], +m[2], +m[3], +m[4], +m[5], +(m[6] || 0)) : NaN;
+  };
 
   /** Các khoảng thời gian dựng sẵn cho bộ lọc (xem lại được nhiều năm: "3 năm qua", "Toàn bộ" hoặc chọn ngày trên lịch). */
   const RANGES = [
@@ -198,11 +203,7 @@
   function resolveRange(r, keyOf, firstKey) {
     const today = keyOf(Date.now());
     const back = (n) => C.addDays(today, -(n - 1));
-    const yearsBack = (n) => {
-      const d = C.keyToDate(today);
-      d.setFullYear(d.getFullYear() - n);
-      return C.addDays(C.localKey(d), 1);
-    };
+    const yearsBack = (n) => C.addDays(C.addYears(today, -n), 1);
     switch (r.preset) {
       case '7d': return { from: back(7), to: today };
       case '14d': return { from: back(14), to: today };
@@ -210,9 +211,7 @@
       case '90d': return { from: back(90), to: today };
       case 'month': return { from: today.slice(0, 8) + '01', to: today };
       case 'prev': {
-        const d = C.keyToDate(today.slice(0, 8) + '01');
-        d.setDate(0);
-        const end = C.localKey(d);
+        const end = C.addDays(today.slice(0, 8) + '01', -1);
         return { from: end.slice(0, 8) + '01', to: end };
       }
       case 'year': return { from: today.slice(0, 5) + '01-01', to: today };
@@ -280,6 +279,70 @@
         cb();
       });
     });
+  }
+
+  /* ---------------- Bảng sắp xếp được: bấm tên cột → tăng dần, bấm lần nữa → giảm dần (như Excel) ---------------- */
+  /**
+   * Ô tiêu đề cột. c = { k, label, num?, title? } (c.k rỗng: cột không sắp xếp); s = { k, dir } (1 tăng, −1 giảm).
+   */
+  function sortTh(c, s) {
+    const cls = c.num ? 'num' : '';
+    if (!c.k) return html`<th scope="col" class="${cls}">${c.label}</th>`;
+    const on = s.k === c.k;
+    return html`<th scope="col" class="${cls}" aria-sort="${on ? (s.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sort" data-sort="${c.k}" title="${c.title || 'Bấm để sắp xếp tăng dần, bấm lần nữa để giảm dần'}">${c.label}<span class="sort-ic" aria-hidden="true">${on ? (s.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`;
+  }
+  /** Bấm lại cột đang xếp → đảo chiều; bấm cột khác → xếp tăng dần theo cột đó. */
+  function toggleSort(s, k) {
+    if (s.k === k) s.dir = -s.dir;
+    else { s.k = k; s.dir = 1; }
+  }
+  const collator = new Intl.Collator('vi', { numeric: true, sensitivity: 'base' });
+  /** Sắp xếp theo s: get(o, k) → số hoặc chữ; ô trống luôn nằm cuối; tie(a, b): thứ tự phụ khi bằng nhau. */
+  function sortBy(rows, s, get, tie) {
+    const blank = (v) => v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v));
+    return rows.slice().sort((a, b) => {
+      const x = get(a, s.k), y = get(b, s.k);
+      const bx = blank(x), by = blank(y);
+      let c = 0;
+      if (bx || by) c = bx === by ? 0 : bx ? 1 : -1;
+      else c = (typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y))) * s.dir;
+      return c || (tie ? tie(a, b) : 0);
+    });
+  }
+  /** Câu ngắn cho biết đang xếp theo cột nào (VD "Đang xếp: Thời gian, mới → cũ"). */
+  function sortNote(cols, s, words) {
+    const c = cols.find((x) => x.k === s.k);
+    if (!c) return '';
+    const w = (words && words[s.k]) || ['nhỏ → lớn', 'lớn → nhỏ'];
+    return `Đang xếp: ${c.name || c.label}, ${s.dir > 0 ? w[0] : w[1]} · bấm tên cột để đổi`;
+  }
+
+  /* ---------------- Chọn bồn trước (Tiêu thụ theo ngày, Lịch sử nạp) ---------------- */
+  /** Hàng nút chọn bồn; href(t) → địa chỉ trang của bồn t (nút Quay lại của trình duyệt vẫn dùng được). */
+  function tankPicker(sel, href) {
+    return html`<nav class="tank-pick" aria-label="Chọn bồn">${KN.store.tanksSorted().map((t) => {
+      const lb = C.tankLabel(t);
+      const on = t.id === sel;
+      return html`<a class="tp-btn${on ? ' is-on' : ''}" href="${href(t)}" aria-current="${on ? 'page' : 'false'}" title="Bồn ${tankName(t)} · ${C.TANK_KINDS[C.tankKind(t)].label}">${t.code}${lb ? html`<small>${lb}</small>` : ''}</a>`;
+    })}</nav>`;
+  }
+  /** Đầu trang của bồn đang xem (giống trang chi tiết bồn): Bồn 101 · trạng thái · nhóm giám sát · loại. */
+  function tankHead(t, actions) {
+    const m = KN.store.metrics(t.id);
+    return html`<div class="page-head">
+      <div class="ph-main"><h2 class="ph-title">Bồn ${tankName(t)}</h2>${badge(m.status)}<span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label} · ${C.TANK_KINDS[C.tankKind(t)].label}</span></div>
+      <div class="ph-actions">${actions || ''}<a class="btn btn-ghost" href="#/tank/${encodeURIComponent(t.id)}">Chi tiết bồn${icon('chevronRight')}</a></div>
+    </div>`;
+  }
+  const headKey = (t) => [t.code, C.tankLabel(t), KN.store.metrics(t.id).status, C.tankGroup(t), C.tankKind(t)].join('|');
+  /** Khung chứa đầu trang bồn; refreshTankHead vẽ lại khi trạng thái / nhóm / loại đổi (VD vừa ghi phiếu). */
+  const tankHeadSlot = (t, actions) => html`<div data-slot="tank-head" data-key="${headKey(t)}">${tankHead(t, actions)}</div>`;
+  function refreshTankHead(root, t, actions) {
+    const el = root.querySelector('[data-slot="tank-head"]');
+    const key = headKey(t);
+    if (!el || el.dataset.key === key) return;
+    el.dataset.key = key;
+    keepFocus(el, () => { el.innerHTML = String(tankHead(t, actions)); });
   }
 
   /** Tên hiện trong ô chọn bồn: mã bồn, kèm tên gọi của bồn pasti (VD "208 — P5"). */
@@ -484,6 +547,7 @@
       else if (a.dataset.action) sel = `[data-action="${q(a.dataset.action)}"]${a.dataset.tank ? `[data-tank="${q(a.dataset.tank)}"]` : ''}${a.dataset.id ? `[data-id="${q(a.dataset.id)}"]` : ''}`;
       else if (a.dataset.area) sel = `[data-area="${q(a.dataset.area)}"]`;
       else if (a.dataset.filter) sel = `[data-filter="${q(a.dataset.filter)}"]`;
+      else if (a.dataset.sort) sel = `[data-sort="${q(a.dataset.sort)}"]`;
       else if (a.getAttribute('href')) sel = `[href="${q(a.getAttribute('href'))}"]`;
     }
     fn();
@@ -493,7 +557,7 @@
     }
   }
   const debounce = (fn, ms = 200) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-  const stamp = () => { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`; };
+  const stamp = () => { const p = C.vnParts(Date.now()); return `${p.y}${pad(p.mo)}${pad(p.d)}-${pad(p.h)}${pad(p.mi)}`; };
   /** Đọc số từ ô nhập (chấp nhận dấu phẩy thập phân). */
   const readNum = (el) => (el ? C.parseNumber(el.value) : NaN);
 
@@ -511,7 +575,7 @@
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL,
     toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText,
-    tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
+    sortTh, toggleSort, sortBy, sortNote, tankPicker, tankHead, tankHeadSlot, refreshTankHead, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };
 })();

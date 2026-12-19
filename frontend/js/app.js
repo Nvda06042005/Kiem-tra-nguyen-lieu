@@ -21,9 +21,9 @@
       ['consumption', '#/consumption', 'chart', 'Tiêu thụ theo ngày'],
       ['log', '#/log', 'list', 'Nhật ký giao dịch'],
     ]],
-    // Không còn trang Nguyên liệu: xưởng không quản lý tên nguyên liệu trong bồn; tỉ trọng nhập khi đo mức
-    ['Công cụ', [
-      ['calculator', '#/calculator', 'calculator', 'Tính bồn'],
+    // Không còn trang Nguyên liệu (xưởng không quản lý tên nguyên liệu; tỉ trọng nhập khi đo mức) và trang Tính bồn
+    // (bảng tính đã nằm trong phiếu Đo mức) → nhóm cuối chỉ còn Hướng dẫn nên gọi là "Trợ giúp"
+    ['Trợ giúp', [
       ['guide', '#/guide', 'book', 'Hướng dẫn & công thức'],
     ]],
     // Nhóm "Hệ thống" (Tài khoản & máy chủ, Cài đặt & sao lưu) không hiện trên menu: máy chủ tự sao lưu mỗi ngày.
@@ -34,11 +34,11 @@
   /** Giao diện sáng/tối chọn trên máy này; chưa chọn thì dùng giao diện sáng. */
   const THEME_KEY = 'kovanano.theme';
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
-  const STATIC_PAGES = new Set(['calculator', 'guide']);
+  const STATIC_PAGES = new Set(['guide']);
   /** Nút thao tác cần quyền ghi dữ liệu (tài khoản "Chỉ xem" không dùng được). */
   const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-edit|tx-delete)$/;
   /** Dòng bản quyền ở chân trang (cả màn hình đăng nhập). */
-  const COPYRIGHT = `© ${new Date().getFullYear()} · Bản quyền thuộc quản lý KovaNanoPro`;
+  const COPYRIGHT = `© ${window.KNCalc.vnParts(Date.now()).y} · Bản quyền thuộc quản lý KovaNanoPro`;
 
   let appEl, viewEl, titleEl;
   let cur = null; // { route, page, el }
@@ -465,10 +465,12 @@
 
   function tickClock() {
     const el = appEl.querySelector('[data-slot="clock"]');
-    const d = new Date();
+    const now = Date.now();
     if (el) {
-      el.dateTime = d.toISOString();
-      el.textContent = `${['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][d.getDay()]}, ${fmt.date(d)} · ${KN.ui.pad(d.getHours())}:${KN.ui.pad(d.getMinutes())}`;
+      // Luôn là giờ Việt Nam (UTC+7), kể cả khi máy đặt múi giờ khác
+      el.dateTime = new Date(now).toISOString();
+      el.textContent = `${['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][window.KNCalc.vnParts(now).wd]}, ${fmt.date(now)} · ${fmt.time(now)}`;
+      el.title = 'Giờ Việt Nam (UTC+7)';
     }
     // Sang ngày mới (theo giờ bắt đầu ngày sản xuất) → vẽ lại để "hôm nay" và các kỳ xem được cập nhật
     const day = KN.store.keyOf()(Date.now());

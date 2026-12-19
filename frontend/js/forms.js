@@ -525,6 +525,7 @@
    * ------------------------------------------------------------------ */
   const modelOptions = (selected, none) => html`<option value="">${none}</option>${Object.entries(C.TANK_MODELS).map(([k, v]) => html`<option value="${k}" ${selected === k ? 'selected' : ''}>${v.label}</option>`)}`;
   const groupOptions = (sel) => Object.entries(C.TANK_GROUPS).map(([k, v]) => html`<option value="${k}" ${k === sel ? 'selected' : ''}>${v.label}</option>`);
+  const kindOptions = (sel) => Object.entries(C.TANK_KINDS).map(([k, v]) => html`<option value="${k}" ${k === sel ? 'selected' : ''}>${v.label}</option>`);
   /** mm → chuỗi mét trong ô nhập; mét → mm (làm tròn tới micromet để 1,2 m = đúng 1200 mm). */
   const toM = (mm) => (+mm > 0 ? fnum(round(+mm / 1000, 4)) : '');
   const fromM = (m) => Math.round(m * 1e6) / 1e3;
@@ -552,7 +553,7 @@
     // Chỉ điền sẵn kích thước của hình dạng đang dùng (bồn mới: để trống, nhập như bảng đo)
     const pre = (shape, mm) => (t && shape0 === shape ? toM(mm) : '');
     const body = html`
-      <div class="form-grid">
+      <div class="form-grid three">
         <div class="field">
           <label for="t-code">Mã bồn <span class="req" aria-hidden="true">*</span></label>
           <input id="t-code" name="code" value="${base.code || ''}" maxlength="20" required autocomplete="off" aria-describedby="t-code-err">
@@ -561,6 +562,11 @@
         <div class="field">
           <label for="t-group">Nhóm giám sát</label>
           <select id="t-group" name="group">${groupOptions(C.tankGroup(base))}</select>
+        </div>
+        <div class="field">
+          <label for="t-kind">Loại</label>
+          <select id="t-kind" name="kind" aria-describedby="t-kind-help">${kindOptions(C.tankKind(base))}</select>
+          <div class="help" id="t-kind-help">Lỏng, bột, tote hay phuy — hiện trên thẻ bồn, lọc được ở Màn hình giám sát.</div>
         </div>
       </div>
       <div class="field">
@@ -614,6 +620,8 @@
 
     let form;
     let groupTouched = !!t; // bồn mới: nhóm tự theo mã bồn cho tới khi người dùng tự chọn
+    // Loại chưa chọn riêng: tự theo hình bồn (tote / phuy) và nhóm (chất rắn → bột) cho tới khi người dùng tự chọn
+    let kindTouched = !!(t && Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind));
     const E = () => form.elements;
     const slot = (n) => form.querySelector(`[data-slot="${n}"]`);
     const setErr = (name, msg) => {
@@ -623,6 +631,8 @@
       if (input && input.setAttribute) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
     };
     const curModels = () => [E().model1.value, E().model1.value ? E().model2.value : ''].filter(Boolean);
+    const kindDefault = () => C.defaultKind({ code: E().code.value.trim(), group: E().group.value, models: curModels() });
+    const autoKind = () => { if (!kindTouched) E().kind.value = kindDefault(); };
 
     /** Đọc kích thước theo hình dạng đang chọn → { g (cấu hình bồn), geo, errs }. final: báo cả ô còn trống. */
     function readDims(final) {
@@ -716,14 +726,18 @@
         drawModel();
         refresh(false);
         form.addEventListener('input', (e) => {
-          if (e.target.name === 'code' && !groupTouched) E().group.value = C.tankGroup({ code: e.target.value });
+          if (e.target.name === 'code') {
+            if (!groupTouched) E().group.value = C.tankGroup({ code: e.target.value });
+            autoKind();
+          }
           update();
         });
         form.addEventListener('change', (e) => {
           const n = e.target.name;
-          if (n === 'group') groupTouched = true;
+          if (n === 'group') { groupTouched = true; autoKind(); }
+          if (n === 'kind') kindTouched = true;
           if (n === 'alertOn') syncAlert(form);
-          if (n === 'model1' || n === 'model2') drawModel();
+          if (n === 'model1' || n === 'model2') { drawModel(); autoKind(); }
           if (n === 'shape') {
             refresh(false);
             const first = E()[DIM_INPUTS[e.target.value][0]];
@@ -765,11 +779,14 @@
           return;
         }
         const group = F.group.value;
+        const kind = F.kind.value;
         const input = {
           ...res.g,
           code,
           // Nhóm trùng nhóm mặc định theo mã thì không lưu (để mặc định theo mã)
           group: group === C.tankGroup({ code }) ? undefined : group,
+          // Loại trùng loại tự gán (theo hình bồn / nhóm) thì không lưu → đổi hình bồn sau này loại tự đổi theo
+          kind: kind === C.defaultKind({ code, group, models: curModels() }) ? undefined : kind,
           alert: al.value,
           models: curModels(),
         };

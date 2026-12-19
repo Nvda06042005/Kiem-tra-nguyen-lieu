@@ -1,55 +1,48 @@
 /*
- * KovaNano — Trang Tiêu thụ theo ngày: chọn bồn + bấm lịch "Từ ngày" – "Đến ngày" → bồn đã dùng bao nhiêu trong
- * khoảng đó (VD bồn 101 từ 01/12 đến 19/12 đã dùng 1.250 kg). Đã dùng = tổng các phiếu Xuất dùng đã ghi.
- * Bảng theo ngày, theo bồn và ma trận ngày × bồn; khoảng dài gộp theo tuần / tháng cho dễ xem.
+ * KovaNano — Trang Tiêu thụ theo ngày: chọn bồn trước (hàng nút 101, 102, …), rồi bấm lịch "Từ ngày" – "Đến ngày"
+ * → bồn đó đã dùng bao nhiêu mỗi ngày và cả khoảng (VD bồn 101 từ 01/12 đến 19/12 đã dùng 1.250 kg).
+ * Đã dùng = tổng các phiếu Xuất dùng đã ghi. Khoảng dài thì biểu đồ gộp theo tuần / tháng cho dễ xem.
+ * Bảng theo ngày bấm tên cột để sắp xếp tăng dần / giảm dần.
  */
 (function () {
   'use strict';
   const KN = window.KN;
   const C = window.KNCalc;
   const fmt = KN.fmt;
-  const { html, icon, empty, tankName } = KN.ui;
-  const S = { range: { preset: '30d' }, tank: '', tab: 'day' };
-  const TABS = [['day', 'Theo ngày'], ['tank', 'Theo bồn'], ['matrix', 'Ma trận ngày × bồn']];
+  const { html, icon, tankName } = KN.ui;
+  const S = { range: { preset: '30d' }, tank: '', sort: { k: 'day', dir: -1 } };
+  const COLS = [
+    { k: 'day', label: 'Ngày' },
+    { k: 'open', label: 'Tồn đầu', num: true },
+    { k: 'refill', label: 'Nạp', num: true },
+    { k: 'usage', label: 'Đã dùng', num: true },
+    { k: 'adj', label: 'Điều chỉnh', num: true },
+    { k: 'meas', label: 'Đo mức ±', num: true, title: 'Lần đo đầu tiên (ghi tồn đầu) và chênh lệch khi đo lại — bấm để sắp xếp' },
+    { k: 'close', label: 'Tồn cuối', num: true },
+  ];
+  const WORDS = { day: ['cũ → mới', 'mới → cũ'] };
+  const dayGet = (d, k) => (k === 'day' ? d.key : k === 'meas' ? d.init + d.measVar : d[k]);
+  const headActions = (t) => html`<button type="button" class="btn" data-action="usage" data-tank="${t.id}">${icon('usage')}Xuất dùng</button>`;
 
-  function compute() {
+  /** Sổ theo ngày của bồn đang chọn trong khoảng đang chọn. */
+  function compute(t) {
     const st = KN.store;
-    const kf = st.keyOf();
     const { from, to } = KN.ui.rangeNow(S.range);
-    let tanks = st.tanksSorted();
-    if (S.tank) tanks = tanks.filter((t) => t.id === S.tank);
-    const { per, total } = st.ledgers(tanks.map((t) => t.id), from, to);
-    const todayKey = kf(Date.now());
-    const sum = (arr, f) => arr.reduce((a, d) => a + d[f], 0);
-    const byTank = tanks.map((t) => {
-      const L = per.get(t.id);
-      const o = {
-        t,
-        open: L.length ? L[0].open : 0, close: L.length ? L[L.length - 1].close : 0,
-        refill: sum(L, 'refill'), usage: sum(L, 'usage'), adj: sum(L, 'adj'),
-        meas: sum(L, 'init') + sum(L, 'measVar'),
-        refillCount: sum(L, 'refillCount'), usageCount: sum(L, 'usageCount'),
-      };
-      o.active = L.some((d) => d.usage > 1e-6 || d.refill > 0 || Math.abs(d.adj) > 1e-6 || Math.abs(d.init) > 1e-6 || Math.abs(d.measVar) > 1e-6);
-      return o;
-    });
-    return { from, to, todayKey, tanks, per, total, byTank };
+    const { total } = st.ledgers([t.id], from, to);
+    return { t, from, to, todayKey: st.keyOf()(Date.now()), total };
   }
 
   /** Gộp sổ ngày theo tuần (bắt đầu thứ Hai) hoặc theo tháng khi khoảng thời gian dài. */
   function group(total, by) {
     const out = [];
     for (const d of total) {
-      let key;
-      if (by === 'month') key = d.key.slice(0, 8) + '01';
-      else key = C.addDays(d.key, -((C.keyToDate(d.key).getDay() + 6) % 7));
+      const key = by === 'month' ? d.key.slice(0, 8) + '01' : C.addDays(d.key, -((C.keyWeekday(d.key) + 6) % 7));
       let w = out[out.length - 1];
       if (!w || w.key !== key) { w = { key, last: d.key, usage: 0, usageCount: 0, refill: 0, refillCount: 0, n: 0 }; out.push(w); }
       w.usage += d.usage; w.usageCount += d.usageCount; w.refill += d.refill; w.refillCount += d.refillCount; w.n++; w.last = d.key;
     }
     return out;
   }
-  const monthDays = (key) => { const d = C.keyToDate(key); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
 
   function drawChart(root, D) {
     const el = root.querySelector('[data-slot="chart"]');
@@ -59,10 +52,10 @@
     if (n > 92) {
       const by = n > 400 ? 'month' : 'week';
       const W = group(D.total, by);
-      const fullOf = (w) => (by === 'month' ? w.n === monthDays(w.key) : w.n === 7);
+      const fullOf = (w) => (by === 'month' ? w.n === C.daysInMonth(w.key) : w.n === 7);
       const unit = by === 'month' ? 'tháng' : 'tuần';
       KN.charts.barChart(el, {
-        height: 240, unit: 'kg', ariaLabel: `Đã dùng theo ${unit}`,
+        height: 240, unit: 'kg', ariaLabel: `Bồn ${D.t.code} đã dùng theo ${unit}`,
         data: W.map((w) => ({
           label: by === 'month' ? `${w.key.slice(5, 7)}/${w.key.slice(2, 4)}` : fmt.dayShort(w.key),
           value: w.usage,
@@ -79,7 +72,7 @@
       return;
     }
     KN.charts.barChart(el, {
-      height: 240, unit: 'kg', ariaLabel: 'Đã dùng theo ngày',
+      height: 240, unit: 'kg', ariaLabel: `Bồn ${D.t.code} đã dùng theo ngày`,
       data: D.total.map((d) => ({
         label: fmt.dayShort(d.key), value: d.usage, partial: d.key === D.todayKey,
         tipTitle: `${fmt.weekday(d.key)} ${fmt.dayKey(d.key)}${d.key === D.todayKey ? ' (đang trong ngày)' : ''}`,
@@ -96,23 +89,23 @@
   function answer(D) {
     const used = D.total.reduce((a, d) => a + d.usage, 0);
     const n = D.total.reduce((a, d) => a + d.usageCount, 0);
-    const t = S.tank ? KN.store.tank(S.tank) : null;
     return html`
       <div class="cs-answer">
         ${icon('calendar')}
-        <p><strong>${t ? `Bồn ${tankName(t)}` : 'Tất cả bồn'}</strong> từ <strong>${fmt.dayKey(D.from)}</strong> đến <strong>${fmt.dayKey(D.to)}</strong>
+        <p><strong>Bồn ${tankName(D.t)}</strong> từ <strong>${fmt.dayKey(D.from)}</strong> đến <strong>${fmt.dayKey(D.to)}</strong>
           đã dùng <strong class="cs-big">${fmt.kg(used, 1)}</strong> <span class="muted">(${fmt.n(used / 1000, 3)} tấn · ${fmt.n(n, 0)} phiếu xuất dùng)</span></p>
       </div>`;
   }
 
   function tiles(D) {
     const used = D.total.reduce((a, d) => a + d.usage, 0);
+    const nUse = D.total.reduce((a, d) => a + d.usageCount, 0);
     const refill = D.total.reduce((a, d) => a + d.refill, 0);
     const nRef = D.total.reduce((a, d) => a + d.refillCount, 0);
     const peak = D.total.reduce((p, d) => (d.usage > (p ? p.usage : -Infinity) ? d : p), null);
     return html`
-      <div class="tile"><div class="tile-label">Tổng đã dùng</div><div class="tile-value">${fmt.kg(used, 0)}</div><div class="tile-sub">${D.total.length} ngày · ${D.tanks.length} bồn</div></div>
-      <div class="tile"><div class="tile-label">Ngày dùng nhiều nhất</div><div class="tile-value">${peak && peak.usage > 0 ? fmt.kg(peak.usage, 0) : '—'}</div><div class="tile-sub">${peak && peak.usage > 0 ? `${fmt.weekday(peak.key)} ${fmt.dayKey(peak.key)}` : ''}</div></div>
+      <div class="tile"><div class="tile-label">Tổng đã dùng</div><div class="tile-value">${fmt.kg(used, 0)}</div><div class="tile-sub">${D.total.length} ngày · ${fmt.n(nUse, 0)} phiếu xuất</div></div>
+      <div class="tile"><div class="tile-label">Ngày dùng nhiều nhất</div><div class="tile-value">${peak && peak.usage > 0 ? fmt.kg(peak.usage, 0) : '—'}</div><div class="tile-sub">${peak && peak.usage > 0 ? `${fmt.weekday(peak.key)} ${fmt.dayKey(peak.key)}` : 'chưa có phiếu xuất dùng'}</div></div>
       <div class="tile"><div class="tile-label">Tổng nạp vào</div><div class="tile-value">${fmt.kg(refill, 0)}</div><div class="tile-sub">${nRef} lần nạp</div></div>`;
   }
 
@@ -120,126 +113,77 @@
   const s1 = (v) => (Math.abs(v) < 1e-9 ? html`<span class="zero">0</span>` : fmt.signed(v, '', 1));
 
   function dayTable(D) {
-    const rows = [...D.total].reverse();
+    const rows = KN.ui.sortBy(D.total, S.sort, dayGet);
     const sum = (f) => D.total.reduce((a, d) => a + d[f], 0);
-    const meas = (d) => d.init + d.measVar;
     return html`<div class="table-wrap scroll-y"><table class="data">
-      <caption class="sr-only">Sổ theo ngày</caption>
-      <thead><tr><th>Ngày</th><th class="num">Tồn đầu</th><th class="num">Nạp</th><th class="num">Đã dùng</th><th class="num">Điều chỉnh</th><th class="num" title="Lần đo đầu tiên (ghi tồn đầu) và chênh lệch khi đo lại">Đo mức ±</th><th class="num">Tồn cuối</th></tr></thead>
+      <caption class="sr-only">Bồn ${D.t.code}: sổ theo ngày — bấm tên cột để sắp xếp</caption>
+      <thead><tr>${COLS.map((c) => KN.ui.sortTh(c, S.sort))}</tr></thead>
       <tbody>${rows.map((d) => html`<tr class="${d.key === D.todayKey ? 'row-today' : ''}">
         <td class="nowrap">${fmt.weekday(d.key)} ${fmt.dayKey(d.key)}${d.key === D.todayKey ? html` <span class="muted small">(hôm nay)</span>` : ''}</td>
         <td class="num">${fmt.n(d.open, 1)}</td><td class="num">${n1(d.refill)}</td><td class="num strong">${n1(d.usage)}</td>
-        <td class="num">${s1(d.adj)}</td><td class="num">${s1(meas(d))}</td><td class="num">${fmt.n(d.close, 1)}</td></tr>`)}</tbody>
+        <td class="num">${s1(d.adj)}</td><td class="num">${s1(dayGet(d, 'meas'))}</td><td class="num">${fmt.n(d.close, 1)}</td></tr>`)}</tbody>
       <tfoot><tr><th scope="row">Cả kỳ</th><td class="num">${fmt.n(D.total.length ? D.total[0].open : 0, 1)}</td>
         <td class="num">${n1(sum('refill'))}</td><td class="num strong">${n1(sum('usage'))}</td><td class="num">${s1(sum('adj'))}</td>
         <td class="num">${s1(sum('init') + sum('measVar'))}</td><td class="num">${fmt.n(D.total.length ? D.total[D.total.length - 1].close : 0, 1)}</td></tr></tfoot>
     </table></div>`;
   }
 
-  function tankTable(D) {
-    const rows = [...D.byTank].sort((a, b) => b.usage - a.usage || a.t.code.localeCompare(b.t.code, 'vi', { numeric: true }));
-    const sum = (f) => rows.reduce((a, o) => a + o[f], 0);
-    return html`<div class="table-wrap scroll-y"><table class="data">
-      <caption class="sr-only">Đã dùng theo bồn trong kỳ</caption>
-      <thead><tr><th>Bồn</th><th class="num">Tồn đầu kỳ</th><th class="num">Nạp</th><th class="num">Đã dùng</th><th class="num">Số phiếu xuất</th><th class="num">Điều chỉnh</th><th class="num">Đo mức ±</th><th class="num">Tồn cuối kỳ</th></tr></thead>
-      <tbody>${rows.map((o) => html`<tr class="${o.active ? '' : 'row-dim'}">
-        <td><a href="#/tank/${encodeURIComponent(o.t.id)}">${o.t.code}</a>${C.tankLabel(o.t) ? html` <span class="muted">${C.tankLabel(o.t)}</span>` : ''}</td>
-        <td class="num">${fmt.n(o.open, 1)}</td><td class="num">${n1(o.refill)}</td><td class="num strong">${n1(o.usage)}</td><td class="num">${fmt.n(o.usageCount, 0)}</td>
-        <td class="num">${s1(o.adj)}</td><td class="num">${s1(o.meas)}</td><td class="num">${fmt.n(o.close, 1)}</td></tr>`)}</tbody>
-      <tfoot><tr><th scope="row">Tổng ${rows.length} bồn</th><td class="num">${fmt.n(sum('open'), 1)}</td>
-        <td class="num">${n1(sum('refill'))}</td><td class="num strong">${n1(sum('usage'))}</td><td class="num">${fmt.n(sum('usageCount'), 0)}</td>
-        <td class="num">${s1(sum('adj'))}</td><td class="num">${s1(sum('meas'))}</td><td class="num">${fmt.n(sum('close'), 1)}</td></tr></tfoot>
-    </table></div>`;
-  }
-
-  function matrixCols(D) {
-    return D.byTank.filter((o) => D.per.get(o.t.id).some((d) => d.usage > 1e-6));
-  }
-
-  function matrixTable(D) {
-    const cols = matrixCols(D);
-    if (!cols.length) return empty('Chưa dùng', 'Không bồn nào có phiếu xuất dùng trong khoảng thời gian này.');
-    const idx = new Map(D.total.map((d, i) => [d.key, i]));
-    const days = [...D.total].reverse();
-    return html`<div class="table-wrap matrix scroll-y"><table class="data compact">
-      <caption class="sr-only">Đã dùng (kg) theo ngày và theo bồn</caption>
-      <thead><tr><th class="sticky-col">Ngày</th>${cols.map((o) => html`<th class="num"><a href="#/tank/${encodeURIComponent(o.t.id)}">${o.t.code}</a></th>`)}<th class="num">Tổng</th></tr></thead>
-      <tbody>${days.map((d) => {
-        const i = idx.get(d.key);
-        return html`<tr class="${d.key === D.todayKey ? 'row-today' : ''}"><th scope="row" class="sticky-col nowrap">${fmt.weekday(d.key)} ${fmt.dayShort(d.key)}</th>${cols.map((o) => {
-          const v = D.per.get(o.t.id)[i].usage;
-          return html`<td class="num">${v < 0.05 ? '' : fmt.n(v, 1)}</td>`;
-        })}<td class="num strong">${fmt.n(d.usage, 1)}</td></tr>`;
-      })}</tbody>
-      <tfoot><tr><th scope="row" class="sticky-col">Tổng</th>${cols.map((o) => html`<td class="num">${fmt.n(o.usage, 1)}</td>`)}<td class="num strong">${fmt.n(D.total.reduce((a, d) => a + d.usage, 0), 1)}</td></tr></tfoot>
-    </table></div>`;
-  }
-
-  function exportAll() {
-    const D = compute();
-    const range = `${fmt.dayKey(D.from)} – ${fmt.dayKey(D.to)}`;
-    const t = S.tank ? KN.store.tank(S.tank) : null;
-    const scope = t ? `Bồn ${tankName(t)}` : 'Tất cả bồn';
-    const note = `${scope} · Khoảng: ${range} · Đã dùng = tổng phiếu xuất dùng · Xuất lúc ${fmt.dt(Date.now())}`;
+  function exportDays() {
+    const t = KN.store.tank(S.tank);
+    if (!t) return;
+    const D = compute(t);
     const num = (h, w = 13, d = 1) => ({ header: h, type: 'number', decimals: d, width: w });
-    const cols = matrixCols(D);
-    const idx = new Map(D.total.map((d, i) => [d.key, i]));
-    KN.ui.exportXlsx(`Tieu_thu_${D.from}_${D.to}.xlsx`, [
-      {
-        name: 'Theo ngày', title: 'ĐÃ DÙNG THEO NGÀY', note,
-        columns: [{ header: 'Ngày', type: 'date', width: 12 }, { header: 'Thứ', type: 'text', width: 6 }, num('Tồn đầu (kg)'), num('Nạp (kg)'), num('Đã dùng (kg)'), num('Điều chỉnh (kg)'), num('Đo mức ± (kg)', 14), num('Tồn cuối (kg)'), num('Số lần nạp', 10, 0), num('Số phiếu xuất', 11, 0)],
-        rows: D.total.map((d) => [C.keyToDate(d.key), fmt.weekday(d.key), d.open, d.refill, d.usage, d.adj, d.init + d.measVar, d.close, d.refillCount, d.usageCount]),
-      },
-      {
-        name: 'Theo bồn', title: 'ĐÃ DÙNG THEO BỒN', note,
-        columns: [{ header: 'Bồn', type: 'text', width: 9 }, { header: 'Tên gọi', type: 'text', width: 9 }, num('Tồn đầu kỳ (kg)', 15), num('Nạp (kg)'), num('Đã dùng (kg)'), num('Số phiếu xuất', 11, 0), num('Điều chỉnh (kg)'), num('Đo mức ± (kg)', 14), num('Tồn cuối kỳ (kg)', 15)],
-        rows: D.byTank.map((o) => [o.t.code, C.tankLabel(o.t), o.open, o.refill, o.usage, o.usageCount, o.adj, o.meas, o.close]),
-      },
-      {
-        name: 'Ma trận', title: 'ĐÃ DÙNG (kg) THEO NGÀY × BỒN', note,
-        columns: [{ header: 'Ngày', type: 'date', width: 12 }, ...cols.map((o) => num(o.t.code, 9)), num('Tổng', 12)],
-        rows: D.total.map((d) => [C.keyToDate(d.key), ...cols.map((o) => D.per.get(o.t.id)[idx.get(d.key)].usage), d.usage]),
-      },
-    ]);
+    KN.ui.exportXlsx(`Tieu_thu_bon_${t.code}_${D.from}_${D.to}.xlsx`, [{
+      name: 'Theo ngày', title: `BỒN ${tankName(t).toUpperCase()} — ĐÃ DÙNG THEO NGÀY`,
+      note: `Khoảng: ${fmt.dayKey(D.from)} – ${fmt.dayKey(D.to)} · Đã dùng = tổng phiếu xuất dùng · Xuất lúc ${fmt.dt(Date.now())} (giờ Việt Nam)`,
+      columns: [{ header: 'Ngày', type: 'date', width: 12 }, { header: 'Thứ', type: 'text', width: 6 }, num('Tồn đầu (kg)'), num('Nạp (kg)'), num('Đã dùng (kg)'), num('Điều chỉnh (kg)'), num('Đo mức ± (kg)', 14), num('Tồn cuối (kg)'), num('Số lần nạp', 10, 0), num('Số phiếu xuất', 11, 0)],
+      rows: KN.ui.sortBy(D.total, S.sort, dayGet).map((d) => [C.keyToDate(d.key), fmt.weekday(d.key), d.open, d.refill, d.usage, d.adj, d.init + d.measVar, d.close, d.refillCount, d.usageCount]),
+    }]);
   }
 
   KN.pages.consumption = {
     title: 'Tiêu thụ theo ngày',
     render(param, query) {
-      if (query && query.tank != null) S.tank = query.tank;
-      if (query && query.tab) S.tab = query.tab;
+      S.tank = query && query.tank && KN.store.tank(query.tank) ? query.tank : '';
+      const t = S.tank ? KN.store.tank(S.tank) : null;
       return html`
-        <section class="card filters">
-          <div class="toolbar">
-            <div class="field field-inline"><label for="cs-tank">Bồn</label><select id="cs-tank">${KN.ui.tankOptions(S.tank, { all: true })}</select></div>
-            ${KN.ui.rangeControls(S.range, 'cs')}
-            <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
-          </div>
-          <div data-slot="answer" aria-live="polite"></div>
+        <section class="card pick-card">
+          <header class="card-head"><div><h2>Chọn bồn</h2><p class="card-sub">${t ? 'Đang xem bồn được tô đậm · bấm bồn khác để đổi' : 'Bấm một bồn để xem bồn đó đã dùng bao nhiêu mỗi ngày'}</p></div></header>
+          ${KN.ui.tankPicker(S.tank, (x) => '#/consumption?tank=' + encodeURIComponent(x.id))}
         </section>
-        <section class="tiles" data-slot="tiles" aria-label="Tổng hợp đã dùng"></section>
-        <section class="card">
-          <header class="card-head"><div><h2>Đã dùng</h2><p class="card-sub" data-slot="chart-sub"></p></div></header>
-          <div class="chart" data-slot="chart"></div>
-        </section>
-        <section class="card">
-          <div class="tabs" role="tablist" aria-label="Kiểu bảng">
-            ${TABS.map(([k, l]) => html`<button type="button" role="tab" class="tab" id="cs-tab-${k}" data-tab="${k}" aria-selected="${String(S.tab === k)}" aria-controls="cs-panel" tabindex="${S.tab === k ? 0 : -1}">${l}</button>`)}
-          </div>
-          <div id="cs-panel" role="tabpanel" data-slot="table" tabindex="0"></div>
-          <p class="muted small formula">Đã dùng = tổng các phiếu Xuất dùng. Tồn cuối = Tồn đầu + Nạp − Đã dùng ± Điều chỉnh ± Đo mức
-            (Đo mức ±: lần đo đầu tiên ghi tồn đầu của bồn và phần chênh lệch khi đo lại so với sổ).</p>
-        </section>`;
+        ${t ? html`
+          ${KN.ui.tankHeadSlot(t, headActions(t))}
+          <section class="card filters">
+            <div class="toolbar">
+              ${KN.ui.rangeControls(S.range, 'cs')}
+              <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
+            </div>
+            <div data-slot="answer" aria-live="polite"></div>
+          </section>
+          <section class="tiles" data-slot="tiles" aria-label="Tổng hợp đã dùng"></section>
+          <section class="card">
+            <header class="card-head"><div><h2>Đã dùng</h2><p class="card-sub" data-slot="chart-sub"></p></div></header>
+            <div class="chart" data-slot="chart"></div>
+          </section>
+          <section class="card">
+            <header class="card-head wrap"><h2>Theo ngày</h2><span class="muted small" data-slot="sort-note"></span></header>
+            <div data-slot="table"></div>
+            <p class="muted small formula">Đã dùng = tổng các phiếu Xuất dùng. Tồn cuối = Tồn đầu + Nạp − Đã dùng ± Điều chỉnh ± Đo mức
+              (Đo mức ±: lần đo đầu tiên ghi tồn đầu của bồn và phần chênh lệch khi đo lại so với sổ).</p>
+          </section>` : ''}`;
     },
     mount(root) {
+      if (!KN.store.tank(S.tank)) return;
       let D = null;
       const drawTable = () => {
-        const panel = root.querySelector('[data-slot="table"]');
-        panel.setAttribute('aria-labelledby', 'cs-tab-' + S.tab);
-        panel.innerHTML = S.tab === 'tank' ? tankTable(D) : S.tab === 'matrix' ? matrixTable(D) : dayTable(D);
+        root.querySelector('[data-slot="sort-note"]').textContent = KN.ui.sortNote(COLS, S.sort, WORDS);
+        root.querySelector('[data-slot="table"]').innerHTML = dayTable(D);
       };
       const draw = () => {
-        D = compute();
+        const t = KN.store.tank(S.tank);
+        if (!t) return;
+        D = compute(t);
+        KN.ui.refreshTankHead(root, t, headActions(t));
         root.querySelector('[data-slot="answer"]').innerHTML = answer(D);
         root.querySelector('[data-slot="tiles"]').innerHTML = tiles(D);
         drawChart(root, D);
@@ -247,26 +191,16 @@
       };
       this._draw = draw;
       KN.ui.bindRange(root, S.range, draw);
-      root.querySelector('#cs-tank').addEventListener('change', (e) => { S.tank = e.target.value; draw(); });
-      root.querySelector('[data-act="xlsx"]').addEventListener('click', exportAll);
-      const tabs = [...root.querySelectorAll('[data-tab]')];
-      const select = (b, focus) => {
-        S.tab = b.dataset.tab;
-        tabs.forEach((x) => { x.setAttribute('aria-selected', String(x === b)); x.tabIndex = x === b ? 0 : -1; });
-        if (focus) b.focus();
-        drawTable();
-      };
-      tabs.forEach((b, i) => {
-        b.addEventListener('click', () => select(b));
-        b.addEventListener('keydown', (e) => {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-            e.preventDefault();
-            select(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true);
-          }
-        });
+      root.querySelector('[data-act="xlsx"]').addEventListener('click', exportDays);
+      root.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sort]');
+        if (!b || !D) return;
+        KN.ui.toggleSort(S.sort, b.dataset.sort);
+        KN.ui.keepFocus(root, drawTable);
       });
       draw();
     },
-    update() { if (this._draw) this._draw(); },
+    update() { if (this._draw && KN.store.tank(S.tank)) this._draw(); },
+    unmount() { this._draw = null; },
   };
 })();

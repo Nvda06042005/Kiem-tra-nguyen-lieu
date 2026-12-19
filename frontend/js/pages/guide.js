@@ -48,13 +48,13 @@
             <section class="card" id="g-flow">
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
-                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>hình dạng</em> (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) và kích thước theo mét giống bảng đo mức — bồn trụ đứng nhập thể tích bồn V (m³) và đường kính (m). Mục thu gọn “Hình bồn trên màn hình giám sát” để chọn hình bồn của xưởng; thể tích và % luôn tính theo kích thước hoặc barem.</li>
+                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng</em> (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) và kích thước theo mét giống bảng đo mức — bồn trụ đứng nhập thể tích bồn V (m³) và đường kính (m). Mục thu gọn “Hình bồn trên màn hình giám sát” để chọn hình bồn của xưởng; thể tích và % luôn tính theo kích thước hoặc barem.</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống bề mặt trong bồn) và <em>tỉ trọng</em> (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
                 <li><strong>Khi cần sửa tồn sổ sách mà không đo lại → “Điều chỉnh”</strong> (nút trên thanh trên cùng, cạnh Nạp, Xuất dùng, Đo mức; ví dụ chuyển bồn, hư hỏng, lấy mẫu): nhập lượng tăng (+) hoặc giảm (−) theo kg, tấn hoặc lít.</li>
-                <li><strong>Theo dõi</strong> Tổng quan (chọn kỳ, xem lại nhiều năm), Màn hình giám sát (chọn nhóm chất lỏng / chất rắn / pasti), Tiêu thụ theo ngày (chọn bồn và ngày trên lịch để biết đã dùng bao nhiêu), Lịch sử nạp, Nhật ký; xuất Excel khi cần báo cáo. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
+                <li><strong>Theo dõi</strong> Tổng quan (chọn kỳ, xem lại nhiều năm), Màn hình giám sát (giám sát tổng, rồi lọc theo nhóm hoặc loại), Tiêu thụ theo ngày và Lịch sử nạp (bấm chọn bồn, rồi chọn ngày trên lịch), Nhật ký; xuất Excel khi cần báo cáo. Mọi ngày giờ theo giờ Việt Nam. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
               </ol>
             </section>
 
@@ -86,7 +86,7 @@
               <h3>Bảng đo bồn trụ đứng (như bảng Excel của xưởng)</h3>
               <ul class="formula-list">
                 <li><code>Khối lượng trong bồn (tấn) = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</code> — trong Excel: <code>=B3*B7-(3.14*B5*B5*(B6/100)*B7)</code>.</li>
-                <li>V: thể tích bồn (m³) · r = đường kính ÷ 2 (m) · h: chiều cao phần đo được (cm), đo từ miệng bồn xuống bề mặt trong bồn (phần trống) · Tỉ trọng: g/cm³ (= tấn/m³ = kg/L). Dùng đúng 3,14 như bảng Excel. Trang <a href="#/calculator">Tính bồn</a> có cùng bảng này để tính thử.</li>
+                <li>V: thể tích bồn (m³) · r = đường kính ÷ 2 (m) · h: chiều cao phần đo được (cm), đo từ miệng bồn xuống bề mặt trong bồn (phần trống) · Tỉ trọng: g/cm³ (= tấn/m³ = kg/L). Dùng đúng 3,14 như bảng Excel. Bảng này nằm ngay trong phiếu <strong>Đo mức</strong>.</li>
                 <li>Ví dụ: V 6,65 m³, đường kính 1,9 m (r 0,95 m), h 0,5 cm, tỉ trọng 1,3 → 6,65 × 1,3 − 3,14 × 0,95 × 0,95 × 0,005 × 1,3 = <strong>8,63 tấn</strong> (8.626,6 kg).</li>
                 <li>V và đường kính lấy theo cấu hình bồn; sửa trong bảng thì hệ thống hỏi lưu luôn vào cấu hình bồn (giữ kiểu đáy, tính lại chiều cao thân để dung tích đúng bằng V). Tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít của bồn (chưa đo lần nào thì tạm tính 1).</li>
               </ul>
@@ -170,9 +170,10 @@
               <h2>8. Tổng quan, giám sát & bộ lọc</h2>
               <ul>
                 <li><strong>Tổng quan</strong>: chọn kỳ (7 ngày … 3 năm qua, toàn bộ, hoặc bấm lịch “Từ ngày” – “Đến ngày”) → tổng tồn cuối kỳ, đã dùng, đã nạp và bảng mọi bồn: tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ, mức %.</li>
-                <li><strong>Màn hình giám sát</strong>: ô sổ xuống chọn <em>Kiểm soát chất lỏng</em> (mọi bồn trừ 214, 215), <em>Kiểm soát chất rắn</em> (214, 215) hoặc <em>Kiểm soát pasti</em> (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA). Bồn khác muốn đổi nhóm: Sửa cấu hình → Nhóm giám sát.</li>
+                <li><strong>Màn hình giám sát</strong>: mở ra là <em>Giám sát tổng</em> (mọi bồn). Ô “Nhóm giám sát” lọc <em>Kiểm soát chất lỏng</em> (mọi bồn trừ 214, 215), <em>Kiểm soát chất rắn</em> (214, 215) hoặc <em>Kiểm soát pasti</em> (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA); ô “Loại” lọc <em>Lỏng</em>, <em>Bột</em>, <em>Tote</em>, <em>Phuy</em>. Đổi nhóm hoặc loại của một bồn: Sửa cấu hình → Nhóm giám sát / Loại (chưa chọn loại thì tự theo hình bồn: tote, phuy; bồn chất rắn là bột; còn lại là lỏng).</li>
                 <li><strong>Bồn chứa</strong>: bấm nút ▾ ở đầu mỗi cột để sắp xếp hoặc lọc như Excel (chọn bồn, chọn trạng thái, lọc mức/tồn theo khoảng số, lọc ngày nạp); bấm chip phía trên bảng để bỏ lọc.</li>
-                <li><strong>Tiêu thụ theo ngày</strong>, <strong>Nhật ký</strong>, <strong>Lịch sử nạp</strong>: chọn bồn và ngày trên lịch — trang báo ngay bồn đó đã dùng / đã nạp bao nhiêu trong khoảng đã chọn.</li>
+                <li><strong>Tiêu thụ theo ngày</strong>, <strong>Lịch sử nạp</strong>: bấm nút của một bồn (101, 102, …), rồi chọn ngày trên lịch — trang chỉ hiện bồn đó: đã dùng bao nhiêu mỗi ngày, hoặc các lần nạp, và tổng trong khoảng đã chọn.</li>
+                <li><strong>Nhật ký</strong>: lọc theo bồn, loại giao dịch và ngày trên lịch. Ở các bảng, bấm tên cột để sắp xếp tăng dần (cũ → mới, A → Z, nhỏ → lớn), bấm lần nữa để giảm dần.</li>
               </ul>
             </section>
 

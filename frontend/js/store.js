@@ -381,7 +381,7 @@
     const maxKg = geo.valid ? (geo.capacityL * (t.maxFillPct || 95) * dens) / 100 : Infinity;
     const neg = rows.find((r) => r.after < -1e-6);
     if (neg) {
-      const when = new Date(neg.tx.ts).toLocaleString('vi-VN');
+      const when = new Date(neg.tx.ts).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
       errors.push(
         neg.tx === probe
           ? `Khối lượng xuất vượt tồn sổ sách tại thời điểm đó (còn ${KN.fmt ? KN.fmt.kg(row.before) : row.before.toFixed(2)}). Hãy kiểm tra lại khối lượng hoặc ghi "Đo mức" để cập nhật tồn thực tế.`
@@ -455,7 +455,7 @@
     for (const id of tankIds) {
       const { rows } = C.replay(txOfTank(id).filter((x) => !set.has(x.id)));
       const neg = rows.find((r) => r.after < -1e-6);
-      if (neg) return `Xóa giao dịch này sẽ làm tồn bồn ${tank(id)?.code || ''} bị âm vào ${new Date(neg.tx.ts).toLocaleString('vi-VN')}.`;
+      if (neg) return `Xóa giao dịch này sẽ làm tồn bồn ${tank(id)?.code || ''} bị âm vào ${new Date(neg.tx.ts).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.`;
     }
     return null;
   }
@@ -487,6 +487,7 @@
       t.alert = { on: t.alert.on === true, kg: kg > 0 ? Math.round(kg * 1000) / 1000 : null, unit: t.alert.unit === 't' ? 't' : 'kg' };
     } else delete t.alert;
     if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, t.group)) delete t.group;
+    if (!Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind)) delete t.kind;
     if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
     else S.tanks = S.tanks.map((x) => (x === old ? t : x));
     emit({ type: 'tank', tankId: t.id });

@@ -111,9 +111,11 @@
     return s;
   }
 
-  /** Ngày giờ (theo giờ máy) → số sê-ri của Excel. */
+  /** Giờ Việt Nam = UTC+7 (không đổi giờ theo mùa) — ô ngày giờ trong Excel luôn ghi theo giờ Việt Nam. */
+  const VN_OFFSET_MS = 7 * 3600e3;
+  /** Thời điểm → số sê-ri của Excel (ngày giờ Việt Nam, bỏ phần nghìn giây). */
   function excelSerial(d) {
-    const ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
+    const ms = Math.floor(d.getTime() / 1000) * 1000 + VN_OFFSET_MS;
     return (ms - Date.UTC(1899, 11, 30)) / 864e5;
   }
 

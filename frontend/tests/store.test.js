@@ -322,6 +322,22 @@ test('ngưỡng cảnh báo và nhóm giám sát lưu trong cột extra: máy kh
   assert.ok(C.inGroup({ code: '208' }, 'liquid'), 'nhóm chất lỏng gồm cả bồn pasti');
 });
 
+test('loại bồn (lỏng / bột / tote / phuy) lưu trong cột extra: máy khác thấy đúng; giá trị lạ thì bỏ trường', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const C = require('../js/calc.js');
+  assert.equal(C.tankKind(store.tank('t101')), 'liquid');
+  await store.saveTank({ ...store.tank('t101'), kind: 'drum' });
+  assert.equal(srv.db.tanks.get('t101').extra.kind, 'drum');
+  const other = device();
+  await other.store.open(srv.adapter());
+  assert.equal(C.tankKind(other.store.tank('t101')), 'drum');
+  await store.saveTank({ ...store.tank('t101'), kind: 'khac' });
+  assert.ok(!('kind' in srv.db.tanks.get('t101').extra));
+  assert.equal(C.tankKind(store.tank('t101')), 'liquid', 'về loại tự theo hình bồn / nhóm');
+});
+
 test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {
   const srv = server();
   const { store } = device();
