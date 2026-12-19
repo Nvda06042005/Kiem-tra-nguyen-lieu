@@ -19,7 +19,7 @@
   /** Định dạng file sao lưu (giữ nguyên để khôi phục được file của các phiên bản trước). */
   const SCHEMA = 3;
   const DEFAULT_SETTINGS = {
-    plantName: 'KovaNano',
+    plantName: 'KovaNanoPro',
     avgWindowDays: 14,
     dayStartHour: 0,
     varianceTolPct: 1,

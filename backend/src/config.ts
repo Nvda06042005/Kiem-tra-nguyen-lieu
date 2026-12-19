@@ -40,6 +40,12 @@ export const config = {
   backupCheckMinutes: Math.max(0, Number(env('BACKUP_CHECK_MINUTES', '60')) || 0),
   /** Lần kiểm tra sao lưu đầu tiên sau khi máy chủ khởi động (giây) */
   backupFirstDelaySeconds: Math.max(0, Number(env('BACKUP_FIRST_DELAY_SECONDS', '30')) || 0),
-  /** Số bản sao lưu giữ lại (mỗi ngày một bản, bỏ bản cũ nhất) */
-  backupKeep: Math.max(1, Number(env('BACKUP_KEEP', '30')) || 30),
+  /** Số bản sao lưu giữ lại (mỗi ngày một bản, bỏ bản cũ nhất): 365 = khôi phục được về bất kỳ ngày nào trong khoảng 1 năm qua */
+  backupKeep: Math.max(1, Number(env('BACKUP_KEEP', '365')) || 365),
+  /**
+   * Giới hạn tổng dung lượng các bản sao lưu (MB, đã nén) để cơ sở dữ liệu không vượt giới hạn gói Supabase miễn phí
+   * (500 MB). Vượt thì bỏ bớt bản cũ nhất nhưng luôn giữ ít nhất BACKUP_MIN_KEEP bản gần nhất; 0 = không giới hạn.
+   */
+  backupMaxMb: Math.max(0, Number(env('BACKUP_MAX_MB', '250')) || 0),
+  backupMinKeep: Math.max(1, Number(env('BACKUP_MIN_KEEP', '30')) || 30),
 };

@@ -94,6 +94,7 @@
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     settings: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    minus: '<path d="M5 12h14"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
@@ -161,6 +162,15 @@
   }
   const icon = (name, cls = '') => raw(`<svg class="ic ${cls}" aria-hidden="true" focusable="false"><use href="#i-${name}"/></svg>`);
 
+  /* ---------------- Tên ứng dụng ---------------- */
+  /** Tên ứng dụng trên thanh bên, trang đăng nhập, tiêu đề tab và đầu file Excel. */
+  const BRAND = 'KovaNanoPro';
+  /** Tên nhà máy / xưởng (Cài đặt); chưa đặt hoặc còn tên mặc định cũ "KovaNano" → tên ứng dụng. */
+  function plantName() {
+    const s = KN.store && KN.store.settings ? String(KN.store.settings.plantName || '').trim() : '';
+    return s && s !== 'KovaNano' ? s : BRAND;
+  }
+
   /* ---------------- Thành phần nhỏ ---------------- */
   function badge(status) {
     const s = C.STATUS[status] || C.STATUS.nodata;
@@ -172,11 +182,17 @@
     const w = Math.max(0, Math.min(100, pct || 0));
     return html`<span class="meter fill-${TONE_FILL[status] || 'accent'}" role="img" aria-label="${fmt.pct(pct)} dung tích"><span style="width:${w.toFixed(1)}%"></span></span>`;
   }
-  /** Tên loại giao dịch (nạp / xuất dùng / đo mức / điều chỉnh) và nhãn kèm biểu tượng. */
-  const txLabel = (type) => (C.TX_TYPES[type] || { label: type }).label;
+  /**
+   * Tên loại giao dịch (nạp / xuất dùng / đo mức / điều chỉnh) và nhãn kèm biểu tượng.
+   * qtyKg (không bắt buộc): phiếu Điều chỉnh ghi rõ "Điều chỉnh tăng" / "Điều chỉnh giảm" theo dấu của lượng điều chỉnh.
+   */
+  const txLabel = (type, qtyKg) => {
+    const label = (C.TX_TYPES[type] || { label: type }).label;
+    return type === 'adjust' && Number.isFinite(qtyKg) && qtyKg !== 0 ? `${label} ${qtyKg < 0 ? 'giảm' : 'tăng'}` : label;
+  };
   const TX_ICON = { refill: 'refill', usage: 'usage', measure: 'measure', adjust: 'adjust' };
-  function txChip(type) {
-    return html`<span class="tx-chip tx-${type}">${icon(TX_ICON[type] || 'info')}<span>${txLabel(type)}</span></span>`;
+  function txChip(type, qtyKg) {
+    return html`<span class="tx-chip tx-${type}">${icon(TX_ICON[type] || 'info')}<span>${txLabel(type, qtyKg)}</span></span>`;
   }
   function empty(title, text, action) {
     return html`<div class="empty"><div class="empty-ic">${icon('database')}</div><div class="empty-title">${title}</div>${text ? html`<p>${text}</p>` : ''}${action || ''}</div>`;
@@ -310,11 +326,16 @@
     });
   }
   /** Câu ngắn cho biết đang xếp theo cột nào (VD "Đang xếp: Thời gian, mới → cũ"). */
-  function sortNote(cols, s, words) {
+  /** Cách sắp xếp đang dùng, VD "Thời gian, mới → cũ" (ghi chú trên bảng và trong file Excel). */
+  function sortText(cols, s, words) {
     const c = cols.find((x) => x.k === s.k);
     if (!c) return '';
     const w = (words && words[s.k]) || ['nhỏ → lớn', 'lớn → nhỏ'];
-    return `Đang xếp: ${c.name || c.label}, ${s.dir > 0 ? w[0] : w[1]} · bấm tên cột để đổi`;
+    return `${c.name || c.label}, ${s.dir > 0 ? w[0] : w[1]}`;
+  }
+  function sortNote(cols, s, words) {
+    const t = sortText(cols, s, words);
+    return t ? `Đang xếp: ${t} · bấm tên cột để đổi` : '';
   }
 
   /* ---------------- Chọn bồn trước (Tiêu thụ theo ngày, Lịch sử nạp) ---------------- */
@@ -562,9 +583,40 @@
   const readNum = (el) => (el ? C.parseNumber(el.value) : NaN);
 
   /** Xuất Excel an toàn (bắt lỗi & báo). */
-  function exportXlsx(filename, sheets) {
+  /* ---------------- Xuất Excel dạng báo cáo chuẩn ---------------- */
+  /** Ảnh logo "KOVA KovaNanoPro" cho phần đầu báo cáo (tải một lần; lỗi mạng thì lần sau thử lại, báo cáo vẫn xuất được). */
+  let logoReq = null;
+  function reportLogo() {
+    if (!logoReq) {
+      logoReq = fetch('assets/report-logo.png')
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((b) => (b ? new Uint8Array(b) : null))
+        .catch(() => null);
+      logoReq.then((b) => { if (!b) logoReq = null; });
+    }
+    return logoReq;
+  }
+  /**
+   * Mọi nút "Xuất Excel" dùng chung một thể thức báo cáo: logo + tên ứng dụng, phần đầu văn bản (tên xưởng, Quốc hiệu,
+   * ngày lập), TÊN BÁO CÁO, các dòng thông tin, bảng có STT (cột giống bảng trên web), dòng tổng, chỗ ký, in A4 ngang.
+   * head: { title, subtitle?, meta?: [[nhãn, giá trị]…] } · sheets: [{ name, section, note?, columns, rows, totals?, empty? }]
+   */
+  async function exportXlsx(filename, head, sheets) {
     try {
-      window.KNXlsx.download(filename, sheets);
+      const now = new Date();
+      const logo = await reportLogo();
+      const plant = plantName();
+      window.KNXlsx.download(filename, sheets, {
+        ...head,
+        meta: [...(head.meta || []), ['Thời điểm lập', `${fmt.dt(now)} (giờ Việt Nam)`]],
+        org: plant,
+        orgSub: 'Quản lý bồn nguyên liệu',
+        identity: `${BRAND} · Hệ thống quản lý bồn nguyên liệu${plant !== BRAND ? ` · ${plant}` : ''} · ${location.host}`,
+        footer: `Báo cáo xuất từ ${BRAND}`,
+        app: BRAND,
+        now,
+        logo,
+      });
       toast('good', 'Đã tạo file Excel: ' + filename);
     } catch (e) {
       console.error(e);
@@ -573,9 +625,9 @@
   }
 
   KN.ui = {
-    html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL,
+    html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, BRAND, plantName,
     toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText,
-    sortTh, toggleSort, sortBy, sortNote, tankPicker, tankHead, tankHeadSlot, refreshTankHead, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
+    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };
 })();

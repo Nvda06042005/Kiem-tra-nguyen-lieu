@@ -76,13 +76,14 @@ Header `Content-Security-Policy` chỉ cho trang gọi tới `https://kova-nl-ap
 ## Sao lưu
 
 - **Máy chủ tự sao lưu mỗi ngày**: lần đầu máy chủ chạy trong ngày (giờ Việt Nam) nó chụp toàn bộ dữ liệu kho vào bảng
-  `kovanano_backups` (nén gzip) và giữ 30 bản gần nhất. Không cần ai bấm hay tải file.
+  `kovanano_backups` (nén gzip) và giữ 365 bản gần nhất (khoảng 1 năm). Không cần ai bấm hay tải file.
 - Kiểm tra: `/api/health` có `"backup_day":"YYYY-MM-DD"` (ngày của bản sao lưu đã có; `null` trong 30 giây đầu sau khi máy
   chủ khởi động).
 - Xem / tải file / khôi phục / sao lưu ngay: quản trị viên mở https://kova-nl.vercel.app/#/settings (trang này và trang
   Tài khoản không có trên menu).
 - Biến môi trường (không bắt buộc): `BACKUP_CHECK_MINUTES` (mặc định 60; 0 = tắt), `BACKUP_FIRST_DELAY_SECONDS`
-  (mặc định 30), `BACKUP_KEEP` (mặc định 30).
+  (mặc định 30), `BACKUP_KEEP` (mặc định 365), `BACKUP_MAX_MB` (mặc định 250; tổng dung lượng các bản sao lưu, vượt thì bỏ
+  bản cũ nhất; 0 = không giới hạn), `BACKUP_MIN_KEEP` (mặc định 30; số bản gần nhất luôn giữ dù vượt dung lượng).
 - Bản sao lưu nằm cùng cơ sở dữ liệu với dữ liệu chính. Muốn có thêm bản ngoài Supabase thì thỉnh thoảng bấm "Tải file"
   ở trang `#/settings` và cất file ở nơi khác.
 

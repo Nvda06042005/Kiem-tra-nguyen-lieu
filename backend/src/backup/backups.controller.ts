@@ -10,10 +10,10 @@ import { BackupService } from './backup.service';
 export class BackupsController {
   constructor(private readonly backups: BackupService) {}
 
-  /** Danh sách bản sao lưu (mới nhất trước) và số bản máy chủ giữ lại */
+  /** Danh sách bản sao lưu (mới nhất trước), số bản máy chủ giữ lại và giới hạn dung lượng (MB, 0 = không giới hạn) */
   @Get()
   async list() {
-    return { backups: await this.backups.list(), keep: config.backupKeep };
+    return { backups: await this.backups.list(), keep: config.backupKeep, max_mb: config.backupMaxMb, min_keep: config.backupMinKeep };
   }
 
   /** Sao lưu ngay dữ liệu hiện tại (thay bản của hôm nay) */

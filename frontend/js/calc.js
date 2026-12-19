@@ -64,18 +64,19 @@
   };
 
   /**
-   * Loại bồn của xưởng — chọn hình bồn hiện trên màn hình giám sát (ảnh trong assets/tanks).
-   * Chỉ là hình hiển thị: thể tích vẫn tính theo hình dạng và kích thước ở trên.
-   * Một mã bồn có thể gồm 2 bồn đặt cạnh nhau (VD bồn 117: 6 m³ và 20 m³) → models có 2 phần tử.
+   * Loại bồn của xưởng — tên đúng như mã lưu trong cơ sở dữ liệu (extra.models): hình bồn hiện trên màn hình giám sát
+   * (img: ảnh trong assets/tanks) và thể tích danh định m3 (m³) — chọn hình ở form bồn thì tự điền thể tích bồn (sửa được).
+   * Thể tích vẫn tính theo hình dạng và kích thước bồn đã lưu.
+   * Một mã bồn có thể gồm 2 bồn đặt cạnh nhau (VD bồn 117: 6m3 và 20m3) → models có 2 phần tử.
    */
   const TANK_MODELS = {
-    '2m3': { label: 'Bồn 2 m³' },
-    '6m3': { label: 'Bồn 6 m³' },
-    '7m3': { label: 'Bồn 7 m³' },
-    '14m3': { label: 'Bồn 14 m³' },
-    '20m3': { label: 'Bồn 20 m³' },
-    tote: { label: 'Tote (IBC)' },
-    phuy: { label: 'Phuy' },
+    '2m3': { label: '2m3', m3: 2, img: 'bon-2m3.webp' },
+    '6m3': { label: '6m3', m3: 6, img: 'bon-6m3.webp' },
+    '7m3': { label: '7m3', m3: 7, img: 'bon-7m3.webp' },
+    '14m3': { label: '14m3', m3: 14, img: 'bon-14m3.webp' },
+    '20m3': { label: '20m3', m3: 20, img: 'bon-20m3.webp' },
+    tote: { label: 'Tote', m3: 1, img: 'tote.webp' },
+    phuy: { label: 'Phuy', m3: 0.2, img: 'phuy.webp' },
   };
   const MAX_TANK_MODELS = 2;
 
@@ -85,7 +86,7 @@
     return list.filter((k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(TANK_MODELS, k)).slice(0, MAX_TANK_MODELS);
   }
 
-  /** Tên loại bồn để hiển thị, VD "Bồn 6 m³ + Bồn 20 m³"; chưa chọn thì chuỗi rỗng. */
+  /** Tên loại bồn để hiển thị, VD "6m3 + 20m3"; chưa chọn thì chuỗi rỗng. */
   function tankModelText(t) {
     return tankModels(t).map((k) => TANK_MODELS[k].label).join(' + ');
   }

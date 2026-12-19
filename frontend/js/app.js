@@ -54,7 +54,7 @@
         <aside class="sidebar" id="sidebar" aria-label="Thanh điều hướng">
           <div class="brand">
             <img class="brand-logo" src="assets/kova-logo.svg" alt="KOVA" width="92" height="48">
-            <div class="brand-text"><div class="brand-name" data-slot="plant">KovaNano</div><div class="brand-sub">Quản lý bồn nguyên liệu</div></div>
+            <div class="brand-text"><div class="brand-name">${KN.ui.BRAND}</div><div class="brand-sub">Quản lý bồn nguyên liệu</div></div>
           </div>
           <!-- Người đăng nhập: trên máy tính nằm ở góc trái thanh trên cùng; điện thoại/máy tính bảng thì ở đầu menu -->
           <div class="user-card nav-user" data-slot="user"></div>
@@ -70,7 +70,7 @@
             <button type="button" class="btn btn-ghost btn-icon nav-toggle" data-action="nav-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Mở menu điều hướng">${icon('menu')}</button>
             <div class="user-card tb-user" data-slot="user"></div>
             <div class="tb-title">
-              <h1 id="page-title" tabindex="-1">KovaNano</h1>
+              <h1 id="page-title" tabindex="-1">${KN.ui.BRAND}</h1>
               <div class="tb-sub"><time data-slot="clock"></time></div>
             </div>
             <div class="tb-actions">
@@ -161,7 +161,7 @@
 
   /* ---------------- Màn hình đăng nhập / đổi mật khẩu tạm ---------------- */
   function authBrand() {
-    return html`<div class="auth-brand"><img class="auth-logo" src="assets/kova-logo.svg" alt="KOVA" width="160" height="84"><div class="auth-name">KovaNano</div><div class="auth-sub">Quản lý bồn nguyên liệu</div></div>`;
+    return html`<div class="auth-brand"><img class="auth-logo" src="assets/kova-logo.svg" alt="KOVA" width="160" height="84"><div class="auth-name">${KN.ui.BRAND}</div><div class="auth-sub">Quản lý bồn nguyên liệu</div></div>`;
   }
   function loginView(cs) {
     return html`
@@ -292,8 +292,8 @@
     setKiosk(false);
     closeNav();
     const titles = { login: 'Đăng nhập', password: 'Đặt mật khẩu mới', error: 'Mất kết nối' };
-    titleEl.textContent = titles[cs.phase] || 'KovaNano';
-    document.title = `${titles[cs.phase] ? titles[cs.phase] + ' · ' : ''}KovaNano — Quản lý bồn nguyên liệu`;
+    titleEl.textContent = titles[cs.phase] || KN.ui.BRAND;
+    document.title = `${titles[cs.phase] ? titles[cs.phase] + ' · ' : ''}${KN.ui.BRAND} — Quản lý bồn nguyên liệu`;
     const view = cs.phase === 'login' ? loginView(cs) : cs.phase === 'password' ? passwordView(cs) : cs.phase === 'error' ? errorView(cs) : busyView(cs);
     viewEl.innerHTML = String(view);
     const first = viewEl.querySelector('form[data-auth] input:not([hidden])');
@@ -321,10 +321,11 @@
       console.error(e);
       viewEl.innerHTML = html`<section class="card"><div class="callout tone-critical">${icon('octagon')}<div><strong>Lỗi hiển thị trang.</strong> ${e.message}</div></div></section>`;
     }
-    const title = page.title || 'KovaNano';
+    const title = page.title || KN.ui.BRAND;
     titleEl.textContent = title;
     const docTitle = page.titleFor ? page.titleFor(route.param) : title;
-    document.title = `${docTitle} · ${KN.store.settings.plantName || 'KovaNano'} — Quản lý bồn nguyên liệu`;
+    const plant = KN.ui.plantName();
+    document.title = `${docTitle} · ${plant}${plant === KN.ui.BRAND ? ' — Quản lý bồn nguyên liệu' : ` — ${KN.ui.BRAND}`}`;
     const navKey = NAV_OF[route.name] || route.name;
     appEl.querySelectorAll('[data-nav]').forEach((a) => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current', 'page');
@@ -419,8 +420,6 @@
   function refreshChrome() {
     if (!appEl) return;
     const st = KN.store;
-    const plant = appEl.querySelector('[data-slot="plant"]');
-    if (plant) plant.textContent = (ready() && st.settings.plantName) || 'KovaNano';
     const now = Date.now();
     let attn = 0, crit = 0;
     for (const t of ready() ? st.tanks() : []) {
@@ -516,7 +515,7 @@
     const qty = r ? KN.txQty(r) : 0;
     const ok = await confirmBox({
       title: 'Xóa giao dịch?',
-      message: html`<p><strong>${KN.ui.txLabel(x.type)}</strong> · bồn ${t ? t.code : '?'} · ${fmt.dt(x.ts)} · ${x.type === 'measure' && r && r.opening ? fmt.kg(qty) : fmt.signed(qty, 'kg')}</p>
+      message: html`<p><strong>${KN.ui.txLabel(x.type, x.qtyKg)}</strong> · bồn ${t ? t.code : '?'} · ${fmt.dt(x.ts)} · ${x.type === 'measure' && r && r.opening ? fmt.kg(qty) : fmt.signed(qty, 'kg')}</p>
         <p>Tồn của bồn sau thời điểm này sẽ được tính lại trên mọi máy. Xóa nhầm thì quản trị viên vẫn lấy lại được từ nhật ký trên máy chủ (xem trang Tài khoản &amp; máy chủ).</p>`,
       confirmText: 'Xóa giao dịch',
       danger: true,

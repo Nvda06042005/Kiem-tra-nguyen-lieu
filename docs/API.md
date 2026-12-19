@@ -81,11 +81,12 @@ Gửi lên `apply` (mục nào không đổi thì bỏ):
 
 ## Sao lưu tự động — `/api/backups` (chỉ quản trị viên)
 
-Máy chủ tự sao lưu toàn bộ dữ liệu kho mỗi ngày (giờ Việt Nam) và giữ `BACKUP_KEEP` bản gần nhất (mặc định 30).
+Máy chủ tự sao lưu toàn bộ dữ liệu kho mỗi ngày (giờ Việt Nam) và giữ `BACKUP_KEEP` bản gần nhất (mặc định 365 ≈ 1 năm);
+tổng dung lượng vượt `BACKUP_MAX_MB` (mặc định 250) thì bỏ bớt bản cũ nhất, luôn giữ ít nhất `BACKUP_MIN_KEEP` (30) bản.
 
 | Lệnh | Trả về |
 |---|---|
-| `GET /api/backups` | `{ backups: [ { day, created_at, version, materials, tanks, tx, size_bytes, stored_bytes } ], keep }` — mới nhất trước; `size_bytes` / `stored_bytes`: trước / sau khi nén |
+| `GET /api/backups` | `{ backups: [ { day, created_at, version, materials, tanks, tx, size_bytes, stored_bytes } ], keep, max_mb, min_keep }` — mới nhất trước; `size_bytes` / `stored_bytes`: trước / sau khi nén; `max_mb` = 0: không giới hạn dung lượng |
 | `POST /api/backups` | 201 `{ backup }` — sao lưu ngay dữ liệu hiện tại, thay bản của hôm nay |
 | `GET /api/backups/:day` | Nội dung bản sao lưu ngày `day` (`YYYY-MM-DD`): `{ app: "KovaNano-TMS", kind: "server-backup", day, createdAt, version, settings, materials, tanks, tx }` — dòng dữ liệu giống `GET /api/data`. Ngày sai dạng → 400; không có bản sao lưu → 404 |
 

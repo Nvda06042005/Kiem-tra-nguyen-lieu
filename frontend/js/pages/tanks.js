@@ -31,7 +31,33 @@
     { k: 'cap', label: 'Dung tích (L)', name: 'Dung tích', unit: 'L', dec: 0, kind: 'num', num: true, val: (m) => m.capL },
     { k: 'ull', label: 'Còn nạp (kg)', name: 'Còn nạp', unit: 'kg', dec: 0, title: 'Còn nạp được tới mức nạp tối đa an toàn', kind: 'num', num: true, val: dataOr((m) => m.ullageKg) },
     { k: 'refill', label: 'Nạp gần nhất', lines: ['Nạp', 'gần nhất'], name: 'Nạp gần nhất', kind: 'date', get: (m) => (m.lastRefill ? Date.parse(m.lastRefill.tx.ts) : 0) },
+    { k: 'alert', label: 'Cảnh báo', lines: ['Cảnh', 'báo'], name: 'Cảnh báo', kind: 'set', title: 'Nút gạt bật / tắt cảnh báo của từng bồn — bấm số ngưỡng để sửa',
+      get: (m) => alertRank(m.tank), val: (m) => (alertOn(m.tank) ? 'on' : 'off') },
   ];
+  /** Cảnh báo của bồn: bật? · thứ tự sắp xếp (tắt → chỉ báo gần hết → ngưỡng nhỏ → lớn) · chữ ngắn dưới nút gạt. */
+  const alertOn = (t) => !!(t.alert && t.alert.on === true);
+  const alertKg = (t) => (alertOn(t) && +t.alert.kg > 0 ? +t.alert.kg : null);
+  const alertRank = (t) => (!alertOn(t) ? -1 : alertKg(t) == null ? 0 : alertKg(t));
+  function alertShort(t) {
+    if (!alertOn(t)) return 'Tắt';
+    const kg = alertKg(t);
+    if (kg == null) return `≤ ${C.NEAR_EMPTY_PCT}%`;
+    return t.alert.unit === 't' ? `≤ ${fmt.n(kg / 1000, 3)} tấn` : `≤ ${fmt.n(kg, kg >= 100 ? 0 : 1)} kg`;
+  }
+  const ALERT_SET = { on: 'Đang bật', off: 'Đang tắt' };
+  /** Ô "Cảnh báo": nút gạt (role="switch") + ngưỡng; tài khoản chỉ xem thấy nút gạt bị khóa. */
+  function alertCell(t) {
+    const on = alertOn(t);
+    const edit = KN.api.can.write();
+    const what = on ? KN.ui.alertText(t.alert).toLowerCase() : 'đang tắt';
+    return html`<div class="al-cell">
+      <button type="button" class="al-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" data-alert-sw="${t.id}" ${edit ? '' : 'disabled'}
+        aria-label="Cảnh báo bồn ${t.code}" title="${on ? `Đang bật (${what}) — bấm để tắt` : 'Đang tắt — bấm để bật và đặt ngưỡng'}"><span class="al-knob" aria-hidden="true"></span></button>
+      ${on && edit
+        ? html`<button type="button" class="al-lim" data-alert-edit="${t.id}" aria-label="Sửa ngưỡng cảnh báo bồn ${t.code} (${what})" title="Sửa ngưỡng cảnh báo">${alertShort(t)}</button>`
+        : html`<span class="al-lim${on ? '' : ' is-off'}">${alertShort(t)}</span>`}
+    </div>`;
+  }
   const colOf = (k) => COLS.find((c) => c.k === k);
   const sortVal = (c, m) => (c.get ? c.get(m) : (() => { const v = c.val(m); return v == null ? -1 : v; })());
   const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
@@ -73,7 +99,8 @@
     if (c.kind === 'set') {
       const names = c.k === 'status'
         ? f.map((s) => (C.STATUS[s] || {}).label || s)
-        : f.map((id) => { const t = KN.store.tank(id); return t ? tankName(t) : '?'; });
+        : c.k === 'alert' ? f.map((v) => ALERT_SET[v] || v)
+          : f.map((id) => { const t = KN.store.tank(id); return t ? tankName(t) : '?'; });
       return `${c.name}: ${names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ')}`;
     }
     if (c.kind === 'date') {
@@ -133,6 +160,7 @@
               <td class="num">${fmt.n(m.capL, 0)}</td>
               <td class="num">${has(m) ? fmt.n(m.ullageKg, 0) : '—'}</td>
               <td>${m.lastRefill ? fmt.dtShort(m.lastRefill.tx.ts) : html`<span class="muted">—</span>`}</td>
+              <td>${alertCell(t)}</td>
               <td class="actions">
                 <button type="button" class="btn btn-sm btn-ghost" data-action="refill" data-tank="${t.id}" title="Nạp vào bồn ${t.code}">${icon('refill')}<span class="sr-only">Nạp vào bồn ${t.code}</span></button>
                 <button type="button" class="btn btn-sm btn-ghost" data-action="usage" data-tank="${t.id}" title="Xuất dùng từ bồn ${t.code}">${icon('usage')}<span class="sr-only">Xuất dùng từ bồn ${t.code}</span></button>
@@ -146,7 +174,7 @@
             <td class="num">${fmt.n(sum((m) => m.volL), 0)}</td>
             <td class="num">${fmt.n(rows.reduce((a, m) => a + m.capL, 0), 0)}</td>
             <td class="num">${fmt.n(sum((m) => m.ullageKg), 0)}</td>
-            <td></td><td class="actions"></td>
+            <td></td><td class="nowrap">${fmt.n(rows.filter((m) => alertOn(m.tank)).length, 0)} bật</td><td class="actions"></td>
           </tr></tfoot>` : ''}
         </table>
       </div>`;
@@ -161,12 +189,17 @@
       const ms = st.tanksSorted().map((t) => st.metrics(t.id));
       return Object.keys(C.STATUS).map((k) => ({ v: k, label: badge(k), n: ms.filter((m) => m.status === k).length }));
     }
+    if (c.k === 'alert') {
+      const ts = st.tanksSorted();
+      return Object.keys(ALERT_SET).map((k) => ({ v: k, label: ALERT_SET[k], n: ts.filter((t) => (alertOn(t) ? 'on' : 'off') === k).length }));
+    }
     return st.tanksSorted().map((t) => ({ v: t.id, label: tankName(t), n: null }));
   }
 
   function popHtml(c) {
     const f = list.f[c.k];
-    const words = c.kind === 'date' ? ['cũ → mới', 'mới → cũ'] : c.text ? ['A → Z', 'Z → A'] : c.k === 'status' ? ['nhẹ → nặng', 'nặng → nhẹ'] : ['nhỏ → lớn', 'lớn → nhỏ'];
+    const words = c.kind === 'date' ? ['cũ → mới', 'mới → cũ'] : c.text ? ['A → Z', 'Z → A'] : c.k === 'status' ? ['nhẹ → nặng', 'nặng → nhẹ']
+      : c.k === 'alert' ? ['tắt → ngưỡng lớn', 'ngưỡng lớn → tắt'] : ['nhỏ → lớn', 'lớn → nhỏ'];
     const active = list.sort === c.k;
     let mid;
     if (c.kind === 'set') {
@@ -313,39 +346,45 @@
     (first || q('[data-cf="asc"]')).focus();
   }
 
+  /** Excel: đúng các cột của bảng trên web (Bồn … Cảnh báo), cùng thứ tự sắp xếp / bộ lọc đang xem, dòng tổng như chân bảng. */
   function exportTanks() {
     const rows = filtered();
-    const now = Date.now();
+    const withData = rows.filter(has);
+    const sum = (fn) => withData.reduce((a, m) => a + fn(m), 0);
     const filters = COLS.filter((c) => list.f[c.k]).map((c) => filterText(c, list.f[c.k]));
-    KN.ui.exportXlsx(`Muc_bon_${KN.ui.stamp()}.xlsx`, [{
-      name: 'Mức bồn',
-      title: `MỨC BỒN — ${KN.store.settings.plantName || ''}`.replace(/ — $/, ''),
-      note: `Thời điểm: ${fmt.dt(now)}${filters.length ? ` · Lọc: ${filters.join('; ')}` : ''}${list.q.trim() ? ` · Tìm: "${list.q.trim()}"` : ''}`,
+    const col = colOf(list.sort) || COLS[0];
+    KN.ui.exportXlsx(`Muc_bon_${KN.ui.stamp()}.xlsx`, {
+      title: 'Danh sách bồn chứa và mức hiện tại',
+      subtitle: `Mức tồn tại thời điểm ${fmt.dt(Date.now())}`,
+      meta: [
+        ['Số bồn', `${rows.length} bồn (${withData.length} có dữ liệu)`],
+        ['Bộ lọc', [...filters, list.q.trim() ? `Tìm: "${list.q.trim()}"` : ''].filter(Boolean).join('; ') || 'Không lọc — mọi bồn'],
+        ['Sắp xếp', `${col.name}, ${list.dir > 0 ? 'tăng dần' : 'giảm dần'}`],
+      ],
+    }, [{
+      name: 'Bồn chứa',
+      section: 'Mức bồn hiện tại',
+      note: 'Mức: % dung tích bồn. Còn nạp: còn nạp được tới mức nạp tối đa an toàn. Cảnh báo: ngưỡng báo “Dưới ngưỡng” (≤ 5% là “Gần hết”).',
       columns: [
-        { header: 'Mã bồn', width: 10, type: 'text' },
-        { header: 'Tên gọi', width: 9, type: 'text' },
-        { header: 'Nhóm giám sát', width: 20, type: 'text' },
-        { header: 'Loại', width: 8, type: 'text' },
-        { header: 'Hình bồn', width: 20, type: 'text' },
+        { header: 'Bồn', width: 11, type: 'text' },
         { header: 'Trạng thái', width: 16, type: 'text' },
-        { header: '% dung tích', width: 11, type: 'number', decimals: 1 },
-        { header: 'Chiều cao (mm)', width: 13, type: 'number', decimals: 0 },
+        { header: 'Mức (%)', width: 9, type: 'number', decimals: 1, pct: true },
+        { header: 'Cao (mm)', width: 10, type: 'number', decimals: 0 },
         { header: 'Tồn (kg)', width: 12, type: 'number', decimals: 1 },
         { header: 'Thể tích (L)', width: 12, type: 'number', decimals: 1 },
         { header: 'Dung tích (L)', width: 12, type: 'number', decimals: 0 },
-        { header: 'Mức nạp tối đa (%)', width: 12, type: 'number', decimals: 0 },
-        { header: 'Còn nạp được (kg)', width: 14, type: 'number', decimals: 1 },
-        { header: 'Tỉ trọng', width: 9, type: 'number', decimals: 3 },
-        { header: 'Cảnh báo', width: 30, type: 'text' },
+        { header: 'Còn nạp (kg)', width: 12, type: 'number', decimals: 0 },
         { header: 'Nạp gần nhất', width: 17, type: 'datetime' },
-        { header: 'Đo gần nhất', width: 17, type: 'datetime' },
+        { header: 'Cảnh báo', width: 13, type: 'text' },
       ],
       rows: rows.map((m) => [
-        m.tank.code, C.tankLabel(m.tank), C.TANK_GROUPS[C.tankGroup(m.tank)].label, C.TANK_KINDS[C.tankKind(m.tank)].label, C.tankModelText(m.tank),
-        m.info.label, has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null,
-        has(m) ? m.volL : null, m.capL, m.maxFillPct, has(m) ? m.ullageKg : null, m.density,
-        KN.ui.alertText(m.alert), m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, m.lastMeasure ? new Date(m.lastMeasure.tx.ts) : null,
+        [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), m.info.label,
+        has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null, has(m) ? m.volL : null,
+        m.capL, has(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
       ]),
+      totals: [`Tổng ${rows.length} bồn`, `${withData.length} có dữ liệu`, null, null, sum((m) => m.balanceKg), sum((m) => m.volL),
+        rows.reduce((a, m) => a + m.capL, 0), sum((m) => m.ullageKg), null, `${rows.filter((m) => alertOn(m.tank)).length} bật`],
+      empty: 'Không có bồn phù hợp với bộ lọc.',
     }]);
   }
 
@@ -382,7 +421,30 @@
       };
       root.querySelector('#tk-q').addEventListener('input', KN.ui.debounce((e) => { list.q = e.target.value; draw(); }, 150));
       root.querySelector('[data-act="xlsx"]').addEventListener('click', exportTanks);
-      root.addEventListener('click', (e) => {
+      root.addEventListener('click', async (e) => {
+        // Cột Cảnh báo: gạt bật → hộp thoại đặt ngưỡng; gạt tắt → lưu ngay; bấm số ngưỡng → sửa ngưỡng
+        const sw = e.target.closest('[data-alert-sw]');
+        const ed = e.target.closest('[data-alert-edit]');
+        if (sw || ed) {
+          const el = sw || ed;
+          if (el.disabled || el.getAttribute('aria-busy') === 'true') return;
+          const id = el.dataset.alertSw || el.dataset.alertEdit;
+          const t = KN.store.tank(id);
+          if (!t) return;
+          if (!KN.api.can.write()) { KN.ui.toast('info', 'Tài khoản chỉ xem: không đổi được cảnh báo.'); return; }
+          if (sw && alertOn(t)) {
+            sw.setAttribute('aria-busy', 'true');
+            await KN.forms.alertOff(id);
+          } else {
+            await KN.forms.openAlert(id, { on: true });
+          }
+          // Bảng vẽ lại (ở khung hình kế tiếp) sau khi lưu → đưa con trỏ về nút gạt của bồn vừa đổi
+          await new Promise((r) => requestAnimationFrame(() => r()));
+          if (sw && sw.isConnected) sw.removeAttribute('aria-busy');
+          const back = root.querySelector(`[data-alert-sw="${CSS.escape(id)}"]`);
+          if (back) back.focus();
+          return;
+        }
         const fb = e.target.closest('[data-colf]');
         if (fb) { openPop(fb, draw); return; }
         const un = e.target.closest('[data-unf]');
@@ -483,7 +545,7 @@
       points: rows.map((r) => ({
         t: Date.parse(r.tx.ts),
         v: Math.max(0, r.after),
-        title: `${fmt.dt(r.tx.ts)} · ${KN.ui.txLabel(r.tx.type)}`,
+        title: `${fmt.dt(r.tx.ts)} · ${KN.ui.txLabel(r.tx.type, r.tx.qtyKg)}`,
         tip: [{ value: fmt.signed(txQty(r), 'kg'), label: r.tx.type === 'measure' ? (r.opening ? 'tồn đầu kỳ' : 'chênh lệch đo') : 'thay đổi' }],
       })),
     });
@@ -581,7 +643,7 @@
             ? html`<div class="table-wrap tall"><table class="data compact">
                 <thead><tr><th>Thời gian</th><th>Loại</th><th class="num">Số lượng (kg)</th><th class="num">Tồn sau (kg)</th><th>Chi tiết</th><th class="actions"><span class="sr-only">Xóa</span></th></tr></thead>
                 <tbody>${recent.map((r) => html`<tr>
-                  <td class="nowrap">${fmt.dtShort(r.tx.ts)}</td><td>${txChip(r.tx.type)}</td>
+                  <td class="nowrap">${fmt.dtShort(r.tx.ts)}</td><td>${txChip(r.tx.type, r.tx.qtyKg)}</td>
                   <td class="num">${fmt.signed(txQty(r), '', 1)}</td><td class="num">${fmt.n(r.after, 1)}</td>
                   <td class="clip" title="${txDetail(r.tx, r)}">${txDetail(r.tx, r)}</td>
                   <td class="actions"><button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${r.tx.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch ${fmt.dt(r.tx.ts)}</span></button></td>

@@ -166,23 +166,39 @@
       </section>`;
   }
 
+  /** Excel: đúng các cột của bảng "Các lần nạp" (cùng thứ tự đang sắp xếp), các ô chỉ số ở phần đầu, dòng tổng. */
   function exportRefills() {
     const t = KN.store.tank(R.tank);
     if (!t) return;
     const res = refillData();
-    KN.ui.exportXlsx(`Lich_su_nap_bon_${t.code}_${res.from}_${res.to}.xlsx`, [{
+    const kg = res.rows.reduce((a, o) => a + o.kg, 0);
+    const L = res.rows.reduce((a, o) => a + o.L, 0);
+    KN.ui.exportXlsx(`Lich_su_nap_bon_${t.code}_${res.from}_${res.to}.xlsx`, {
+      title: 'Báo cáo lịch sử nạp bồn',
+      subtitle: `Bồn ${tankName(t)} · từ ngày ${fmt.dayKey(res.from)} đến ngày ${fmt.dayKey(res.to)}`,
+      meta: [
+        ['Bồn', tankName(t)],
+        ['Kỳ báo cáo', `${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)}`],
+        ['Số lần nạp', fmt.n(res.rows.length, 0)],
+        ['Tổng khối lượng nạp', `${fmt.kg(kg, 1)} (${fmt.n(kg / 1000, 3)} tấn)`],
+        ['Tổng thể tích nạp', `${fmt.L(L, 0)} (${fmt.n(L / 1000, 2)} m³)`],
+        ['Lần nạp gần nhất', res.last ? `${fmt.dt(res.last.x.ts)} · ${fmt.kg(res.last.kg, 0)}` : 'Không có trong khoảng này'],
+      ],
+    }, [{
       name: 'Lịch sử nạp',
-      title: `LỊCH SỬ NẠP BỒN ${tankName(t).toUpperCase()}`,
-      note: `Khoảng: ${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)} · ${res.rows.length} lần nạp · Xuất lúc ${fmt.dt(Date.now())} (giờ Việt Nam)`,
+      section: 'Các lần nạp',
+      note: `Sắp xếp: ${KN.ui.sortText(RF_COLS, R.sort, WORDS)}.`,
       columns: [
         { header: 'Thời gian', type: 'datetime', width: 17 },
         { header: 'Lượng nạp (kg)', type: 'number', decimals: 1, width: 14 },
-        { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 12 },
+        { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 13 },
         { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
-        { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
-        { header: 'Mức sau nạp (%)', type: 'number', decimals: 1, width: 13 },
+        { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Mức sau nạp', type: 'number', decimals: 1, pct: true, width: 12 },
       ],
       rows: res.rows.map((o) => [new Date(o.x.ts), o.kg, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
+      totals: [`Tổng ${fmt.n(res.rows.length, 0)} lần nạp`, kg, L, null, null, null],
+      empty: `Bồn ${t.code} không có phiếu nạp trong khoảng thời gian đã chọn.`,
     }]);
   }
 
@@ -245,7 +261,7 @@
     { k: 'after', label: 'Tồn sau (kg)', num: true },
     { k: '', label: 'Chi tiết' },
   ];
-  const lgGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'type' ? KN.ui.txLabel(o.x.type) : k === 'tank' ? String(o.t.code)
+  const lgGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'type' ? KN.ui.txLabel(o.x.type, o.x.qtyKg) : k === 'tank' ? String(o.t.code)
     : k === 'qty' ? o.qty : k === 'L' ? o.L : k === 'before' ? (o.r ? o.r.before : null) : k === 'after' ? (o.r ? o.r.after : null) : null);
 
   function logData() {
@@ -288,7 +304,7 @@
                 const det = KN.txDetail(o.x, o.r);
                 return html`<tr>
                   <td class="nowrap">${fmt.dt(o.x.ts)}</td>
-                  <td>${txChip(o.x.type)}</td>
+                  <td>${txChip(o.x.type, o.x.qtyKg)}</td>
                   <td><a href="#/tank/${encodeURIComponent(o.t.id)}">${o.t.code}</a></td>
                   <td class="num strong">${o.qty == null ? '—' : o.x.type === 'measure' && o.r && o.r.opening ? fmt.n(o.qty, 1) : fmt.signed(o.qty, '', 1)}</td>
                   <td class="num">${fmt.n(o.L, 1)}</td>
@@ -304,25 +320,45 @@
       </section>`;
   }
 
+  /** Excel: đúng các cột của bảng Nhật ký (cùng bộ lọc, thứ tự đang sắp xếp), tóm tắt ở phần đầu. */
   function exportLog() {
     const res = logData();
-    KN.ui.exportXlsx(`Nhat_ky_giao_dich_${res.from}_${res.to}.xlsx`, [{
+    const t = Lg.tank ? KN.store.tank(Lg.tank) : null;
+    const kg = { refill: 0, usage: 0 };
+    res.rows.forEach((o) => {
+      if (o.r && o.x.type === 'refill') kg.refill += o.r.delta;
+      if (o.r && o.x.type === 'usage') kg.usage += -o.r.delta;
+    });
+    KN.ui.exportXlsx(`Nhat_ky_giao_dich_${res.from}_${res.to}.xlsx`, {
+      title: 'Nhật ký giao dịch bồn',
+      subtitle: `${t ? `Bồn ${tankName(t)}` : 'Tất cả bồn'} · từ ngày ${fmt.dayKey(res.from)} đến ngày ${fmt.dayKey(res.to)}`,
+      meta: [
+        ['Bồn', t ? tankName(t) : 'Tất cả bồn'],
+        ['Kỳ báo cáo', `${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)}`],
+        ['Loại giao dịch', Lg.type ? KN.ui.txLabel(Lg.type) : 'Tất cả'],
+        ...(Lg.q.trim() ? [['Tìm', `"${Lg.q.trim()}"`]] : []),
+        ['Số giao dịch', fmt.n(res.rows.length, 0)],
+        ['Tổng nạp · đã dùng', `${fmt.kg(kg.refill, 1)} · ${fmt.kg(kg.usage, 1)}`],
+      ],
+    }, [{
       name: 'Nhật ký',
-      title: 'NHẬT KÝ GIAO DỊCH BỒN',
-      note: `${Lg.tank && KN.store.tank(Lg.tank) ? `Bồn ${tankName(KN.store.tank(Lg.tank))} · ` : ''}Khoảng: ${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)} · Xuất lúc ${fmt.dt(Date.now())} (giờ Việt Nam)`,
+      section: 'Các giao dịch',
+      note: `Với “Đo mức”: số lượng là chênh lệch so với sổ sách (lần đo đầu tiên = tồn đầu kỳ), thể tích là thể tích đo được. Sắp xếp: ${KN.ui.sortText(LG_COLS, Lg.sort, WORDS)}.`,
       columns: [
         { header: 'Thời gian', type: 'datetime', width: 17 },
-        { header: 'Loại', type: 'text', width: 11 },
+        { header: 'Loại', type: 'text', width: 16 },
         { header: 'Bồn', type: 'text', width: 9 },
-        { header: 'Số lượng (kg)', type: 'number', decimals: 2, width: 13 },
-        { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Số lượng (kg)', type: 'number', decimals: 1, signed: true, width: 13 },
+        { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 12 },
+        { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 13 },
         { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 13 },
-        { header: 'Chiều cao đo (mm)', type: 'number', decimals: 0, width: 13 },
+        { header: 'Chi tiết', type: 'text', width: 34 },
       ],
       rows: res.rows.map((o) => [
-        new Date(o.x.ts), KN.ui.txLabel(o.x.type), o.t.code, o.qty,
-        o.r ? o.r.before : null, o.r ? o.r.after : null, o.x.type === 'measure' && o.x.heightMm != null ? o.x.heightMm : null,
+        new Date(o.x.ts), KN.ui.txLabel(o.x.type, o.x.qtyKg), o.t.code, o.qty, o.L,
+        o.r ? o.r.before : null, o.r ? o.r.after : null, KN.txDetail(o.x, o.r) || null,
       ]),
+      empty: 'Không có giao dịch trong khoảng thời gian / bộ lọc đã chọn.',
     }]);
   }
 

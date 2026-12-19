@@ -45,7 +45,8 @@ function validDay(day: string): boolean {
 
 /**
  * Sao lưu tự động: máy chủ kiểm tra lúc khởi động và mỗi giờ; hôm nay (giờ Việt Nam) chưa có bản sao lưu thì chụp toàn bộ
- * dữ liệu kho (như GET /api/data), nén gzip, lưu vào bảng kovanano_backups; giữ BACKUP_KEEP bản gần nhất (mặc định 30).
+ * dữ liệu kho (như GET /api/data), nén gzip, lưu vào bảng kovanano_backups; giữ BACKUP_KEEP bản gần nhất (mặc định 365 —
+ * khoảng 1 năm) và không để tổng dung lượng vượt BACKUP_MAX_MB (mặc định 250 MB; luôn giữ ít nhất BACKUP_MIN_KEEP bản).
  * Render gói miễn phí cho máy chủ ngủ khi không ai dùng: bản sao lưu của một ngày được tạo khi máy chủ thức dậy lần đầu
  * trong ngày (ngày không ai mở trang thì dữ liệu cũng không đổi).
  */
@@ -148,12 +149,31 @@ export class BackupService implements OnApplicationBootstrap, OnModuleDestroy {
     return row ?? null;
   }
 
-  /** Giữ BACKUP_KEEP bản mới nhất (theo ngày); máy chủ ngủ nhiều ngày thì bản cũ vẫn còn đủ số lượng */
+  /**
+   * Giữ BACKUP_KEEP bản mới nhất (theo ngày); máy chủ ngủ nhiều ngày thì bản cũ vẫn còn đủ số lượng.
+   * Tổng dung lượng (đã nén) vượt BACKUP_MAX_MB thì bỏ thêm các bản cũ nhất — luôn giữ BACKUP_MIN_KEEP bản gần nhất.
+   */
   private async prune(): Promise<void> {
     await this.db.query(
       'DELETE FROM public.kovanano_backups WHERE day NOT IN (SELECT day FROM public.kovanano_backups ORDER BY day DESC LIMIT $1)',
       [config.backupKeep],
     );
+    if (!(config.backupMaxMb > 0)) return;
+    const gone = await this.db.query<{ day: string }>(
+      `DELETE FROM public.kovanano_backups WHERE day IN (
+         SELECT day FROM (
+           SELECT day, sum(octet_length(data)) OVER (ORDER BY day DESC) AS used, row_number() OVER (ORDER BY day DESC) AS n
+             FROM public.kovanano_backups
+         ) b WHERE b.used > $1 AND b.n > $2
+       ) RETURNING day::text AS day`,
+      [Math.floor(config.backupMaxMb * 1024 * 1024), config.backupMinKeep],
+    );
+    if (gone.length) {
+      const days = gone.map((g) => g.day).sort();
+      this.logger.warn(
+        `Các bản sao lưu vượt ${config.backupMaxMb} MB: đã bỏ ${gone.length} bản cũ nhất (${viDate(days[0])} – ${viDate(days[days.length - 1])}).`,
+      );
+    }
   }
 
   /** Danh sách bản sao lưu, mới nhất trước */

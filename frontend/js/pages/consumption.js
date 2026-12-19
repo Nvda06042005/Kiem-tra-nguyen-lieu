@@ -128,16 +128,35 @@
     </table></div>`;
   }
 
+  /** Excel: đúng các cột của bảng "Theo ngày" (cùng thứ tự đang sắp xếp), các ô chỉ số ở phần đầu, dòng "Cả kỳ". */
   function exportDays() {
     const t = KN.store.tank(S.tank);
     if (!t) return;
     const D = compute(t);
-    const num = (h, w = 13, d = 1) => ({ header: h, type: 'number', decimals: d, width: w });
-    KN.ui.exportXlsx(`Tieu_thu_bon_${t.code}_${D.from}_${D.to}.xlsx`, [{
-      name: 'Theo ngày', title: `BỒN ${tankName(t).toUpperCase()} — ĐÃ DÙNG THEO NGÀY`,
-      note: `Khoảng: ${fmt.dayKey(D.from)} – ${fmt.dayKey(D.to)} · Đã dùng = tổng phiếu xuất dùng · Xuất lúc ${fmt.dt(Date.now())} (giờ Việt Nam)`,
-      columns: [{ header: 'Ngày', type: 'date', width: 12 }, { header: 'Thứ', type: 'text', width: 6 }, num('Tồn đầu (kg)'), num('Nạp (kg)'), num('Đã dùng (kg)'), num('Điều chỉnh (kg)'), num('Đo mức ± (kg)', 14), num('Tồn cuối (kg)'), num('Số lần nạp', 10, 0), num('Số phiếu xuất', 11, 0)],
-      rows: KN.ui.sortBy(D.total, S.sort, dayGet).map((d) => [C.keyToDate(d.key), fmt.weekday(d.key), d.open, d.refill, d.usage, d.adj, d.init + d.measVar, d.close, d.refillCount, d.usageCount]),
+    const sum = (k) => D.total.reduce((a, d) => a + d[k], 0);
+    const used = sum('usage');
+    const peak = D.total.reduce((p, d) => (d.usage > (p ? p.usage : -Infinity) ? d : p), null);
+    const num = (h, extra) => ({ header: h, type: 'number', decimals: 1, width: 13, ...extra });
+    KN.ui.exportXlsx(`Tieu_thu_bon_${t.code}_${D.from}_${D.to}.xlsx`, {
+      title: 'Báo cáo tiêu thụ theo ngày',
+      subtitle: `Bồn ${tankName(t)} · từ ngày ${fmt.dayKey(D.from)} đến ngày ${fmt.dayKey(D.to)}`,
+      meta: [
+        ['Bồn', tankName(t)],
+        ['Kỳ báo cáo', `${fmt.dayKey(D.from)} – ${fmt.dayKey(D.to)} (${D.total.length} ngày)`],
+        ['Tổng đã dùng', `${fmt.kg(used, 0)} · ${fmt.n(sum('usageCount'), 0)} phiếu xuất`],
+        ['Ngày dùng nhiều nhất', peak && peak.usage > 0 ? `${fmt.weekday(peak.key)} ${fmt.dayKey(peak.key)} · ${fmt.kg(peak.usage, 0)}` : 'Chưa có phiếu xuất dùng'],
+        ['Tổng nạp vào', `${fmt.kg(sum('refill'), 0)} · ${fmt.n(sum('refillCount'), 0)} lần nạp`],
+      ],
+    }, [{
+      name: 'Theo ngày',
+      section: 'Sổ theo ngày (kg)',
+      note: `Đơn vị kg. Đã dùng = tổng các phiếu xuất dùng trong ngày. Sắp xếp: ${KN.ui.sortText(COLS, S.sort, WORDS)}.`,
+      columns: [{ header: 'Ngày', type: 'text', width: 19 }, num('Tồn đầu'), num('Nạp'), num('Đã dùng'), num('Điều chỉnh', { signed: true }), num('Đo mức ±', { signed: true }), num('Tồn cuối')],
+      rows: KN.ui.sortBy(D.total, S.sort, dayGet).map((d) => [
+        `${fmt.weekday(d.key)} ${fmt.dayKey(d.key)}${d.key === D.todayKey ? ' (hôm nay)' : ''}`, d.open, d.refill, d.usage, d.adj, d.init + d.measVar, d.close,
+      ]),
+      totals: ['Cả kỳ', D.total.length ? D.total[0].open : 0, sum('refill'), used, sum('adj'), sum('init') + sum('measVar'),
+        D.total.length ? D.total[D.total.length - 1].close : 0],
     }]);
   }
 

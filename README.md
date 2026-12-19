@@ -1,4 +1,4 @@
-# KovaNano — Hệ thống kiểm tra nguyên liệu trong bồn
+# KovaNanoPro — Hệ thống kiểm tra nguyên liệu trong bồn
 
 Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xuất. Mọi số liệu lưu thẳng vào cơ sở dữ liệu PostgreSQL
 (Supabase) qua máy chủ API; mọi máy đang mở trang thấy thay đổi ngay.
@@ -7,15 +7,16 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Tổng quan**: chọn kỳ bằng lịch (từ ngày – đến ngày, lùi được nhiều năm) → tổng tồn cuối kỳ, lượng đã dùng và đã nạp trong kỳ, bảng mọi bồn trong cơ sở dữ liệu (tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức ±, tồn cuối kỳ, mức cuối kỳ).
 - **Màn hình giám sát**: mở ra là **Giám sát tổng** (mọi bồn), rồi lọc theo nhóm — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA) — và theo **Loại**: Lỏng, Bột, Tote, Phuy. Hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; toàn màn hình cho TV xưởng. Bồn chưa chọn hình thì vẽ theo hình học bồn. Lựa chọn nằm trên địa chỉ trang (VD `#/monitor?group=liquid&kind=tote`).
 - **Loại bồn** (Lỏng / Bột / Tote / Phuy): hiện trên thẻ bồn và trang chi tiết bồn, đổi trong Sửa cấu hình. Chưa chọn thì tự theo hình bồn (tote → Tote, phuy → Phuy) và nhóm (chất rắn → Bột), còn lại là Lỏng.
-- **Ngưỡng cảnh báo** từng bồn (nút gạt ở phiếu Đo mức hoặc cấu hình bồn): báo khi tồn dưới số kg / tấn đã đặt và khi bồn còn từ 5% thể tích trở xuống.
+- **Ngưỡng cảnh báo** từng bồn (nút gạt ở cột Cảnh báo của bảng Bồn chứa, ở phiếu Đo mức hoặc cấu hình bồn): báo khi tồn dưới số kg / tấn đã đặt và khi bồn còn từ 5% thể tích trở xuống.
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
 - **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
 - **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
-- Hình dạng bồn (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) chọn khi thêm / sửa bồn; lập barem của bồn ở trang chi tiết bồn.
+- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy), thể tích bồn tự điền theo loại (sửa được) — hoặc “Khác” (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem); lập barem của bồn ở trang chi tiết bồn.
+- **Điều chỉnh tồn**: chọn rõ *Tăng tồn* hoặc *Giảm tồn* rồi nhập lượng (kg / tấn / lít); nhật ký và Excel ghi “Điều chỉnh tăng” / “Điều chỉnh giảm”.
 - **Giờ Việt Nam**: mọi ngày giờ trên trang (đồng hồ, bảng, phiếu, Excel) theo giờ Việt Nam (UTC+7), dù máy đặt múi giờ nào.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
 - **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống bề mặt trong bồn) và tỉ trọng → khối lượng = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn.
-- Cảnh báo dưới ngưỡng / gần hết / vượt mức nạp, cảnh báo chênh lệch khi đo mức; xuất Excel (.xlsx) mọi báo cáo; **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 30 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
+- Cảnh báo dưới ngưỡng / gần hết / vượt mức nạp, cảnh báo chênh lệch khi đo mức; xuất Excel (.xlsx) mọi báo cáo theo **một mẫu báo cáo chuẩn** (logo và tên KovaNanoPro, phần đầu văn bản, tên báo cáo, bảng có STT với đúng các cột như trên web, dòng tổng, chỗ ký, in A4 ngang); **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 1 năm — 365 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
 
@@ -118,7 +119,7 @@ Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (trang Cà
 | `kovanano_tx` | giao dịch `refill / usage / measure / adjust`: `tank_id, ts, qty_kg, qty_l, measured_kg, height_mm, volume_l, density, material_id, lot, supplier, doc_no, batch_no, product, reason, operator, note` + `created_by`, `inserted_at` do máy chủ ghi |
 | `kovanano_settings` | thông số dùng chung: tên nhà máy, giờ bắt đầu ngày sản xuất, ngưỡng chênh lệch đo |
 | `kovanano_users`, `kovanano_audit` | tài khoản; nhật ký mọi lần thêm/sửa/xóa |
-| `kovanano_backups` | sao lưu tự động mỗi ngày (toàn bộ dữ liệu kho, nén gzip, giữ 30 bản) |
+| `kovanano_backups` | sao lưu tự động mỗi ngày (toàn bộ dữ liệu kho, nén gzip, giữ 365 bản ≈ 1 năm, tối đa 250 MB) |
 
 Tồn kho không lưu sẵn mà luôn được tính lại từ giao dịch, nên sửa/xóa một giao dịch cũ thì mọi số liệu phía sau tự đúng.
 Hệ thống không cho lưu giao dịch làm tồn âm hoặc vượt dung tích. Chi tiết: [docs/KIEN_TRUC.md](docs/KIEN_TRUC.md), [docs/API.md](docs/API.md).

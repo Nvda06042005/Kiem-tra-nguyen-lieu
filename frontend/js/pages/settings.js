@@ -26,7 +26,11 @@
   }
 
   /* ---------------- Bản sao lưu tự động trên máy chủ ---------------- */
-  let serverList = null; // { backups, keep } | { error } | null (đang tải)
+  let serverList = null; // { backups, keep, max_mb, min_keep } | { error } | null (đang tải)
+  /** Danh sách dài (giữ tới 365 bản): hiện trước chừng này bản mới nhất, bấm "Hiện tất cả" để xem hết */
+  const FIRST_ROWS = 14;
+  let showAll = false;
+  const mb = (bytes) => `${fmt.n(bytes / 1048576, bytes >= 100 * 1048576 ? 0 : 1)} MB`;
 
   /** Bản sao lưu của máy chủ (dạng dòng như /api/data) → file sao lưu của trang (cùng dạng nút "Tải file sao lưu"). */
   function backupFile(d) {
@@ -41,13 +45,23 @@
         <div class="btn-row"><button type="button" class="btn btn-sm" data-act="bk-reload">${icon('refresh')}Thử lại</button></div>`;
     }
     const list = serverList.backups;
+    const keep = serverList.keep;
+    const used = list.reduce((a, b) => a + (+b.stored_bytes || 0), 0);
+    const cap = +serverList.max_mb > 0 ? +serverList.max_mb : 0;
+    const shown = showAll ? list : list.slice(0, FIRST_ROWS);
+    const oldest = list.length ? list[list.length - 1].day : null;
     return html`
-      <p class="muted small">Mỗi ngày (giờ Việt Nam) máy chủ chụp toàn bộ dữ liệu một lần — lúc máy chủ chạy lần đầu trong ngày — và giữ ${serverList.keep} bản gần nhất.</p>
+      <p class="muted small">Mỗi ngày (giờ Việt Nam) máy chủ chụp toàn bộ dữ liệu một lần — lúc máy chủ chạy lần đầu trong ngày — và giữ
+        ${keep >= 365 && keep % 365 === 0 ? `${keep / 365} năm (${fmt.n(keep, 0)} bản gần nhất)` : `${fmt.n(keep, 0)} bản gần nhất`}: khôi phục được về dữ liệu của bất kỳ ngày nào trong khoảng đó.</p>
+      ${list.length ? html`<p class="small">Đang có <strong>${fmt.n(list.length, 0)}</strong> bản sao lưu, cũ nhất ngày ${fmt.dayKey(oldest)} ·
+        dung lượng <strong>${mb(used)}</strong>${cap ? html` / giới hạn ${fmt.n(cap, 0)} MB` : ''}.</p>` : ''}
+      ${cap && used > cap * 1048576 * 0.8 ? html`<div class="callout tone-warning">${icon('alert')}<div>Các bản sao lưu đã dùng gần hết giới hạn ${fmt.n(cap, 0)} MB —
+        khi vượt, máy chủ bỏ bớt các bản cũ nhất (luôn giữ ít nhất ${fmt.n(serverList.min_keep || 30, 0)} bản gần nhất). Tải file các bản cũ cần giữ về máy.</div></div>` : ''}
       ${list.length
         ? html`<div class="table-wrap">
             <table class="data">
               <thead><tr><th scope="col">Sao lưu lúc</th><th scope="col" class="num">Bồn</th><th scope="col" class="num">Giao dịch</th><th scope="col" class="num">Dung lượng</th><th scope="col" class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
-              <tbody>${list.map((b) => html`<tr>
+              <tbody>${shown.map((b) => html`<tr>
                 <td>${fmt.dt(b.created_at)}</td>
                 <td class="num">${fmt.n(b.tanks, 0)}</td><td class="num">${fmt.n(b.tx, 0)}</td>
                 <td class="num">${fmt.n(Math.max(1, b.stored_bytes / 1024), 0)} KB</td>
@@ -57,7 +71,9 @@
             </table>
           </div>`
         : html`<p class="muted">Chưa có bản sao lưu nào — máy chủ tạo bản đầu tiên ít phút sau khi khởi động.</p>`}
-      <div class="btn-row"><button type="button" class="btn" data-act="bk-now">${icon('cloudUp')}Sao lưu ngay trên máy chủ</button></div>`;
+      <div class="btn-row"><button type="button" class="btn" data-act="bk-now">${icon('cloudUp')}Sao lưu ngay trên máy chủ</button>
+        ${list.length > FIRST_ROWS ? html`<button type="button" class="btn btn-ghost" data-act="bk-all" aria-expanded="${showAll ? 'true' : 'false'}">${showAll
+          ? `Chỉ hiện ${FIRST_ROWS} bản mới nhất` : `Hiện tất cả ${fmt.n(list.length, 0)} bản`}</button>` : ''}</div>`;
   }
 
   /** Hỏi rồi khôi phục dữ liệu (file tải lên hoặc bản sao lưu của máy chủ): thay toàn bộ dữ liệu trên máy chủ trong một lần ghi. */
@@ -103,7 +119,7 @@
             <form data-form="general" novalidate autocomplete="off">
               ${lockNote}
               <fieldset class="plain" ${admin ? '' : 'disabled'}>
-                <div class="field"><label for="st-plant">Tên nhà máy / xưởng</label><input id="st-plant" name="plantName" value="${s.plantName || ''}" maxlength="80"><div class="help">Hiển thị trên đầu trang và trong file Excel.</div></div>
+                <div class="field"><label for="st-plant">Tên nhà máy / xưởng</label><input id="st-plant" name="plantName" value="${s.plantName || ''}" maxlength="80"><div class="help">Hiển thị trên tiêu đề tab trình duyệt và ở đầu các file Excel báo cáo.</div></div>
                 ${admin ? html`<div class="btn-row"><button type="submit" class="btn btn-primary">Lưu</button></div>` : ''}
               </fieldset>
             </form>
@@ -148,7 +164,7 @@
         e.preventDefault();
         const f = e.target.elements;
         try {
-          await st.saveSettings({ plantName: f.plantName.value.trim() || 'KovaNano' });
+          await st.saveSettings({ plantName: f.plantName.value.trim() || KN.ui.BRAND });
           toast('good', 'Đã lưu thông tin chung.');
         } catch (err) {
           toast('critical', err.message, 6500);
@@ -199,6 +215,7 @@
         paint();
       }
       serverList = null;
+      showAll = false;
       load();
 
       root.addEventListener('click', async (e) => {
@@ -207,6 +224,13 @@
         const act = b.dataset.act;
         if (act === 'import') { root.querySelector('#st-import').click(); return; }
         if (act === 'bk-reload') { serverList = null; paint(); load(); return; }
+        if (act === 'bk-all') {
+          showAll = !showAll;
+          paint();
+          const again = root.querySelector('[data-act="bk-all"]');
+          if (again) again.focus();
+          return;
+        }
         if (!['bk-now', 'bk-get', 'bk-restore'].includes(act) || b.disabled) return;
         b.disabled = true;
         try {

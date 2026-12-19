@@ -35,6 +35,7 @@ describeDb('sao lưu tự động mỗi ngày', () => {
     const list = await call(s.base, 'GET', '/api/backups', undefined, admin);
     expect(list.status).toBe(200);
     expect(list.body.keep).toBe(3);
+    expect(list.body).toMatchObject({ max_mb: 250, min_keep: 30 });
     expect(list.body.backups).toHaveLength(1);
     expect(list.body.backups[0]).toMatchObject({ day: today, tanks: 34, materials: 0, tx: 0 });
     expect(list.body.backups[0].stored_bytes).toBeGreaterThan(0);
@@ -80,6 +81,36 @@ describeDb('sao lưu tự động mỗi ngày', () => {
     expect(await s.moduleRef.get(BackupService).daily()).toBe(true);
     const list = await call(s.base, 'GET', '/api/backups', undefined, admin);
     expect(list.body.backups.map((b: { day: string }) => b.day)).toEqual([today, day(5), day(6)]);
+  });
+
+  it('tổng dung lượng vượt BACKUP_MAX_MB: bỏ các bản cũ nhất, luôn giữ BACKUP_MIN_KEEP bản gần nhất', async () => {
+    const { config } = await import('../src/config');
+    const saved = { backupKeep: config.backupKeep, backupMaxMb: config.backupMaxMb, backupMinKeep: config.backupMinKeep };
+    const day = (n: number) => vietnamDay(Date.now() - n * 864e5);
+    const days = async () => (await sql<{ day: string }>(s.url, 'select day::text as day from kovanano_backups order by day desc')).map((r) => r.day);
+    try {
+      Object.assign(config, { backupKeep: 10, backupMaxMb: 1, backupMinKeep: 2 });
+      await sql(s.url, 'delete from kovanano_backups where day <> $1', [today]);
+      // 4 bản cũ, mỗi bản 400 KB: hôm nay + 2 bản gần nhất còn dưới 1 MB, thêm bản thứ 3 thì vượt
+      for (const n of [4, 3, 2, 1]) {
+        await sql(s.url, "insert into kovanano_backups (day, data) values ($1, decode(repeat('00', 409600), 'hex'))", [day(n)]);
+      }
+      expect(await s.moduleRef.get(BackupService).daily()).toBe(true);
+      expect(await days()).toEqual([today, day(1), day(2)]);
+      // giới hạn rất nhỏ: vẫn giữ đủ BACKUP_MIN_KEEP bản gần nhất
+      Object.assign(config, { backupMaxMb: 0.01 });
+      expect(await s.moduleRef.get(BackupService).daily()).toBe(true);
+      expect(await days()).toEqual([today, day(1)]);
+      // 0 = không giới hạn dung lượng
+      Object.assign(config, { backupMaxMb: 0 });
+      for (const n of [3, 2]) {
+        await sql(s.url, "insert into kovanano_backups (day, data) values ($1, decode(repeat('00', 409600), 'hex'))", [day(n)]);
+      }
+      expect(await s.moduleRef.get(BackupService).daily()).toBe(true);
+      expect(await days()).toEqual([today, day(1), day(2), day(3)]);
+    } finally {
+      Object.assign(config, saved);
+    }
   });
 
   it('chỉ quản trị viên xem, tải, sao lưu; ngày sai dạng hoặc không có bản sao lưu', async () => {

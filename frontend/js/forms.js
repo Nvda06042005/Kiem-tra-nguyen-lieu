@@ -128,7 +128,7 @@
       return;
     }
     const preset = tankId && store.tank(tankId) && store.geoOf(store.tank(tankId)).valid ? tankId : '';
-    const qtyLabel = { refill: 'Lượng nạp', usage: 'Khối lượng', adjust: 'Lượng điều chỉnh (+ tăng / − giảm)' }[type];
+    const qtyLabel = { refill: 'Lượng nạp', usage: 'Khối lượng', adjust: 'Lượng điều chỉnh' }[type];
     const body = html`
       <div class="form-grid">
         <div class="field">
@@ -180,8 +180,18 @@
             <div data-slot="mres"></div>
           </div>`
         : html`
+          ${type === 'adjust' ? html`
+            <fieldset class="seg-field dir-field" aria-describedby="tx-dir-help">
+              <legend>Tồn trong bồn cần <span class="req" aria-hidden="true">*</span></legend>
+              <div class="dir-pick">
+                <label class="dir-opt"><input type="radio" name="dir" value="up" required><span>${icon('plus')}Tăng tồn (+)</span></label>
+                <label class="dir-opt"><input type="radio" name="dir" value="down"><span>${icon('minus')}Giảm tồn (−)</span></label>
+              </div>
+              <div class="help" id="tx-dir-help">Chọn <strong>Tăng</strong> khi trong bồn thực tế nhiều hơn số trên phần mềm, <strong>Giảm</strong> khi ít hơn.</div>
+              <div class="field-error" data-err="dir"></div>
+            </fieldset>` : ''}
           <div class="field">
-            <label for="tx-qty">${qtyLabel} <span class="req" aria-hidden="true">*</span></label>
+            <label for="tx-qty"><span data-slot="qty-label">${qtyLabel}</span> <span class="req" aria-hidden="true">*</span></label>
             <div class="input-group">
               <input id="tx-qty" name="qty" type="text" inputmode="decimal" required autocomplete="off" placeholder="0">
               <select name="unit" aria-label="Đơn vị"><option value="kg">kg</option><option value="t">tấn</option><option value="L">L</option></select>
@@ -200,7 +210,23 @@
       if (el) el.textContent = msg || '';
       const input = E(name);
       if (input && input.setAttribute) input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      else if (input && input.length) [...input].forEach((r) => r.setAttribute('aria-invalid', msg ? 'true' : 'false'));
     };
+    /** Phiếu Điều chỉnh: hướng đang chọn — 1 tăng, −1 giảm, 0 chưa chọn. */
+    const dirSign = () => {
+      const d = form.querySelector('[name="dir"]:checked');
+      return d ? (d.value === 'down' ? -1 : 1) : 0;
+    };
+    /** Gõ dấu "−" / "+" trước số ở phiếu Điều chỉnh → tự chọn Giảm / Tăng và bỏ dấu (ô số lượng luôn là số dương). */
+    function takeSign() {
+      if (type !== 'adjust') return;
+      const el = E('qty');
+      const m = /^\s*([-−+])\s*/.exec(el.value);
+      if (!m) return;
+      el.value = el.value.slice(m[0].length);
+      const r = form.querySelector(`[name="dir"][value="${m[1] === '+' ? 'up' : 'down'}"]`);
+      if (r) r.checked = true;
+    }
 
     /** Bồn trụ đứng đo theo bảng (công thức Excel của xưởng); hình dạng khác nhập theo các cách cũ. */
     const useSheet = (t) => !t || t.shape === 'vcyl';
@@ -299,7 +325,8 @@
     }
 
     function compute(final) {
-      ['tankId', 'ts', 'qty', 'value', 'xlV', 'xlD', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
+      ['tankId', 'ts', 'qty', 'dir', 'value', 'xlV', 'xlD', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
+      takeSign();
       const t = store.tank(E('tankId').value);
       if (type === 'measure') {
         showSheet(t);
@@ -318,13 +345,7 @@
       const geo = store.geoOf(t);
       const dens = store.densityOf(t);
       const cur = store.metrics(t.id);
-      slot('brief').innerHTML = html`
-        ${KN.charts.tankSvg(cur, { w: 54, h: 64 })}
-        <div class="brief-text">
-          <div><strong>Bồn ${tankName(t)}</strong> <span class="muted">· tỉ trọng ${fmt.n(dens, 3)}</span>${cur.alert ? html` <span class="muted">· ${icon('bell')} ${KN.ui.alertText(cur.alert)}</span>` : ''}</div>
-          <div>Tồn hiện tại: <strong>${fmt.kg(cur.balanceKg)}</strong> · ${fmt.L(cur.volL)} · ${fmt.mm(cur.heightMm)} · ${fmt.pct(cur.pct)}</div>
-          ${room ? '' : html`<div class="muted">Còn nạp được tới mức an toàn ${fmt.n(t.maxFillPct, 0)}%: ${fmt.kg(cur.ullageKg)} (${fmt.L(cur.ullageL)}) · Dung tích ${fmt.L(geo.capacityL)}</div>`}
-        </div>`;
+      slot('brief').innerHTML = briefHtml(t, geo, dens, cur, !!room);
       if (room) room.innerHTML = roomNote(geo, dens, cur);
       const tsMs = fromInputDT(E('ts').value);
       if (!Number.isFinite(tsMs)) { setErr('ts', 'Nhập thời gian hợp lệ.'); return null; }
@@ -379,9 +400,12 @@
       } else {
         const q = readNum(E('qty'));
         const unit = E('unit').value;
-        if (!Number.isFinite(q) || (type !== 'adjust' && q <= 0) || q === 0) {
+        const sign = type === 'adjust' ? dirSign() : 1;
+        if (type === 'adjust') slot('qty-label').textContent = sign > 0 ? 'Lượng tăng thêm' : sign < 0 ? 'Lượng giảm bớt' : qtyLabel;
+        if (type === 'adjust' && !sign && final) setErr('dir', 'Chọn Tăng tồn hay Giảm tồn.');
+        if (!Number.isFinite(q) || q <= 0) {
           slot('conv').textContent = CONV_HELP;
-          if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', type === 'adjust' ? 'Nhập số khác 0 (âm để giảm tồn).' : `Nhập ${qtyLabel.toLowerCase()} lớn hơn 0.`);
+          if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', `Nhập ${qtyLabel.toLowerCase()} lớn hơn 0.`);
           slot('preview').innerHTML = '';
           return null;
         }
@@ -390,19 +414,29 @@
         const L = unit === 'L' ? q : kg / dens;
         const klr = `(KLR ${fmt.n(dens, 3)} kg/L)`;
         slot('conv').textContent = unit === 'kg' ? `= ${fmt.L(L)} ${klr}` : unit === 't' ? `= ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}` : `= ${fmt.kg(kg)} ${klr}`;
-        Object.assign(tx, { qtyKg: kg, qtyL: L, unit });
+        if (!sign) {
+          slot('preview').innerHTML = html`<div class="callout tone-info" data-need-dir>${icon('info')}<div>Chọn <strong>Tăng tồn</strong> hoặc <strong>Giảm tồn</strong> ở trên để xem tồn sau điều chỉnh.</div></div>`;
+          return null;
+        }
+        Object.assign(tx, { qtyKg: sign * kg, qtyL: sign * L, unit });
       }
       const chk = store.checkTx(tx, newTank ? { tank: newTank } : undefined);
       const r = chk.row;
       const pctOf = (kg) => (geoP.capacityL > 0 ? (kg / densP / geoP.capacityL) * 100 : 0);
+      const LBL = {
+        refill: ['Tồn trước khi nạp', 'Nạp thêm', 'Tồn sau khi nạp'],
+        usage: ['Tồn trước khi xuất', 'Xuất ra', 'Tồn còn lại'],
+        adjust: ['Tồn trước điều chỉnh', r && r.delta < 0 ? 'Giảm bớt' : 'Tăng thêm', 'Tồn sau điều chỉnh'],
+        measure: ['Tồn theo sổ', r && r.opening ? 'Tồn đầu kỳ' : 'Chênh lệch so với sổ', 'Tồn sau khi đo'],
+      }[type];
       slot('preview').innerHTML = html`
         ${r
           ? html`<div class="calc-strip">
-              <div><span>Tồn trước</span><strong>${fmt.kg(r.before)}</strong><em>${fmt.pct(pctOf(r.before))}</em></div>
-              <div><span>${type === 'measure' ? (r.opening ? 'Tồn đầu kỳ' : 'Chênh lệch so với sổ') : 'Thay đổi'}</span>
+              <div><span>${LBL[0]}</span><strong>${fmt.kg(r.before)}</strong><em>${fmt.pct(pctOf(r.before))}</em></div>
+              <div><span>${LBL[1]}</span>
                 <strong>${type === 'measure' && r.opening ? fmt.kg(r.after) : fmt.signed(r.delta, 'kg')}</strong>
                 <em>${type === 'measure' && !r.opening && r.before > 0 ? fmt.signed((r.variance / r.before) * 100, '%', 2) : ''}</em></div>
-              <div><span>Tồn sau</span><strong>${fmt.kg(r.after)}</strong><em>${fmt.pct(pctOf(r.after))}${type === 'refill' && geoP.capacityL > 0
+              <div><span>${LBL[2]}</span><strong>${fmt.kg(r.after)}</strong><em>${fmt.pct(pctOf(r.after))}${type === 'refill' && geoP.capacityL > 0
                 ? ` · còn trống ${tons(Math.max(0, geoP.capacityL * densP - r.after))}` : ''}</em></div>
             </div>`
           : ''}
@@ -419,6 +453,31 @@
         alert = al.value;
       }
       return { tx, chk, tank: newTank, alert };
+    }
+
+    /**
+     * Khung thông tin đầu phiếu — vài câu ngắn, mỗi câu một con số: trong bồn đang có bao nhiêu (bao nhiêu % bồn),
+     * còn chứa thêm được bao nhiêu nữa là đầy (đầy = 100% thể tích bồn, như bảng Excel của xưởng). Phiếu nạp đã có
+     * khung "Bồn còn trống" riêng (roomNote) nên không lặp lại câu thứ hai.
+     */
+    function briefHtml(t, geo, dens, cur, hasRoom) {
+      const fullKg = geo.valid ? geo.capacityL * dens : 0;
+      const roomKg = Math.max(0, fullKg - Math.max(0, cur.balanceKg));
+      const now = !cur.hasData
+        ? html`<div>Bồn chưa có số liệu tồn${type === 'measure' ? ' — lần đo này được ghi là tồn đầu kỳ.' : ' — nên ghi “Đo mức” một lần trước.'}</div>`
+        : html`<div>${type === 'measure' ? 'Theo sổ, trong bồn đang có' : 'Trong bồn đang có'} <strong>${fmt.kg(Math.max(0, cur.balanceKg))}</strong>
+            — khoảng <strong>${fmt.n(Math.max(0, cur.pct), 0)}%</strong> bồn.</div>`;
+      const more = hasRoom || !cur.hasData || !geo.valid ? ''
+        : roomKg < 0.5 ? html`<div>Bồn đã đầy.</div>`
+          : html`<div>Còn chứa thêm được khoảng <strong>${fmt.kg(roomKg, roomKg >= 100 ? 0 : 1)}</strong> nữa là đầy bồn.</div>`;
+      const basis = hasRoom || !geo.valid ? ''
+        : html`<div class="muted small">Bồn đầy chứa được khoảng ${fmt.kg(fullKg, 0)} (thể tích ${fmt.n(geo.capacityL / 1000, 3)} m³, tỉ trọng ${fmt.n(dens, 3)}).</div>`;
+      return html`
+        ${KN.charts.tankSvg(cur, { w: 54, h: 64 })}
+        <div class="brief-text">
+          <div><strong>Bồn ${tankName(t)}</strong>${cur.alert ? html` <span class="muted">· ${icon('bell')} ${KN.ui.alertText(cur.alert)}</span>` : ''}</div>
+          ${now}${more}${basis}
+        </div>`;
     }
 
     /**
@@ -466,7 +525,7 @@
         });
         // Đã chọn sẵn bồn → con trỏ vào ô cần nhập (hộp thoại đặt con trỏ vào phần tử [autofocus] sau onMount)
         if (preset) {
-          const target = type !== 'measure' ? E('qty') : useSheet(store.tank(preset)) ? E('xlH') : E('value');
+          const target = type === 'adjust' ? form.querySelector('[name="dir"]') : type !== 'measure' ? E('qty') : useSheet(store.tank(preset)) ? E('xlH') : E('value');
           target.setAttribute('autofocus', '');
         }
       },
@@ -508,7 +567,7 @@
           measure: r.tx.input && r.tx.input.mode === 'sheet'
             ? `Đã lưu kết quả đo bồn ${t.code}: ${fmt.fixed(r.tx.measuredKg / 1000, 2)} tấn (${fmt.kg(r.tx.measuredKg)})${extras ? ` và ${extras}` : ''}.`
             : `Đã lưu kết quả đo bồn ${t.code}: ${fmt.kg(r.tx.measuredKg)}${extras ? ` và ${extras}` : ''}.`,
-          adjust: `Đã điều chỉnh bồn ${t.code}: ${fmt.signed(r.tx.qtyKg, 'kg')}.`,
+          adjust: `Đã ${r.tx.qtyKg < 0 ? 'giảm' : 'tăng'} tồn bồn ${t.code} ${fmt.kg(Math.abs(r.tx.qtyKg))} (${fmt.kg(r.chk.row.before)} → ${fmt.kg(r.chk.row.after)}).`,
         }[type];
         toast('good', msg);
         alertToast(t.id);
@@ -569,9 +628,27 @@
           <div class="help" id="t-kind-help">Lỏng, bột, tote hay phuy — hiện trên thẻ bồn, lọc được ở Màn hình giám sát.</div>
         </div>
       </div>
-      <div class="field">
-        <label for="t-shape">Hình dạng bồn</label>
-        <select id="t-shape" name="shape">${Object.entries(C.SHAPES).map(([k, v]) => html`<option value="${k}" ${k === shape0 ? 'selected' : ''}>${v.label}</option>`)}</select>
+      <fieldset class="pick-field" aria-describedby="t-model-help">
+        <legend>Hình dạng bồn</legend>
+        <div class="model-pick">
+          ${Object.entries(C.TANK_MODELS).map(([k, v]) => html`
+            <label class="mp-opt"><input type="radio" name="model1" value="${k}" ${models[0] === k ? 'checked' : ''}>
+              <span class="mp-card"><img src="assets/tanks/${v.img}" alt="" width="64" height="64" decoding="async"><span class="mp-name">${v.label}</span><span class="mp-m3">${fmt.n(v.m3, 1)} m³</span></span></label>`)}
+          <label class="mp-opt"><input type="radio" name="model1" value="" ${models[0] ? '' : 'checked'}>
+            <span class="mp-card mp-other"><span class="mp-ic">${icon('grid')}</span><span class="mp-name">Khác</span><span class="mp-m3">tự nhập</span></span></label>
+        </div>
+        <div class="help" id="t-model-help">Bấm hình để chọn: hình hiện trên Màn hình giám sát và thể tích bồn tự điền theo loại (sửa được trong bảng bên dưới).
+          “Khác”: bồn không có hình — chọn hình dạng và nhập kích thước.</div>
+      </fieldset>
+      <div class="form-grid">
+        <div class="field" data-slot="shape-field">
+          <label for="t-shape">Hình dạng (bồn “Khác”)</label>
+          <select id="t-shape" name="shape">${Object.entries(C.SHAPES).map(([k, v]) => html`<option value="${k}" ${k === shape0 ? 'selected' : ''}>${v.label}</option>`)}</select>
+        </div>
+        <div class="field" data-slot="model2-field">
+          <label for="t-model2">Bồn thứ hai đặt cạnh (nếu mã này gồm 2 bồn)</label>
+          <select id="t-model2" name="model2">${modelOptions(models[1], 'Không có')}</select>
+        </div>
       </div>
       <div class="tank-dims">
         <div class="tank-dims-in">
@@ -602,20 +679,6 @@
         <div class="geo-prev" data-slot="geo-prev"></div>
       </div>
       ${alertFields(base.alert, 't')}
-      <details class="more-box">
-        <summary>Hình bồn trên màn hình giám sát <span class="muted" data-slot="model-sum">${models.length ? `· ${C.tankModelText(base)}` : '· vẽ theo hình dạng'}</span></summary>
-        <div class="model-row">
-          <div class="field">
-            <label for="t-model1">Loại bồn</label>
-            <select id="t-model1" name="model1">${modelOptions(models[0], 'Chưa chọn (vẽ theo hình dạng)')}</select>
-          </div>
-          <div class="field">
-            <label for="t-model2">Bồn thứ hai (nếu mã này gồm 2 bồn)</label>
-            <select id="t-model2" name="model2" ${models[0] ? '' : 'disabled'}>${modelOptions(models[1], 'Không có')}</select>
-          </div>
-          <div class="model-prev" data-slot="model-prev"></div>
-        </div>
-      </details>
       ${t && txCount ? html`<div class="callout tone-info">${icon('info')}<div>Bồn đã có ${fmt.n(txCount, 0)} giao dịch. Đổi kích thước không đổi tồn (kg) đã ghi, chỉ đổi cách quy ra chiều cao và % dung tích.</div></div>` : ''}`;
 
     let form;
@@ -712,17 +775,19 @@
       onMount: (dlg, f) => {
         form = f;
         const update = KN.ui.debounce(() => refresh(false), 120);
-        // Loại bồn: chưa chọn bồn thứ nhất thì không chọn được bồn thứ hai; hình nhỏ xem trước bên cạnh
+        // Hình bồn: chọn hình → bồn trụ đứng (ô hình dạng ẩn), chọn "Khác" → hiện ô hình dạng; bồn thứ hai chỉ chọn
+        // được khi đã chọn hình bồn thứ nhất. Hình xem trước (bên phải bảng kích thước) vẽ theo hình đã chọn.
         const drawModel = () => {
           const F = E();
-          F.model2.disabled = !F.model1.value;
-          if (!F.model1.value) F.model2.value = '';
-          const ms = curModels();
-          slot('model-prev').innerHTML = ms.length
-            ? KN.charts.tankSvg({ tank: { code: F.code.value.trim(), models: ms }, hasData: false, status: 'nodata' }, { w: 72, h: 72 })
-            : '';
-          slot('model-sum').textContent = ms.length ? `· ${C.tankModelText({ models: ms })}` : '· vẽ theo hình dạng';
+          const has = !!F.model1.value;
+          slot('shape-field').hidden = has && F.shape.value === 'vcyl';
+          slot('model2-field').hidden = !has;
+          F.model2.disabled = !has;
+          if (!has) F.model2.value = '';
         };
+        // Thể tích ban đầu của bồn đang sửa: chọn lại đúng hình cũ thì trả lại số cũ (VD bồn 101 loại 2m3 nhưng V = 2,1 m³)
+        const firstModel = models[0] || '';
+        const firstV = E().vcylV.value;
         drawModel();
         refresh(false);
         form.addEventListener('input', (e) => {
@@ -737,8 +802,21 @@
           if (n === 'group') { groupTouched = true; autoKind(); }
           if (n === 'kind') kindTouched = true;
           if (n === 'alertOn') syncAlert(form);
-          if (n === 'model1' || n === 'model2') { drawModel(); autoKind(); }
+          if (n === 'model1') {
+            const F = E();
+            const k = F.model1.value;
+            if (k) {
+              F.shape.value = 'vcyl';
+              F.vcylV.value = k === firstModel && firstV ? firstV : fnum(C.TANK_MODELS[k].m3);
+            }
+            drawModel();
+            autoKind();
+            refresh(false);
+            return;
+          }
+          if (n === 'model2') { drawModel(); autoKind(); }
           if (n === 'shape') {
+            drawModel();
             refresh(false);
             const first = E()[DIM_INPUTS[e.target.value][0]];
             if (first && !first.value) first.focus();
@@ -810,16 +888,26 @@
   function baremRows(geo, step, dens) {
     return C.barem(geo, step).map((r) => [r.h, r.v, r.pct, r.perMm, r.v * dens]);
   }
-  function exportBarem(title, geo, step, dens, filename) {
-    KN.ui.exportXlsx(filename, [{
+  /** Excel: đúng các cột của bảng barem trong hộp thoại. t: bồn (tên trên phần đầu báo cáo). */
+  function exportBarem(t, geo, step, dens, filename) {
+    KN.ui.exportXlsx(filename, {
+      title: `Bảng barem bồn ${t.code}`,
+      subtitle: 'Chiều cao chất lỏng → thể tích, khối lượng',
+      meta: [
+        ['Bồn', tankName(t)],
+        ['Dung tích bồn', `${fmt.L(geo.capacityL)} (${fmt.n(geo.capacityL / 1000, 3)} m³)`],
+        ['Bước chiều cao', `${step} mm`],
+        ['Tỉ trọng', `${fmt.n(dens, 3)} kg/L`],
+        ['Cách tính', t.shape === 'table' ? 'Nội suy tuyến tính từ barem đã nhập' : 'Công thức hình học của bồn'],
+      ],
+    }, [{
       name: 'Barem',
-      title,
-      note: `Dung tích ${fmt.L(geo.capacityL)} · bước ${step} mm · tỉ trọng ${fmt.n(dens, 3)} · lập ngày ${fmt.dt(Date.now())}`,
+      section: 'Barem',
       columns: [
         { header: 'Chiều cao (mm)', type: 'number', decimals: 0, width: 14 },
         { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 14 },
         { header: '% dung tích', type: 'number', decimals: 1, width: 12 },
-        { header: 'L / mm tại mức', type: 'number', decimals: 3, width: 15 },
+        { header: 'L / mm', type: 'number', decimals: 3, width: 12 },
         { header: 'Khối lượng (kg)', type: 'number', decimals: 1, width: 16 },
       ],
       rows: baremRows(geo, step, dens),
@@ -856,11 +944,78 @@
           form.querySelector('[data-slot="tbl"]').innerHTML = table();
         });
         form.querySelector('[data-act="xlsx"]').addEventListener('click', () =>
-          exportBarem(`BAREM BỒN ${tankName(t)}`, geo, step, dens, `Barem_${t.code}_${KN.ui.stamp()}.xlsx`)
+          exportBarem(t, geo, step, dens, `Barem_${t.code}_${KN.ui.stamp()}.xlsx`)
         );
       },
     });
   }
 
-  KN.forms = { openTx, openTank, openBarem, exportBarem, baremRows, fnum };
+  /* ------------------------------------------------------------------ *
+   *  Ngưỡng cảnh báo của một bồn (nút gạt ở cột "Cảnh báo" của bảng Bồn chứa)
+   * ------------------------------------------------------------------ */
+  /** Cảnh báo của bồn đang bật? */
+  const alertIsOn = (t) => alertNorm(t && t.alert).on;
+  /**
+   * Hộp thoại đặt ngưỡng cảnh báo cho một bồn. opts.on: mở với nút gạt đã bật (bấm bật ở bảng — bấm Hủy thì bồn vẫn tắt).
+   * Trả về Promise<boolean>: true nếu đã lưu.
+   */
+  function openAlert(tankId, opts = {}) {
+    const store = st();
+    const t = store.tank(tankId);
+    if (!t) return Promise.resolve(false);
+    const start = opts.on ? { ...alertNorm(t.alert), on: true } : alertNorm(t.alert);
+    return new Promise((resolve) => {
+      let saved = false;
+      modal({
+        title: `Cảnh báo bồn ${tankName(t)}`,
+        size: 'sm',
+        body: html`${alertFields(start, 'ta')}
+          <p class="help">Bồn chạm ngưỡng thì hiện “Dưới ngưỡng” / “Gần hết” ở Tổng quan, Bồn chứa và Màn hình giám sát. Tắt nút gạt: không báo hai mức này.</p>`,
+        footer: html`<button type="button" class="btn" data-close>Hủy</button><button type="submit" class="btn btn-primary">${icon('bell')}Lưu cảnh báo</button>`,
+        onMount: (dlg, f) => {
+          f.addEventListener('change', (e) => { if (e.target.name === 'alertOn') syncAlert(f); });
+          if (start.on) f.elements.alertKg.setAttribute('autofocus', '');
+        },
+        onSubmit: async (f, dlg) => {
+          const al = readAlert(f);
+          f.querySelector('[data-err="alertKg"]').textContent = al.error || '';
+          f.elements.alertKg.setAttribute('aria-invalid', al.error ? 'true' : 'false');
+          if (al.error) { f.elements.alertKg.focus(); return; }
+          const cur = store.tank(tankId);
+          if (!cur) { dlg.close(); return; }
+          if (!alertSame(al.value, cur.alert)) {
+            try {
+              await store.saveTank({ ...cur, alert: al.value });
+            } catch (e) {
+              toast('critical', e.message);
+              return;
+            }
+          }
+          saved = true;
+          toast('good', al.value.on ? `Đã bật cảnh báo bồn ${cur.code}: ${KN.ui.alertText(al.value).toLowerCase()}.` : `Đã tắt cảnh báo bồn ${cur.code}.`);
+          alertToast(tankId);
+          dlg.close();
+        },
+        onClose: () => resolve(saved),
+      });
+    });
+  }
+  /** Tắt cảnh báo của một bồn ngay (giữ số ngưỡng để lần bật sau điền sẵn). Trả về true nếu đã lưu. */
+  async function alertOff(tankId) {
+    const store = st();
+    const t = store.tank(tankId);
+    if (!t) return false;
+    const cur = alertNorm(t.alert);
+    if (!cur.on) return true;
+    try {
+      await store.saveTank({ ...t, alert: { ...cur, on: false } });
+    } catch (e) {
+      toast('critical', e.message);
+      return false;
+    }
+    toast('good', `Đã tắt cảnh báo bồn ${t.code}.`);
+    return true;
+  }
+
+  KN.forms = { openTx, openTank, openBarem, exportBarem, baremRows, fnum, openAlert, alertOff, alertIsOn };
 })();

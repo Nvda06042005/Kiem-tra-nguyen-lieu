@@ -106,31 +106,43 @@
         (ghi tồn đầu) và phần chênh lệch khi đo lại so với sổ.</p>`;
   }
 
+  /** Excel: đúng các cột của bảng Tổng quan, các ô chỉ số ở phần đầu, dòng tổng như chân bảng. */
   function exportOverview(D) {
-    KN.ui.exportXlsx(`Tong_quan_${D.from}_${D.to}.xlsx`, [{
-      name: 'Tổng quan',
-      title: `TỔNG QUAN TỒN KHO TỪ ${fmt.dayKey(D.from)} ĐẾN ${fmt.dayKey(D.to)}`,
-      note: `${KN.store.settings.plantName || ''} · đơn vị kg · lập ngày ${fmt.dt(Date.now())}`.replace(/^ · /, ''),
-      columns: [
-        { header: 'Mã bồn', width: 10, type: 'text' },
-        { header: 'Tên gọi', width: 9, type: 'text' },
-        { header: 'Nhóm giám sát', width: 20, type: 'text' },
-        { header: 'Tồn đầu kỳ (kg)', width: 14, type: 'number', decimals: 1 },
-        { header: 'Nạp (kg)', width: 12, type: 'number', decimals: 1 },
-        { header: 'Số lần nạp', width: 10, type: 'number', decimals: 0 },
-        { header: 'Xuất (kg)', width: 12, type: 'number', decimals: 1 },
-        { header: 'Số phiếu xuất', width: 11, type: 'number', decimals: 0 },
-        { header: 'Điều chỉnh (kg)', width: 13, type: 'number', decimals: 1 },
-        { header: 'Đo mức ± (kg)', width: 13, type: 'number', decimals: 1 },
-        { header: 'Tồn cuối kỳ (kg)', width: 14, type: 'number', decimals: 1 },
-        { header: 'Mức cuối kỳ (%)', width: 12, type: 'number', decimals: 1 },
+    const known = D.rows.filter((r) => r.known);
+    const sum = (fn) => known.reduce((a, r) => a + fn(r), 0);
+    const range = `${fmt.dayKey(D.from)} – ${fmt.dayKey(D.to)}`;
+    KN.ui.exportXlsx(`Tong_quan_${D.from}_${D.to}.xlsx`, {
+      title: 'Báo cáo tồn kho theo kỳ',
+      subtitle: `Từ ngày ${fmt.dayKey(D.from)} đến ngày ${fmt.dayKey(D.to)}`,
+      meta: [
+        ['Kỳ báo cáo', `${range} (${D.days} ngày)`],
+        ['Tổng tồn cuối kỳ', `${fmt.kg(sum((r) => r.s.close), 0)} · ${known.length}/${D.rows.length} bồn có số liệu`],
+        ['Tiêu thụ trong kỳ', `${fmt.kg(sum((r) => r.s.usage), 0)} · ${fmt.n(sum((r) => r.s.usageCount), 0)} phiếu xuất dùng`],
+        ['Nạp trong kỳ', `${fmt.kg(sum((r) => r.s.refill), 0)} · ${fmt.n(sum((r) => r.s.refillCount), 0)} lần nạp`],
       ],
-      rows: D.rows.map((r) => [
-        r.t.code, C.tankLabel(r.t), C.TANK_GROUPS[C.tankGroup(r.t)].label,
-        r.known ? r.s.open : null, r.known ? r.s.refill : null, r.known ? r.s.refillCount : null,
-        r.known ? r.s.usage : null, r.known ? r.s.usageCount : null, r.known ? r.s.adj : null, r.known ? r.meas : null,
-        r.known ? r.s.close : null, r.pct,
-      ]),
+    }, [{
+      name: 'Tổng quan',
+      section: 'Tồn kho từng bồn (kg)',
+      note: 'Đơn vị kg. Tồn cuối kỳ = tồn đầu kỳ + nạp − xuất ± điều chỉnh ± đo mức. Cột “Đo mức ±”: lần đo đầu tiên của bồn (ghi tồn đầu) và phần chênh lệch khi đo lại so với sổ.',
+      columns: [
+        { header: 'Bồn', width: 11, type: 'text' },
+        { header: 'Tồn đầu kỳ', width: 13, type: 'number', decimals: 1 },
+        { header: 'Nạp', width: 12, type: 'number', decimals: 1 },
+        { header: 'Xuất', width: 12, type: 'number', decimals: 1 },
+        { header: 'Điều chỉnh', width: 12, type: 'number', decimals: 1, signed: true },
+        { header: 'Đo mức ±', width: 12, type: 'number', decimals: 1, signed: true },
+        { header: 'Tồn cuối kỳ', width: 13, type: 'number', decimals: 1 },
+        { header: 'Mức cuối kỳ', width: 11, type: 'number', decimals: 1, pct: true },
+      ],
+      rows: D.rows.map((r) => {
+        const name = [r.t.code, C.tankLabel(r.t)].filter(Boolean).join(' ');
+        return r.known
+          ? [name, r.s.open, r.s.refill, r.s.usage, r.s.adj, r.meas, r.s.close, r.pct]
+          : [name, { span: `Chưa có số liệu đến ngày ${fmt.dayKey(D.to)}` }];
+      }),
+      totals: [`Tổng ${known.length} bồn`, sum((r) => r.s.open), sum((r) => r.s.refill), sum((r) => r.s.usage), sum((r) => r.s.adj),
+        sum((r) => r.meas), sum((r) => r.s.close), null],
+      empty: 'Chưa có bồn nào.',
     }]);
   }
 

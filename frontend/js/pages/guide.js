@@ -48,12 +48,12 @@
             <section class="card" id="g-flow">
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
-                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng</em> (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) và kích thước theo mét giống bảng đo mức — bồn trụ đứng nhập thể tích bồn V (m³) và đường kính (m). Mục thu gọn “Hình bồn trên màn hình giám sát” để chọn hình bồn của xưởng; thể tích và % luôn tính theo kích thước hoặc barem.</li>
+                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng bồn</em> — bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy): thể tích bồn V tự điền theo loại (sửa được), chỉ cần nhập đường kính (m); bồn không có hình chọn “Khác” rồi chọn hình dạng (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) và nhập kích thước theo mét giống bảng đo mức. Thể tích và % luôn tính theo kích thước hoặc barem.</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống bề mặt trong bồn) và <em>tỉ trọng</em> (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
-                <li><strong>Khi cần sửa tồn sổ sách mà không đo lại → “Điều chỉnh”</strong> (nút trên thanh trên cùng, cạnh Nạp, Xuất dùng, Đo mức; ví dụ chuyển bồn, hư hỏng, lấy mẫu): nhập lượng tăng (+) hoặc giảm (−) theo kg, tấn hoặc lít.</li>
+                <li><strong>Khi cần sửa tồn sổ sách mà không đo lại → “Điều chỉnh”</strong> (nút trên thanh trên cùng, cạnh Nạp, Xuất dùng, Đo mức; ví dụ chuyển bồn, hư hỏng, lấy mẫu): chọn <strong>Tăng tồn</strong> (trong bồn thực tế nhiều hơn số trên phần mềm) hoặc <strong>Giảm tồn</strong> (ít hơn), rồi nhập lượng theo kg, tấn hoặc lít. Nhật ký ghi rõ “Điều chỉnh tăng” / “Điều chỉnh giảm”.</li>
                 <li><strong>Theo dõi</strong> Tổng quan (chọn kỳ, xem lại nhiều năm), Màn hình giám sát (giám sát tổng, rồi lọc theo nhóm hoặc loại), Tiêu thụ theo ngày và Lịch sử nạp (bấm chọn bồn, rồi chọn ngày trên lịch), Nhật ký; xuất Excel khi cần báo cáo. Mọi ngày giờ theo giờ Việt Nam. Máy chủ tự sao lưu dữ liệu mỗi ngày.</li>
               </ol>
             </section>
@@ -142,7 +142,7 @@
 
             <section class="card" id="g-alert">
               <h2>6. Đặt ngưỡng cảnh báo</h2>
-              <p>Mỗi bồn có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> trong phiếu <em>Đo mức</em> (và trong Sửa cấu hình bồn). Ngưỡng lưu theo bồn trên máy chủ, mọi máy cùng thấy.</p>
+              <p>Mỗi bồn có nút gạt cảnh báo ở cột <strong>Cảnh báo</strong> của bảng <em>Bồn chứa</em> (gạt bật → hộp thoại đặt ngưỡng; gạt tắt → tắt ngay; bấm số ngưỡng dưới nút gạt để sửa), trong phiếu <em>Đo mức</em> và trong Sửa cấu hình bồn. Ngưỡng lưu theo bồn trên máy chủ, mọi máy cùng thấy.</p>
               <ul>
                 <li><strong>Gạt bật</strong>: nhập “Báo khi tồn trong bồn còn dưới …” theo <strong>kg</strong> hoặc <strong>tấn</strong> (để trống nếu không cần). Ngoài ra bồn còn từ <strong>5%</strong> thể tích trở xuống thì luôn báo “Gần hết”.</li>
                 <li><strong>Gạt tắt</strong>: không báo “Dưới ngưỡng” và “Gần hết”; vẫn báo “Hết” và “Vượt mức nạp”.</li>
@@ -195,8 +195,8 @@
                 <li>Cả xưởng dùng chung một tài khoản đăng nhập, không cần tạo tài khoản riêng cho nhân viên; máy chủ vẫn ghi nhật ký mọi lần thêm/sửa/xóa.</li>
                 <li>Mất mạng hoặc máy chủ đang khởi động thì trang báo và tự kết nối lại; trong lúc đó chưa ghi được — không có bản lưu tạm trên máy để tránh lệch số liệu giữa các máy.</li>
                 <li>Mọi lần thêm/sửa/xóa đều được ghi nhật ký trên máy chủ: lỡ xóa nhầm vẫn đưa được dữ liệu về như trước.</li>
-                <li><strong>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</strong> và giữ bản sao lưu 30 ngày gần nhất — không cần tải file sao lưu thủ công.</li>
-                <li>Mọi bảng đều xuất được Excel (.xlsx) để báo cáo.</li>
+                <li><strong>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</strong> và giữ bản sao lưu trong 1 năm (365 ngày gần nhất) — khôi phục được về dữ liệu của bất kỳ ngày nào trong năm qua, không cần tải file sao lưu thủ công.</li>
+                <li>Mọi nút <strong>Xuất Excel</strong> tạo cùng một mẫu báo cáo: logo và tên KovaNanoPro, phần đầu văn bản (đơn vị, Quốc hiệu – Tiêu ngữ, ngày lập), tên báo cáo, các dòng tóm tắt, bảng có STT với đúng các cột như trên web, dòng tổng và chỗ ký; in vừa khổ A4 ngang, dòng tiêu đề bảng lặp lại ở mỗi trang.</li>
               </ul>
             </section>
 

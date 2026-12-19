@@ -23,9 +23,11 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày và theo kỳ (`periodSummary`), nhóm giám sát (`tankGroup`), loại bồn (`tankKind`), ngưỡng cảnh báo (`alertOf`), ngày giờ theo giờ Việt Nam (`vnParts`, `vnMs`, `localKey`) — chạy trên trình duyệt. |
 | `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: ánh sơn chạy khoảng 2,6 giây khi mở trang và một lúc khi rê chuột qua thanh trên, rồi chậm dần và đứng yên (không vẽ khung hình nào khi đứng yên). Không có WebGL2 thì không hiện; máy vẽ bằng CPU hoặc bật giảm chuyển động thì luôn đứng yên. |
 | `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. Vạch ngưỡng: mức nạp tối đa, "Báo dưới …" (khi bật cảnh báo theo kg / tấn) và "Gần hết 5%". |
-| `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20 m³, tote, phuy. Loại bồn lưu ở trường `models` (danh sách, tối đa 2 bồn cho một mã) trong cột `extra` của `kovanano_tanks`, không cần cột mới; chỉ để hiển thị, thể tích vẫn tính theo kích thước hoặc barem. |
+| `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20 m³, tote, phuy. Loại bồn lưu ở trường `models` (danh sách, tối đa 2 bồn cho một mã) trong cột `extra` của `kovanano_tanks`, không cần cột mới; tên hiện trên trang đúng như mã trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy — `TANK_MODELS` trong `calc.js`, kèm thể tích `m3` và tên file hình). Thể tích vẫn tính theo kích thước hoặc barem; chọn hình ở form bồn chỉ điền sẵn V. |
+| `frontend/assets/report-logo.png` | Logo KOVA + chữ KovaNanoPro (PNG 560×112, nền trong) đặt ở góc trên mọi file Excel báo cáo. |
 | `frontend/js/pages/` | Từng trang: Tổng quan (chọn kỳ từ ngày – đến ngày; tổng tồn, đã dùng, đã nạp; bảng mọi bồn), Giám sát (mở ra là Giám sát tổng, lọc theo nhóm chất lỏng / chất rắn / pasti và theo loại lỏng / bột / tote / phuy), Bồn (lọc từng cột như Excel), Lịch sử nạp và Tiêu thụ (chọn bồn trước bằng hàng nút, `#/refills?tank=…`, `#/consumption?tank=…`), Nhật ký (bấm tên cột để sắp xếp), Hướng dẫn (menu "Trợ giúp"), Tài khoản, Cài đặt. Trang Nguyên liệu và trang Tính bồn đã bỏ (xưởng không theo dõi tên nguyên liệu; bảng `kovanano_materials` chỉ giữ dữ liệu cũ; tính khối lượng dùng phiếu Đo mức). Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
-| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), kèm nút gạt đặt ngưỡng cảnh báo. Thêm / sửa bồn: mã bồn, nhóm giám sát, loại (lỏng / bột / tote / phuy), hình dạng, kích thước dạng bảng như Đo mức (trụ đứng: V m³ và đường kính m), ngưỡng cảnh báo; hình bồn trên màn hình giám sát nằm trong mục thu gọn. |
+| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), kèm nút gạt đặt ngưỡng cảnh báo. Thêm / sửa bồn: mã bồn, nhóm giám sát, loại (lỏng / bột / tote / phuy), hình dạng, “Hình dạng bồn” chọn bằng hình (2m3 … Phuy → tự điền thể tích V theo loại, sửa được; “Khác” → chọn hình dạng và nhập kích thước), kích thước dạng bảng như Đo mức (trụ đứng: V m³ và đường kính m), ngưỡng cảnh báo. Phiếu Điều chỉnh: chọn *Tăng tồn* / *Giảm tồn* (bắt buộc, gõ dấu − trước số cũng tự chọn Giảm), ô số lượng luôn dương; lưu `qty_kg` có dấu như trước. `openAlert` / `alertOff`: hộp thoại ngưỡng cảnh báo và tắt nhanh cho nút gạt ở cột “Cảnh báo” của bảng Bồn chứa. |
+| `frontend/js/xlsx.js` | Ghi file .xlsx không cần thư viện (ZIP lưu không nén + Office Open XML). Mọi nút “Xuất Excel” gọi `KN.ui.exportXlsx(tên file, phần đầu, sheet)` → **báo cáo chuẩn**: logo + dòng nhận diện, phần đầu văn bản (đơn vị bên trái; Quốc hiệu – Tiêu ngữ – ngày lập bên phải), TÊN BÁO CÁO, các dòng “nhãn: giá trị”, “I. TÊN PHẦN”, bảng có cột STT (cùng các cột, bộ lọc và thứ tự như bảng trên web), dòng tổng, chỗ ký; A4 ngang vừa một trang chiều ngang, lặp dòng tiêu đề bảng khi in, chân trang “Báo cáo xuất từ KovaNanoPro · ngày giờ | Trang x/y”. Số giữ dạng số (định dạng #,##0.0; cột có dấu +/−; cột %), ngày giờ là ngày giờ Excel theo giờ Việt Nam. |
 | `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `backup` (sao lưu tự động mỗi ngày), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
 | `render.yaml` | Cấu hình dịch vụ API trên Render (Blueprint). |
@@ -109,8 +111,11 @@ Cả ba lưu trong cột `extra` (JSON) của `kovanano_tanks`, không cần c�
 ## Sao lưu tự động
 
 - Máy chủ (`backend/src/backup/`) kiểm tra 30 giây sau khi khởi động và mỗi giờ: hôm nay (giờ Việt Nam) chưa có bản sao lưu
-  thì chụp toàn bộ dữ liệu kho (như `GET /api/data`), nén gzip, lưu vào bảng `kovanano_backups` — mỗi ngày một bản, giữ 30
-  bản gần nhất (`BACKUP_KEEP`). Không ai phải bấm sao lưu; giao diện không còn nhắc tải file sao lưu.
+  thì chụp toàn bộ dữ liệu kho (như `GET /api/data`), nén gzip, lưu vào bảng `kovanano_backups` — mỗi ngày một bản, giữ 365
+  bản gần nhất (`BACKUP_KEEP`, khoảng 1 năm). Không ai phải bấm sao lưu; giao diện không còn nhắc tải file sao lưu.
+- Giới hạn dung lượng: tổng các bản sao lưu (đã nén) vượt `BACKUP_MAX_MB` (mặc định 250 MB) thì bỏ bớt bản cũ nhất, luôn giữ
+  ít nhất `BACKUP_MIN_KEEP` (30) bản gần nhất — để cơ sở dữ liệu không vượt giới hạn 500 MB của gói Supabase miễn phí.
+  Trang `#/settings` hiện số bản, ngày cũ nhất và dung lượng đang dùng; gần chạm giới hạn thì nhắc tải file các bản cũ về máy.
 - Render gói miễn phí cho máy chủ ngủ khi không ai dùng, nên bản của một ngày được chụp lúc máy chủ chạy lần đầu trong ngày
   (tức dữ liệu cuối ngày làm việc trước). Ngày không ai mở trang thì dữ liệu cũng không đổi.
 - Ghi bản sao lưu không ghi nhật ký kho: các máy đang mở trang không phải tải lại, `kovanano_rollback_to` không đụng tới.
@@ -152,7 +157,7 @@ ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký). Máy chủ vẫn
 | `kovanano_tx` | Sổ giao dịch: nạp, xuất dùng, đo mức, điều chỉnh (người tạo ghi ở `created_by`). |
 | `kovanano_settings` | Thông số tính toán dùng chung (một dòng). |
 | `kovanano_audit` | Nhật ký mọi lần thêm/sửa/xóa: bản trước, bản sau, người thực hiện, thời điểm. |
-| `kovanano_backups` | Sao lưu tự động mỗi ngày (JSON nén gzip, giữ 30 bản). Không gắn trigger nhật ký. |
+| `kovanano_backups` | Sao lưu tự động mỗi ngày (JSON nén gzip, giữ 365 bản ≈ 1 năm, tối đa 250 MB). Không gắn trigger nhật ký. |
 | `kovanano_tank_stock` | View tồn kho hiện tại theo bồn (để xem nhanh trong SQL Editor). |
 | `kovanano_rollback_to(thời điểm)` | Quay dữ liệu kho về đúng một thời điểm trước (lần quay cũng được ghi nhật ký). |
 | `kovanano_schema_migrations` | Các file migration đã chạy (tên + mã kiểm tra nội dung). |

@@ -15,7 +15,11 @@ test('loại bồn: chỉ giữ mã hợp lệ, tối đa 2 bồn; tên hiển t
   assert.deepEqual(C.tankModels({ models: 'tote' }), []);
   assert.deepEqual(C.tankModels({}), []);
   assert.deepEqual(C.tankModels(null), []);
-  assert.equal(C.tankModelText({ models: ['6m3', '20m3'] }), 'Bồn 6 m³ + Bồn 20 m³');
+  assert.equal(C.tankModelText({ models: ['6m3', '20m3'] }), '6m3 + 20m3');
+  // tên như mã trong cơ sở dữ liệu; thể tích danh định để tự điền thể tích bồn
+  assert.deepEqual(Object.keys(C.TANK_MODELS), ['2m3', '6m3', '7m3', '14m3', '20m3', 'tote', 'phuy']);
+  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.m3), [2, 6, 7, 14, 20, 1, 0.2]);
+  assert.equal(C.tankModelText({ models: ['tote'] }), 'Tote');
   assert.equal(C.tankModelText({ models: ['phuy'] }), 'Phuy');
   assert.equal(C.tankModelText({}), '');
 });
