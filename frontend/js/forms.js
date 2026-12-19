@@ -609,7 +609,8 @@
     const models = C.tankModels(base);
     const txCount = t ? store.txOfTank(t.id).length : 0;
     const dens = t ? store.densityOf(t) : 1;
-    // Chỉ điền sẵn kích thước của hình dạng đang dùng (bồn mới: để trống, nhập như bảng đo)
+    // Không có ô chọn hình dạng: bồn mới là trụ đứng (V, đường kính như bảng đo); bồn đã có hình dạng khác từ trước giữ
+    // nguyên hình dạng đó (ô ẩn "shape"). Chỉ điền sẵn kích thước của hình dạng đang dùng (bồn mới: để trống).
     const pre = (shape, mm) => (t && shape0 === shape ? toM(mm) : '');
     const body = html`
       <div class="form-grid three">
@@ -638,14 +639,11 @@
             <span class="mp-card mp-other"><span class="mp-ic">${icon('grid')}</span><span class="mp-name">Khác</span><span class="mp-m3">tự nhập</span></span></label>
         </div>
         <div class="help" id="t-model-help">Bấm hình để chọn: hình hiện trên Màn hình giám sát và thể tích bồn tự điền theo loại (sửa được trong bảng bên dưới).
-          “Khác”: bồn không có hình — chọn hình dạng và nhập kích thước.</div>
+          “Khác”: bồn không có hình — nhập kích thước trong bảng bên dưới.</div>
       </fieldset>
-      <div class="form-grid">
-        <div class="field" data-slot="shape-field">
-          <label for="t-shape">Hình dạng (bồn “Khác”)</label>
-          <select id="t-shape" name="shape">${Object.entries(C.SHAPES).map(([k, v]) => html`<option value="${k}" ${k === shape0 ? 'selected' : ''}>${v.label}</option>`)}</select>
-        </div>
-        <div class="field" data-slot="model2-field">
+      <input type="hidden" name="shape" value="${shape0}">
+      <div class="form-grid" data-slot="model2-field">
+        <div class="field">
           <label for="t-model2">Bồn thứ hai đặt cạnh (nếu mã này gồm 2 bồn)</label>
           <select id="t-model2" name="model2">${modelOptions(models[1], 'Không có')}</select>
         </div>
@@ -775,12 +773,11 @@
       onMount: (dlg, f) => {
         form = f;
         const update = KN.ui.debounce(() => refresh(false), 120);
-        // Hình bồn: chọn hình → bồn trụ đứng (ô hình dạng ẩn), chọn "Khác" → hiện ô hình dạng; bồn thứ hai chỉ chọn
+        // Hình bồn: chọn hình → bồn trụ đứng; "Khác" → giữ hình dạng của bồn (bồn mới: trụ đứng). Bồn thứ hai chỉ chọn
         // được khi đã chọn hình bồn thứ nhất. Hình xem trước (bên phải bảng kích thước) vẽ theo hình đã chọn.
         const drawModel = () => {
           const F = E();
           const has = !!F.model1.value;
-          slot('shape-field').hidden = has && F.shape.value === 'vcyl';
           slot('model2-field').hidden = !has;
           F.model2.disabled = !has;
           if (!has) F.model2.value = '';
@@ -808,20 +805,13 @@
             if (k) {
               F.shape.value = 'vcyl';
               F.vcylV.value = k === firstModel && firstV ? firstV : fnum(C.TANK_MODELS[k].m3);
-            }
+            } else F.shape.value = shape0;
             drawModel();
             autoKind();
             refresh(false);
             return;
           }
           if (n === 'model2') { drawModel(); autoKind(); }
-          if (n === 'shape') {
-            drawModel();
-            refresh(false);
-            const first = E()[DIM_INPUTS[e.target.value][0]];
-            if (first && !first.value) first.focus();
-            return;
-          }
           update();
         });
         form.addEventListener('click', async (e) => {

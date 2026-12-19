@@ -11,7 +11,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
 - **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
 - **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
-- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy), thể tích bồn tự điền theo loại (sửa được) — hoặc “Khác” (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem); lập barem của bồn ở trang chi tiết bồn.
+- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy), thể tích bồn tự điền theo loại (sửa được) — hoặc “Khác” cho bồn không có hình (nhập thể tích V và đường kính như bảng Đo mức); lập barem tham khảo của bồn ở trang chi tiết bồn.
 - **Điều chỉnh tồn**: chọn rõ *Tăng tồn* hoặc *Giảm tồn* rồi nhập lượng (kg / tấn / lít); nhật ký và Excel ghi “Điều chỉnh tăng” / “Điều chỉnh giảm”.
 - **Giờ Việt Nam**: mọi ngày giờ trên trang (đồng hồ, bảng, phiếu, Excel) theo giờ Việt Nam (UTC+7), dù máy đặt múi giờ nào.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
@@ -65,9 +65,9 @@ cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi AP
 Khi dùng thật:
 
 1. **Bồn chứa → Sửa cấu hình**: 34 bồn có sẵn (101–126, 205–208, 214, 215, 218, 219), đã gán loại bồn theo xưởng (113,
-   115, 122, 214, 215 chưa chọn: chọn ở mục **Hình bồn trên màn hình giám sát**); chọn hình dạng và nhập kích thước như
-   bảng Đo mức (trụ đứng: thể tích V m³, đường kính D m) hoặc dán barem kiểm định; đổi **Nhóm giám sát** nếu bồn không
-   thuộc nhóm mặc định; bật **Đặt ngưỡng cảnh báo** nếu cần báo sớm.
+   115, 122, 214, 215 chưa chọn: bấm hình ở mục **Hình dạng bồn**, hoặc “Khác”); nhập kích thước như bảng Đo mức (thể
+   tích V m³ — tự điền khi bấm hình, đường kính D m); đổi **Nhóm giám sát** nếu bồn không thuộc nhóm mặc định; bật
+   cảnh báo (nút gạt ở cột **Cảnh báo** của bảng Bồn chứa) nếu cần báo sớm.
 2. **Đo mức** từng bồn một lần để ghi tồn đầu kỳ.
 3. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất; **Điều chỉnh** khi cần sửa tồn sổ sách
    (chuyển bồn, hư hỏng, lấy mẫu…); **Đo mức** khi cần đối chiếu (nếu đo định kỳ thì nên cùng một giờ mỗi ngày). Bốn nút
@@ -95,7 +95,9 @@ Kích thước tính bằng mm, thể tích bằng lít (1 L = 1.000.000 mm³), 
 | Hộp chữ nhật / IBC | L·W·h |
 | Theo barem | Nội suy tuyến tính giữa hai dòng: V₁ + (V₂ − V₁)·(h − h₁)/(h₂ − h₁) |
 
-Quy đổi ngược thể tích → chiều cao: chia đôi (bisection) trên V(h), hoặc nội suy ngược trên barem. Khối lượng = V × tỉ trọng
+Form bồn chỉ nhập bồn trụ đứng (thể tích V, đường kính D — như bảng Đo mức); các công thức trụ nằm ngang, hộp, barem
+vẫn dùng cho bồn đã cấu hình theo các dạng đó từ trước. Quy đổi ngược thể tích → chiều cao: chia đôi (bisection) trên
+V(h), hoặc nội suy ngược trên barem. Khối lượng = V × tỉ trọng
 (tỉ trọng của lần đo mức gần nhất của bồn; chưa đo thì 1 kg/L).
 
 Sổ kho của mỗi bồn ghi theo sự kiện (nạp +, xuất −, điều chỉnh ±, đo mức = đặt tồn bằng số đo thực tế):

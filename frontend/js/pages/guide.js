@@ -48,7 +48,7 @@
             <section class="card" id="g-flow">
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
-                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng bồn</em> — bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy): thể tích bồn V tự điền theo loại (sửa được), chỉ cần nhập đường kính (m); bồn không có hình chọn “Khác” rồi chọn hình dạng (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) và nhập kích thước theo mét giống bảng đo mức. Thể tích và % luôn tính theo kích thước hoặc barem.</li>
+                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng bồn</em> — bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy): thể tích bồn V tự điền theo loại (sửa được), chỉ cần nhập đường kính (m); bồn không có hình chọn “Khác” rồi nhập thể tích V (m³) và đường kính (m) giống bảng đo mức. Thể tích và % luôn tính theo kích thước bồn.</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
@@ -185,7 +185,7 @@
             <section class="card" id="g-barem">
               <h2>10. Barem & kiểm định bồn</h2>
               <p>Barem (bảng dung tích, <em>strapping/calibration table</em>) cho biết thể tích tương ứng với từng chiều cao. Bồn thực tế có thể méo, nghiêng hoặc có ống/cánh khuấy bên trong nên barem do đơn vị kiểm định lập là chính xác nhất. Tiêu chuẩn quốc tế: API MPMS Chương 2, ISO 7507; tại Việt Nam có quy trình ĐLVN 130:2004 (bể trụ đứng) và ĐLVN 29-1:2004 (bể trụ nằm ngang).</p>
-              <p>Khi có barem: cấu hình bồn → hình dạng “Theo barem” → dán 2 cột chiều cao (mm) và thể tích (L) từ Excel. Khi chưa có: dùng công thức hình học và xuất barem tham khảo bằng nút “Barem” của bồn.</p>
+              <p>Hệ thống tính thể tích theo kích thước bồn trụ đứng (thể tích V và đường kính, như bảng đo mức của xưởng); nút “Barem” ở trang chi tiết bồn xuất bảng chiều cao → thể tích, khối lượng để tham khảo hoặc đối chiếu với barem kiểm định. Bồn đã cấu hình theo barem hoặc hình dạng khác từ trước vẫn tính theo cấu hình đó.</p>
             </section>
 
             <section class="card" id="g-data">
