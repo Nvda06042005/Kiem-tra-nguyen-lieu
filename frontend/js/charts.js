@@ -356,11 +356,7 @@
         });
         labels.push({ y: r1(yAt(last, v)), text, cls });
       };
-      if (marksOn) {
-        mk(t.maxFillPct || 95, `Tối đa ${fmt.n(t.maxFillPct || 95, 0)}%`, 'mark-max');
-        mk(t.lowPct || 20, `Thấp ${fmt.n(t.lowPct || 20, 0)}%`, 'mark-low');
-        if (t.critPct > 0) mk(t.critPct, `Rất thấp ${fmt.n(t.critPct, 0)}%`, 'mark-crit');
-      }
+      if (marksOn) markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
       if (m.hasData) labels.push({ y: r1(yAt(last, pct)), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
       marks += markLabels(labels, last.x + last.w, ox + fw + 14, Hh);
     }
@@ -372,6 +368,26 @@
     const defs = `<defs>${grad(id + 's', LIQ_SHADE, 1, 0)}</defs>`;
     const cls = `tank-svg tank-pic ${lg ? 'lg' : 'sm'}${m.hasData ? '' : ' is-empty'}`;
     return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${body}${marks}</svg>`);
+  }
+
+  /**
+   * Vạch mức trên hình bồn lớn: mức nạp tối đa, và khi bồn bật cảnh báo thì thêm vạch "Gần hết 5%" và vạch ngưỡng
+   * khối lượng (quy ra % theo tỉ trọng và dung tích bồn). Trả về [[%, nhãn, lớp CSS], …].
+   */
+  function markList(m) {
+    const t = m.tank || {};
+    const max = t.maxFillPct || 95;
+    const out = [[max, `Tối đa ${fmt.n(max, 0)}%`, 'mark-max']];
+    const al = m.alert !== undefined ? m.alert : C.alertOf(t);
+    if (!al) return out;
+    const capL = m.capL > 0 ? m.capL : m.geo && m.geo.valid ? m.geo.capacityL : 0;
+    if (al.kg > 0 && capL > 0) {
+      const p = (al.kg / (m.density > 0 ? m.density : 1) / capL) * 100;
+      const lim = al.unit === 't' ? `${fmt.n(al.kg / 1000, 3)} tấn` : fmt.kg(al.kg, 3);
+      if (p > C.NEAR_EMPTY_PCT + 1 && p < max - 1) out.push([p, `Báo dưới ${lim}`, 'mark-low']);
+    }
+    out.push([C.NEAR_EMPTY_PCT, `Gần hết ${C.NEAR_EMPTY_PCT}%`, 'mark-crit']);
+    return out;
   }
 
   function tankSvg(m, o = {}) {
@@ -527,11 +543,7 @@
         marks += `<line class="mark ${cls}" x1="${r1(inner.x0)}" x2="${r1(inner.x1)}" y1="${yy}" y2="${yy}"/>`;
         labels.push({ y: yy, text, cls });
       };
-      if (o.marks !== false && geoOk) {
-        mk(t.maxFillPct || 95, `Tối đa ${fmt.n(t.maxFillPct || 95, 0)}%`, 'mark-max');
-        mk(t.lowPct || 20, `Thấp ${fmt.n(t.lowPct || 20, 0)}%`, 'mark-low');
-        if (t.critPct > 0) mk(t.critPct, `Rất thấp ${fmt.n(t.critPct, 0)}%`, 'mark-crit');
-      }
+      if (o.marks !== false && geoOk) markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
       if (m.hasData) labels.push({ y: r1(yLevel != null ? yLevel : inner.base), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
       marks += markLabels(labels, inner.x1, ox + fw + 14, Hh);
     }
@@ -545,8 +557,8 @@
   }
 
   /**
-   * Thẻ bồn: số bồn + nhãn trạng thái, nguyên liệu, hình bồn, số liệu (% dung tích lớn, tồn kg, thể tích),
-   * số ngày đủ dùng và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
+   * Thẻ bồn: số bồn + nhãn trạng thái, tên gọi bồn pasti (P5, PC…), hình bồn, số liệu (% dung tích lớn, tồn kg,
+   * thể tích), ngưỡng cảnh báo đang bật và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
    * o: { size: 'md' | 'lg' }
    */
   function station(m, o = {}) {
@@ -559,11 +571,8 @@
     const m3 = (m.capL || 0) >= 1000;
     const volText = vol == null ? null : m3 ? fmt.fixed(vol / 1000, vol >= 100000 ? 1 : 2) : fmt.n(vol, 0);
     const kgText = m.hasData ? fmt.n(m.balanceKg, Math.abs(m.balanceKg) >= 100 ? 0 : 1) : null;
-    const warnDays = KN.store.settings.forecastWarnDays;
-    const finite = m.daysLeft != null && Number.isFinite(m.daysLeft);
-    const soon = finite && m.daysLeft <= warnDays;
-    const days = m.daysLeft == null ? 'Chưa đủ số liệu tiêu thụ' : finite ? 'Còn ' + fmt.days(m.daysLeft) : 'Không tiêu thụ';
-    const mat = m.material ? m.material.name : 'Chưa gán nguyên liệu';
+    const label = C.tankLabel(t);
+    const hit = m.status === 'low' || m.status === 'critical';
     // Mã bồn gồm 2 bồn: khung hình rộng hơn (thu lại khi thẻ hẹp để chừa chỗ cho số liệu)
     const wide = C.tankModels(t).length > 1;
     const figs = m.hasData
@@ -577,8 +586,8 @@
       <article class="station status-${m.status}${lg ? ' lg' : ''}">
         <header class="st-head">
           <div class="st-id">
-            <a class="st-code" href="${href}" aria-label="Bồn ${t.code}, ${mat}: xem chi tiết">${t.code}</a>
-            <div class="st-mat${m.material ? '' : ' is-none'}" title="${mat}">${mat}</div>
+            <a class="st-code" href="${href}" aria-label="Bồn ${t.code}${label ? ` (${label})` : ''}: xem chi tiết">${t.code}</a>
+            ${label ? html`<div class="st-mat">${label}</div>` : ''}
           </div>
           <span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>
         </header>
@@ -587,7 +596,7 @@
           ${figs}
         </div>
         <footer class="st-foot">
-          ${m.hasData ? html`<span class="st-days${soon ? ' is-soon' : ''}">${icon('clock')}<span>${days}</span></span>` : html`<span></span>`}
+          ${m.alert ? html`<span class="st-alert${hit ? ' is-hit' : ''}" title="${KN.ui.alertText(m.alert)}">${icon('bell')}<span>${KN.ui.alertText(m.alert)}</span></span>` : html`<span></span>`}
           ${m.status === 'over' ? '' : html`<button type="button" class="btn btn-sm" data-action="refill" data-tank="${t.id}" aria-label="Nạp liệu bồn ${t.code}">${icon('refill')}Nạp liệu</button>`}
         </footer>
       </article>`;

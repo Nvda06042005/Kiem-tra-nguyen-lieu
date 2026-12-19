@@ -292,6 +292,36 @@ test('loại bồn lưu trong cột extra: chọn 2 bồn, máy khác thấy đ�
   assert.ok(!('models' in srv.db.tanks.get('t118').extra));
 });
 
+test('ngưỡng cảnh báo và nhóm giám sát lưu trong cột extra: máy khác thấy đúng; báo dưới ngưỡng / gần hết 5%', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const C = require('../js/calc.js');
+  assert.equal(C.tankGroup(store.tank('t101')), 'liquid');
+  await store.saveTank({ ...store.tank('t114'), alert: { on: true, kg: '2000', unit: 't' }, group: 'solid' });
+  assert.deepEqual(srv.db.tanks.get('t114').extra.alert, { on: true, kg: 2000, unit: 't' });
+  assert.equal(srv.db.tanks.get('t114').extra.group, 'solid');
+  const other = device();
+  await other.store.open(srv.adapter());
+  assert.deepEqual(other.store.tank('t114').alert, { on: true, kg: 2000, unit: 't' });
+  assert.equal(C.tankGroup(other.store.tank('t114')), 'solid');
+  assert.ok(C.inGroup(other.store.tank('t114'), 'solid') && !C.inGroup(other.store.tank('t114'), 'liquid'));
+  // Bồn 114 (1,696 m³, tỉ trọng 1): đo 1.500 kg → dưới ngưỡng 2 tấn; đo 50 kg (≈ 2,9%) → gần hết
+  const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  await store.addTx({ type: 'measure', tankId: 't114', ts: at(30), measuredKg: 1500, heightMm: 0, density: 1 });
+  assert.equal(store.metrics('t114').status, 'low');
+  await store.addTx({ type: 'measure', tankId: 't114', ts: at(10), measuredKg: 50, heightMm: 0, density: 1 });
+  assert.equal(store.metrics('t114').status, 'critical');
+  // Tắt cảnh báo → không báo mức thấp; nhóm lạ thì bỏ trường (về nhóm theo mã bồn)
+  await store.saveTank({ ...store.tank('t114'), alert: { on: false, kg: 2000, unit: 't' }, group: 'khac' });
+  assert.equal(store.metrics('t114').status, 'ok');
+  assert.ok(!('group' in srv.db.tanks.get('t114').extra));
+  assert.equal(C.tankGroup(store.tank('t114')), 'liquid');
+  assert.equal(C.tankGroup({ code: '214' }), 'solid');
+  assert.equal(C.tankGroup({ code: '208' }), 'pasti');
+  assert.ok(C.inGroup({ code: '208' }, 'liquid'), 'nhóm chất lỏng gồm cả bồn pasti');
+});
+
 test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {
   const srv = server();
   const { store } = device();

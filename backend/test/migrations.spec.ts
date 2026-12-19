@@ -32,7 +32,7 @@ describeDb('migration trên PostgreSQL', () => {
     url = await createDatabase('kovanano_migrations');
   });
 
-  it('cơ sở dữ liệu mới: tạo bảng, 32 bồn mặc định kèm loại bồn; chạy lại không đổi gì', async () => {
+  it('cơ sở dữ liệu mới: tạo bảng, 34 bồn mặc định kèm loại bồn; chạy lại không đổi gì', async () => {
     const first = await applyMigrations(url, DIR);
     expect(first).toHaveLength(loadMigrations(DIR).length);
     expect(await applyMigrations(url, DIR)).toEqual([]);
@@ -41,7 +41,7 @@ describeDb('migration trên PostgreSQL', () => {
     const tanks = await sql<{ id: string; code: string; name: string; shape: string; geometry: Record<string, unknown>; extra: Record<string, unknown> }>(
       url, 'select id, code, name, shape, geometry, extra from kovanano_tanks order by code',
     );
-    expect(tanks).toHaveLength(32); // 26 bồn 101–126 (005) + 205–208, 218, 219 (006)
+    expect(tanks).toHaveLength(34); // 26 bồn 101–126 (005) + 205–208, 218, 219 (006) + 214, 215 (008)
     const codes = tanks.map((t) => t.code);
     expect(codes).toContain('101');
     expect(codes).toContain('FM112');
@@ -68,6 +68,12 @@ describeDb('migration trên PostgreSQL', () => {
     expect(t218).toMatchObject({ id: 't218', name: 'Bồn 218', shape: 'vcyl', geometry: t101.geometry });
     expect(t218.extra).toMatchObject({ models: ['7m3'], createdAt: expect.any(Number) });
     expect(models('219')).toEqual(['7m3']);
+    // 008: bồn 214, 215 (nhóm chất rắn tính theo mã ở trang web) — kích thước mặc định, chưa chọn hình bồn
+    for (const code of ['214', '215']) {
+      const t = tanks.find((x) => x.code === code)!;
+      expect(t).toMatchObject({ id: 't' + code, name: 'Bồn ' + code, shape: 'vcyl', geometry: t101.geometry });
+      expect(t.extra).toEqual({ createdAt: expect.any(Number), updatedAt: expect.any(Number) });
+    }
 
     const cols = await sql<{ column_name: string }>(url, "select column_name from information_schema.columns where table_name = 'kovanano_tx'");
     expect(cols.map((c) => c.column_name)).not.toContain('demo');
@@ -90,7 +96,7 @@ describeDb('migration trên PostgreSQL', () => {
     expect(await applyMigrations(db, DIR)).toEqual(loadMigrations(DIR).filter((x) => x.version >= 6).map((x) => x.name));
     const tanks = await sql<{ id: string; code: string; shape: string; extra: { models?: string[] } }>(db, 'select id, code, shape, extra from kovanano_tanks');
     const by = (code: string) => tanks.find((t) => t.code === code)!;
-    expect(tanks).toHaveLength(32);
+    expect(tanks).toHaveLength(34);
     expect(by('101').extra.models).toEqual(['tote']);
     expect(by('112').extra.models).toEqual(['6m3']);
     expect(by('205')).toMatchObject({ id: 'tu205', shape: 'hcyl' });

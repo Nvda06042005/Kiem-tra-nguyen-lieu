@@ -1,6 +1,7 @@
 /*
- * KovaNano — Màn hình giám sát kiểu HMI (#/monitor): thanh tab theo khu vực, trạm bồn với hình bồn,
- * ô LED và cờ trạng thái; toàn màn hình cho màn hình treo tường, tự chuyển lần lượt qua các khu.
+ * KovaNano — Màn hình giám sát kiểu HMI (#/monitor): ô sổ xuống chọn nhóm giám sát — Kiểm soát chất lỏng (mọi bồn
+ * trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA);
+ * trạm bồn với hình bồn, số liệu và cờ trạng thái; toàn màn hình cho màn hình treo tường, tự chuyển lần lượt qua các nhóm.
  */
 (function () {
   'use strict';
@@ -8,58 +9,36 @@
   const C = window.KNCalc;
   const fmt = KN.fmt;
   const { html, icon } = KN.ui;
-  const ATTN = new Set(['reorder', 'low', 'critical', 'empty', 'over']);
-  const ORDER = ['critical', 'empty', 'over', 'low', 'reorder', 'ok', 'nodata'];
-  const NO_AREA = '__none';
+  const ORDER = ['critical', 'empty', 'over', 'low', 'ok', 'nodata'];
+  const GROUP_KEYS = Object.keys(C.TANK_GROUPS);
   const CYCLE_MS = 15000;
-  const state = { area: 'all', cycle: false };
+  const state = { group: GROUP_KEYS[0], cycle: false };
   let cycleTimer = null;
 
-  /** Nhóm bồn theo vị trí/khu vực đã nhập trong cấu hình bồn. */
-  function areas() {
-    const st = KN.store;
-    const all = st.tanksSorted();
-    const map = new Map();
-    for (const t of all) {
-      const key = String(t.location || '').trim() || NO_AREA;
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(t);
-    }
-    const list = [...map.entries()].map(([key, tanks]) => ({ key, label: key === NO_AREA ? 'Chưa phân khu' : key, tanks }));
-    list.sort((a, b) => (a.key === NO_AREA) - (b.key === NO_AREA) || a.label.localeCompare(b.label, 'vi', { numeric: true }));
-    return [{ key: 'all', label: 'Tất cả', tanks: all }, ...(list.length > 1 || (list[0] && list[0].key !== NO_AREA) ? list : [])];
+  /** Ba nhóm giám sát và các bồn của từng nhóm (nhóm theo mã bồn hoặc "Nhóm giám sát" trong cấu hình bồn). */
+  function groups() {
+    const all = KN.store.tanksSorted();
+    return GROUP_KEYS.map((key) => ({ key, label: C.TANK_GROUPS[key].label, tanks: all.filter((t) => C.inGroup(t, key)) }));
   }
-  /** "Khu A – bồn ngoài trời" → "Khu A" cho nhãn tab (nhãn đầy đủ trong tiêu đề khu). */
-  const short = (label) => String(label).split(/\s+[–—-]\s+/)[0];
+  const optionText = (g) => `${g.label} (${g.tanks.length} bồn)`;
 
-  function tabs(list, now) {
-    return list.map((a, i) => {
-      const sel = a.key === state.area;
-      const nAttn = a.tanks.filter((t) => ATTN.has(KN.store.metrics(t.id, now).status)).length;
-      return html`<button type="button" role="tab" class="hmi-tab" id="hmi-tab-${i}" aria-controls="hmi-stage" aria-selected="${String(sel)}" tabindex="${sel ? '0' : '-1'}" data-area="${a.key}" title="${a.label}">
-        <span>${short(a.label)}</span><span class="hmi-count" aria-hidden="true">${a.tanks.length}</span>${nAttn ? html`<span class="hmi-count has-alert" aria-hidden="true">${icon('alert')}${nAttn}</span>` : ''}
-        <span class="sr-only">: ${a.tanks.length} bồn${nAttn ? `, ${nAttn} cần chú ý` : ''}</span></button>`;
-    });
-  }
-
-  function stage(area, ms) {
+  function stage(g, ms) {
     const withData = ms.filter((m) => m.hasData);
     const stock = withData.reduce((a, m) => a + m.balanceKg, 0);
     const capL = ms.reduce((a, m) => a + (m.capL || 0), 0);
     const volL = withData.reduce((a, m) => a + Math.max(0, m.volL), 0);
-    const attn = ms.filter((m) => ATTN.has(m.status)).length;
-    const sorted = ms.slice();
     return html`
       <div class="hmi-head">
-        <h2 class="hmi-title">${area.key === 'all' ? 'Tất cả khu vực' : area.label}</h2>
+        <h2 class="hmi-title" id="hmi-title">${g.label}</h2>
         <div class="hmi-sum">
-          <span><strong>${ms.length}</strong> bồn</span>
+          <span><strong>${ms.length}</strong> bồn · <strong>${withData.length}</strong> có số liệu</span>
           <span>Tồn <strong>${fmt.kg(stock, 0)}</strong></span>
           <span>Đang chứa <strong>${fmt.pct(capL ? (volL / capL) * 100 : 0)}</strong> tổng dung tích</span>
-          <span>${attn ? html`<strong class="text-critical">${attn}</strong> bồn cần chú ý` : 'Không bồn nào cần chú ý'}</span>
         </div>
       </div>
-      ${sorted.length ? html`<div class="hmi-grid">${sorted.map((m) => KN.charts.station(m, { size: 'lg' }))}</div>` : KN.ui.empty('Khu vực này chưa có bồn', 'Gán vị trí/khu vực trong cấu hình bồn để nhóm bồn theo khu.')}`;
+      ${ms.length
+        ? html`<div class="hmi-grid">${ms.map((m) => KN.charts.station(m, { size: 'lg' }))}</div>`
+        : KN.ui.empty('Nhóm này chưa có bồn', 'Chọn "Nhóm giám sát" trong cấu hình bồn để đưa bồn vào nhóm.')}`;
   }
 
   function legend(ms) {
@@ -96,30 +75,24 @@
 
   function draw(root, beat) {
     const now = Date.now();
-    const list = areas();
-    if (!list.some((a) => a.key === state.area)) state.area = 'all';
-    const tabsEl = root.querySelector('[data-slot="tabs"]');
+    const list = groups();
+    if (!list.some((g) => g.key === state.group)) state.group = GROUP_KEYS[0];
+    const sel = root.querySelector('[data-slot="group"]');
     const stageEl = root.querySelector('[data-slot="stage"]');
-    if (!tabsEl || !stageEl) return;
-    const area = list.find((a) => a.key === state.area);
-    const ms = area.tanks.map((t) => KN.store.metrics(t.id, now));
-    KN.ui.keepFocus(tabsEl, () => { tabsEl.innerHTML = String(html`${tabs(list, now)}`); });
-    const selTab = tabsEl.querySelector('[aria-selected="true"]');
-    if (selTab) stageEl.setAttribute('aria-labelledby', selTab.id);
-    KN.ui.keepFocus(stageEl, () => { stageEl.innerHTML = String(stage(area, ms)); });
+    if (!sel || !stageEl) return;
+    // Chỉ sửa chữ của các lựa chọn (không dựng lại ô chọn) để ô đang mở không bị đóng khi số liệu cập nhật
+    list.forEach((g) => {
+      const o = sel.querySelector(`option[value="${g.key}"]`);
+      if (o && o.textContent !== optionText(g)) o.textContent = optionText(g);
+    });
+    if (sel.value !== state.group) sel.value = state.group;
+    const g = list.find((x) => x.key === state.group);
+    const ms = g.tanks.map((t) => KN.store.metrics(t.id, now));
+    KN.ui.keepFocus(stageEl, () => { stageEl.innerHTML = String(stage(g, ms)); });
     root.querySelector('[data-slot="legend"]').innerHTML = String(html`${legend(ms)}`);
     const d = new Date(now);
     root.querySelector('[data-slot="stamp"]').textContent = `Số liệu lúc ${KN.ui.pad(d.getHours())}:${KN.ui.pad(d.getMinutes())}:${KN.ui.pad(d.getSeconds())} · tự cập nhật khi có thay đổi`;
     live(root, beat);
-  }
-
-  function select(root, key, focus) {
-    state.area = key;
-    draw(root);
-    if (focus) {
-      const t = root.querySelector('[data-slot="tabs"] [aria-selected="true"]');
-      if (t) { t.focus(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    }
   }
 
   function syncButtons(root) {
@@ -133,7 +106,7 @@
     const c = root.querySelector('[data-mon="cycle"]');
     if (c) {
       c.setAttribute('aria-pressed', String(state.cycle));
-      c.innerHTML = String(html`${icon(state.cycle ? 'pause' : 'play')}<span class="lbl">${state.cycle ? 'Dừng tự chuyển' : 'Tự chuyển khu'}</span>`);
+      c.innerHTML = String(html`${icon(state.cycle ? 'pause' : 'play')}<span class="lbl">${state.cycle ? 'Dừng tự chuyển' : 'Tự chuyển nhóm'}</span>`);
     }
   }
 
@@ -145,10 +118,11 @@
     cycleTimer = setInterval(() => {
       if (!root.isConnected) { clearInterval(cycleTimer); cycleTimer = null; return; }
       if (document.hidden || document.querySelector('dialog[open]')) return;
-      const list = areas();
+      // Bỏ qua nhóm chưa có bồn
+      const list = groups().filter((g) => g.tanks.length);
       if (list.length < 2) return;
-      const i = list.findIndex((a) => a.key === state.area);
-      state.area = list[(i + 1) % list.length].key;
+      const i = list.findIndex((g) => g.key === state.group);
+      state.group = list[(i + 1) % list.length].key;
       draw(root);
     }, CYCLE_MS);
   }
@@ -172,38 +146,30 @@
       return html`
         <section class="hmi" aria-label="Màn hình giám sát bồn">
           <div class="hmi-bar">
-            <div class="hmi-tabs" role="tablist" aria-label="Khu vực" data-slot="tabs"></div>
+            <div class="hmi-pick">
+              <label for="hmi-group">Nhóm giám sát</label>
+              <select id="hmi-group" data-slot="group">${groups().map((g) => html`<option value="${g.key}" ${g.key === state.group ? 'selected' : ''}>${optionText(g)}</option>`)}</select>
+            </div>
             <div class="hmi-tools">
               <span class="hmi-live" data-slot="live"></span>
-              <button type="button" class="btn btn-sm hmi-btn" data-mon="cycle" aria-pressed="false" title="Tự chuyển lần lượt qua các khu vực mỗi ${CYCLE_MS / 1000} giây"></button>
+              <button type="button" class="btn btn-sm hmi-btn" data-mon="cycle" aria-pressed="false" title="Tự chuyển lần lượt qua các nhóm mỗi ${CYCLE_MS / 1000} giây"></button>
               <button type="button" class="btn btn-sm hmi-btn" data-mon="full" aria-pressed="false"></button>
             </div>
           </div>
-          <div class="hmi-stage" id="hmi-stage" role="tabpanel" tabindex="0" data-slot="stage"></div>
+          <div class="hmi-stage" id="hmi-stage" role="region" aria-labelledby="hmi-title" tabindex="-1" data-slot="stage"></div>
           <div class="hmi-foot"><div class="hmi-legend" data-slot="legend" aria-label="Số bồn theo trạng thái"></div><span class="grow muted small" data-slot="stamp"></span></div>
         </section>`;
     },
     mount(root) {
+      root.querySelector('[data-slot="group"]').addEventListener('change', (e) => {
+        state.group = e.target.value;
+        draw(root);
+      });
       root.addEventListener('click', (e) => {
-        const tab = e.target.closest('[data-area]');
-        if (tab) { select(root, tab.dataset.area, true); return; }
         const b = e.target.closest('[data-mon]');
         if (!b) return;
         if (b.dataset.mon === 'cycle') { state.cycle = !state.cycle; setCycle(root); }
         else toggleFull(root);
-      });
-      root.querySelector('[data-slot="tabs"]').addEventListener('keydown', (e) => {
-        const tabsEls = [...root.querySelectorAll('[data-area]')];
-        const i = tabsEls.indexOf(document.activeElement);
-        if (i < 0) return;
-        let j = null;
-        if (e.key === 'ArrowRight') j = (i + 1) % tabsEls.length;
-        else if (e.key === 'ArrowLeft') j = (i - 1 + tabsEls.length) % tabsEls.length;
-        else if (e.key === 'Home') j = 0;
-        else if (e.key === 'End') j = tabsEls.length - 1;
-        if (j == null) return;
-        e.preventDefault();
-        select(root, tabsEls[j].dataset.area, true);
       });
       this._off = KN.api.on(() => live(root));
       this._fs = () => syncButtons(root);

@@ -1,140 +1,168 @@
-/* KovaNano — Trang Tổng quan */
+/*
+ * KovaNano — Trang Tổng quan: chọn kỳ (xem lại nhiều năm, như tra lịch sử) → tổng tồn, đã dùng, đã nạp trong kỳ và
+ * bảng tồn kho của MỌI bồn trong cơ sở dữ liệu: tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ.
+ * Không còn khối "Cần chú ý", "Sắp hết trong 3 ngày" hay biểu đồ — số liệu từng bồn xem trong bảng.
+ */
 (function () {
   'use strict';
   const KN = window.KN;
   const C = window.KNCalc;
   const fmt = KN.fmt;
-  const { html, icon, badge, empty } = KN.ui;
-  const ATTN = new Set(['reorder', 'low', 'critical', 'empty', 'over']);
+  const { html, icon, tankName } = KN.ui;
 
-  const shapeText = (t) => {
-    if (t.shape === 'vcyl') return 'Trụ đứng · ' + (C.BOTTOM_TYPES[t.bottom] || C.BOTTOM_TYPES.flat).label.toLowerCase();
-    if (t.shape === 'hcyl') return 'Trụ ngang · đầu ' + (C.HEAD_TYPES[t.heads] || C.HEAD_TYPES.flat).label.toLowerCase();
-    if (t.shape === 'rect') return 'Hộp chữ nhật';
-    return 'Theo barem';
-  };
-  KN.shapeText = shapeText;
+  const S = { range: { preset: '30d' } };
 
   function banners() {
     const st = KN.store;
-    const out = [];
-    const canWrite = KN.api.can.write();
-    if (!st.txAll().length && canWrite) {
-      const configured = st.tanks().some((t) => t.materialId);
-      out.push(html`<div class="banner tone-info">${icon('info')}<div><strong>Bắt đầu sử dụng:</strong>
-        ${st.materials().length ? '' : html`thêm <a href="#/materials">nguyên liệu</a> (khối lượng riêng); `}${configured ? '' : html`vào <a href="#/tanks">Bồn chứa</a> nhập kích thước thật và gán nguyên liệu; `}rồi ghi <strong>Đo kiểm</strong> từng bồn để có tồn đầu kỳ.</div></div>`);
-    }
-    // Không nhắc tải file sao lưu: máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày
-    return out;
+    if (st.txAll().length || !KN.api.can.write()) return '';
+    return html`<div class="banner tone-info">${icon('info')}<div><strong>Bắt đầu sử dụng:</strong>
+      vào <a href="#/tanks">Bồn chứa</a> kiểm tra kích thước từng bồn, rồi ghi <strong>Đo mức</strong> mỗi bồn một lần để có tồn
+      đầu kỳ; sau đó chỉ cần ghi phiếu <strong>Nạp</strong> và <strong>Xuất dùng</strong>.</div></div>`;
   }
 
-  function tiles(all, totalLedger, todayKey) {
+  /** Số liệu kỳ đang chọn của từng bồn (mọi bồn trong cơ sở dữ liệu, kể cả bồn chưa có số liệu). */
+  function data() {
     const st = KN.store;
-    const s = st.settings;
-    const withData = all.filter((m) => m.hasData);
-    const stock = withData.reduce((a, m) => a + m.balanceKg, 0);
-    const capL = all.reduce((a, m) => a + m.capL, 0);
-    const volL = withData.reduce((a, m) => a + Math.max(0, m.volL), 0);
-    const today = totalLedger.find((d) => d.key === todayKey);
-    const done = totalLedger.filter((d) => d.key !== todayKey);
-    const avg = done.length ? done.reduce((a, d) => a + d.consumption, 0) / done.length : 0;
-    const last7 = totalLedger.slice(-7);
-    const refill7 = last7.reduce((a, d) => a + d.refill, 0);
-    const refill7n = last7.reduce((a, d) => a + d.refillCount, 0);
-    const attn = all.filter((m) => ATTN.has(m.status));
-    const crit = attn.filter((m) => m.status === 'critical' || m.status === 'empty' || m.status === 'over').length;
-    const low = attn.filter((m) => m.status === 'low').length;
-    const reo = attn.filter((m) => m.status === 'reorder').length;
-    const soon = all.filter((m) => m.daysLeft != null && Number.isFinite(m.daysLeft) && m.daysLeft <= s.forecastWarnDays).length;
-    const tile = (ic, tone, label, value, sub, href) => {
-      const inner = html`<div class="tile-top"><div class="tile-label">${label}</div><span class="tile-ic tone-${tone}" aria-hidden="true">${icon(ic)}</span></div><div class="tile-value">${value}</div><div class="tile-sub">${sub}</div>`;
+    const kf = st.keyOf();
+    const { from, to } = KN.ui.rangeNow(S.range);
+    const rows = st.tanksSorted().map((t) => {
+      const m = st.metrics(t.id);
+      const ledger = st.replayOf(t.id).rows;
+      // Có số liệu khi đã có giao dịch từ trước tới hết kỳ (tồn mang sang hoặc ghi trong kỳ)
+      const known = ledger.length > 0 && kf(ledger[0].tx.ts) <= to;
+      const s = C.periodSummary(ledger, from, to, kf);
+      const meas = s.init + s.measVar;
+      const pct = known && m.capL > 0 ? (s.close / m.density / m.capL) * 100 : null;
+      return { t, m, s, meas, known, pct };
+    });
+    return { from, to, rows, days: C.daysBetweenKeys(from, to) + 1 };
+  }
+
+  function tiles(D) {
+    const known = D.rows.filter((r) => r.known);
+    const sum = (f) => known.reduce((a, r) => a + f(r), 0);
+    const tile = (ic, label, value, sub, href) => {
+      const inner = html`<div class="tile-top"><div class="tile-label">${label}</div><span class="tile-ic tone-info" aria-hidden="true">${icon(ic)}</span></div><div class="tile-value">${value}</div><div class="tile-sub">${sub}</div>`;
       return href ? html`<a class="tile tile-link" href="${href}">${inner}</a>` : html`<div class="tile">${inner}</div>`;
     };
     return html`
-      ${tile('database', 'info', 'Tổng tồn trong bồn', fmt.kg(stock, 0), `${withData.length}/${all.length} bồn có dữ liệu · ${fmt.pct(capL ? (volL / capL) * 100 : 0)} tổng dung tích`)}
-      ${tile('activity', 'info', 'Tiêu thụ hôm nay', fmt.kg(today ? today.consumption : 0, 0), `TB ${done.length} ngày trước: ${fmt.kg(avg, 0)}/ngày`, '#/consumption')}
-      ${tile('truck', 'info', 'Nạp 7 ngày qua', fmt.kg(refill7, 0), `${refill7n} lần nạp`, '#/refills')}
-      ${tile(attn.length ? 'alert' : 'check', crit ? 'critical' : attn.length ? 'serious' : 'good', 'Bồn cần chú ý', String(attn.length), `${crit} khẩn · ${low} mức thấp · ${reo} cần nạp sớm`, '#/tanks?f=attention')}
-      ${tile('clock', soon ? 'warning' : 'good', `Sắp hết trong ${s.forecastWarnDays} ngày`, String(soon), `Theo TB tiêu thụ ${s.avgWindowDays} ngày`)}`;
+      ${tile('database', 'Tổng tồn cuối kỳ', fmt.kg(sum((r) => r.s.close), 0), `${known.length}/${D.rows.length} bồn có số liệu · đến hết ${fmt.dayKey(D.to)}`)}
+      ${tile('activity', 'Tiêu thụ trong kỳ', fmt.kg(sum((r) => r.s.usage), 0), `${fmt.n(sum((r) => r.s.usageCount), 0)} phiếu xuất dùng · ${D.days} ngày`, '#/consumption')}
+      ${tile('truck', 'Nạp trong kỳ', fmt.kg(sum((r) => r.s.refill), 0), `${fmt.n(sum((r) => r.s.refillCount), 0)} lần nạp`, '#/refills')}`;
   }
 
-  function alerts(all) {
-    const s = KN.store.settings;
-    const list = all
-      .filter((m) => ATTN.has(m.status) || (m.daysLeft != null && Number.isFinite(m.daysLeft) && m.daysLeft <= s.forecastWarnDays))
-      .sort((a, b) => b.info.rank - a.info.rank || (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9));
-    if (!all.length) return empty('Chưa có bồn nào', 'Khởi tạo kho dữ liệu hoặc thêm bồn ở mục Bồn chứa.');
-    if (all.every((m) => m.status === 'nodata')) return empty('Chưa có số liệu tồn', 'Đo mức hoặc ghi lần nạp đầu tiên cho từng bồn để bắt đầu theo dõi và cảnh báo.');
-    if (!list.length) return html`<div class="all-good">${icon('check')}<div><strong>Tất cả bồn ở mức an toàn.</strong><p class="muted">Không có bồn dưới ngưỡng hay sắp hết trong ${s.forecastWarnDays} ngày tới.</p></div></div>`;
-    return html`<ul class="alert-list">${list.slice(0, 8).map((m) => html`
-      <li class="alert-row">
-        ${badge(m.status)}
-        <div class="alert-main">
-          <a href="#/tank/${encodeURIComponent(m.tank.id)}"><strong>${m.tank.code}</strong> · ${m.material ? m.material.name : 'Chưa gán nguyên liệu'}</a>
-          <div class="muted small">${m.status === 'over'
-            ? html`${fmt.pct(m.pct)} — vượt mức nạp an toàn ${fmt.n(m.maxFillPct, 0)}%`
-            : html`${fmt.pct(m.pct)} · ${fmt.kg(m.balanceKg)} · còn ${fmt.days(m.daysLeft)}${m.emptyAt ? html` · hết khoảng ${fmt.dtShort(m.emptyAt)}` : ''}`}</div>
-        </div>
-        ${m.status === 'over' ? '' : html`<button type="button" class="btn btn-sm" data-action="refill" data-tank="${m.tank.id}">${icon('refill')}Nạp</button>`}
-      </li>`)}</ul>
-      ${list.length > 8 ? html`<p class="muted small">… và ${list.length - 8} bồn khác.</p>` : ''}`;
+  function table(D) {
+    if (!D.rows.length) {
+      return KN.ui.empty('Chưa có bồn nào', 'Thêm bồn ở mục Bồn chứa.', html`<a class="btn" href="#/tanks">${icon('tank')}Bồn chứa</a>`);
+    }
+    const known = D.rows.filter((r) => r.known);
+    const sum = (f) => known.reduce((a, r) => a + f(r), 0);
+    const n1 = (v) => (Math.abs(v) < 1e-9 ? '0' : fmt.n(v, 1));
+    const sg = (v) => (Math.abs(v) < 1e-9 ? '0' : fmt.signed(v, '', 1));
+    return html`
+      <div class="table-wrap">
+        <table class="data overview-table">
+          <caption class="sr-only">Tồn kho từng bồn từ ${fmt.dayKey(D.from)} đến ${fmt.dayKey(D.to)} (kg)</caption>
+          <thead><tr>
+            <th scope="col">Bồn</th>
+            <th scope="col" class="num">Tồn đầu kỳ</th>
+            <th scope="col" class="num">Nạp</th>
+            <th scope="col" class="num">Xuất</th>
+            <th scope="col" class="num">Điều chỉnh</th>
+            <th scope="col" class="num" title="Tồn ghi bằng đo mức lần đầu và chênh lệch khi đo lại">Đo mức ±</th>
+            <th scope="col" class="num">Tồn cuối kỳ</th>
+            <th scope="col" class="num">Mức cuối kỳ</th>
+          </tr></thead>
+          <tbody>${D.rows.map((r) => {
+            const label = C.tankLabel(r.t);
+            const link = html`<a href="#/tank/${encodeURIComponent(r.t.id)}">${r.t.code}</a>${label ? html` <span class="muted">${label}</span>` : ''}`;
+            if (!r.known) {
+              return html`<tr class="row-dim"><th scope="row">${link}</th><td colspan="7" class="muted">Chưa có số liệu đến ngày ${fmt.dayKey(D.to)}</td></tr>`;
+            }
+            return html`<tr>
+              <th scope="row">${link}</th>
+              <td class="num">${n1(r.s.open)}</td>
+              <td class="num">${n1(r.s.refill)}</td>
+              <td class="num">${n1(r.s.usage)}</td>
+              <td class="num">${sg(r.s.adj)}</td>
+              <td class="num">${sg(r.meas)}</td>
+              <td class="num strong">${n1(r.s.close)}</td>
+              <td class="num">${r.pct == null ? '—' : fmt.pct(r.pct)}</td>
+            </tr>`;
+          })}</tbody>
+          <tfoot><tr>
+            <th scope="row">Tổng ${known.length} bồn</th>
+            <td class="num">${n1(sum((r) => r.s.open))}</td>
+            <td class="num">${n1(sum((r) => r.s.refill))}</td>
+            <td class="num">${n1(sum((r) => r.s.usage))}</td>
+            <td class="num">${sg(sum((r) => r.s.adj))}</td>
+            <td class="num">${sg(sum((r) => r.meas))}</td>
+            <td class="num strong">${n1(sum((r) => r.s.close))}</td>
+            <td></td>
+          </tr></tfoot>
+        </table>
+      </div>
+      <p class="muted small">Đơn vị kg. Tồn cuối kỳ = tồn đầu kỳ + nạp − xuất ± điều chỉnh ± đo mức. Cột “Đo mức ±”: lần đo đầu tiên của bồn
+        (ghi tồn đầu) và phần chênh lệch khi đo lại so với sổ.</p>`;
   }
 
-  function chart(root, totalLedger, todayKey) {
-    const done = totalLedger.filter((d) => d.key !== todayKey);
-    const avg = done.length ? done.reduce((a, d) => a + d.consumption, 0) / done.length : null;
-    KN.charts.barChart(root.querySelector('[data-slot="chart"]'), {
-      height: 230,
-      unit: 'kg',
-      ariaLabel: 'Tiêu thụ theo ngày, tất cả bồn, 14 ngày gần nhất',
-      refLine: avg != null ? { value: avg, label: `TB ${done.length} ngày: ${fmt.kg(avg, 0)}` } : null,
-      data: totalLedger.map((d) => ({
-        label: fmt.dayShort(d.key),
-        value: d.consumption,
-        partial: d.key === todayKey,
-        tipTitle: `${fmt.weekday(d.key)} ${fmt.dayKey(d.key)}${d.key === todayKey ? ' (đang trong ngày)' : ''}`,
-        tip: [
-          { value: fmt.kg(d.consumption), label: 'tiêu thụ thực tế' },
-          { value: fmt.kg(d.usage), label: 'xuất đã ghi' },
-          { value: fmt.kg(d.refill), label: `nạp vào (${d.refillCount} lần)` },
-        ],
-      })),
-      onClick: () => { location.hash = '#/consumption'; },
-    });
+  function exportOverview(D) {
+    KN.ui.exportXlsx(`Tong_quan_${D.from}_${D.to}.xlsx`, [{
+      name: 'Tổng quan',
+      title: `TỔNG QUAN TỒN KHO TỪ ${fmt.dayKey(D.from)} ĐẾN ${fmt.dayKey(D.to)}`,
+      note: `${KN.store.settings.plantName || ''} · đơn vị kg · lập ngày ${fmt.dt(Date.now())}`.replace(/^ · /, ''),
+      columns: [
+        { header: 'Mã bồn', width: 10, type: 'text' },
+        { header: 'Tên gọi', width: 9, type: 'text' },
+        { header: 'Nhóm giám sát', width: 20, type: 'text' },
+        { header: 'Tồn đầu kỳ (kg)', width: 14, type: 'number', decimals: 1 },
+        { header: 'Nạp (kg)', width: 12, type: 'number', decimals: 1 },
+        { header: 'Số lần nạp', width: 10, type: 'number', decimals: 0 },
+        { header: 'Xuất (kg)', width: 12, type: 'number', decimals: 1 },
+        { header: 'Số phiếu xuất', width: 11, type: 'number', decimals: 0 },
+        { header: 'Điều chỉnh (kg)', width: 13, type: 'number', decimals: 1 },
+        { header: 'Đo mức ± (kg)', width: 13, type: 'number', decimals: 1 },
+        { header: 'Tồn cuối kỳ (kg)', width: 14, type: 'number', decimals: 1 },
+        { header: 'Mức cuối kỳ (%)', width: 12, type: 'number', decimals: 1 },
+      ],
+      rows: D.rows.map((r) => [
+        r.t.code, C.tankLabel(r.t), C.TANK_GROUPS[C.tankGroup(r.t)].label,
+        r.known ? r.s.open : null, r.known ? r.s.refill : null, r.known ? r.s.refillCount : null,
+        r.known ? r.s.usage : null, r.known ? r.s.usageCount : null, r.known ? r.s.adj : null, r.known ? r.meas : null,
+        r.known ? r.s.close : null, r.pct,
+      ]),
+    }]);
   }
 
   KN.pages = KN.pages || {};
-  // Hình từng bồn chỉ ở Màn hình giám sát; trang Tổng quan giữ chỉ số, cảnh báo và tiêu thụ
   KN.pages.dashboard = {
     title: 'Tổng quan',
     render() {
       return html`
         <div class="banners" data-slot="banners"></div>
-        <section class="tiles" data-slot="tiles" aria-label="Chỉ số chính"></section>
-        <div class="grid-2">
-          <section class="card">
-            <header class="card-head"><h2>Cần chú ý</h2><a class="link" href="#/tanks?f=attention">Tất cả bồn ${icon('chevronRight')}</a></header>
-            <div data-slot="alerts"></div>
-          </section>
-          <section class="card">
-            <header class="card-head"><div><h2>Tiêu thụ theo ngày</h2><p class="card-sub">Tất cả bồn · 14 ngày gần nhất và hôm nay · kg</p></div><a class="link" href="#/consumption">Báo cáo chi tiết ${icon('chevronRight')}</a></header>
-            <div class="chart" data-slot="chart"></div>
-          </section>
-        </div>`;
+        <section class="card filters" aria-label="Chọn kỳ xem">
+          <div class="toolbar">
+            ${KN.ui.rangeControls(S.range, 'db')}
+            <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
+          </div>
+        </section>
+        <section class="tiles" data-slot="tiles" aria-label="Chỉ số trong kỳ"></section>
+        <section class="card">
+          <header class="card-head wrap"><div><h2>Tồn kho từng bồn</h2><p class="card-sub" data-slot="period"></p></div></header>
+          <div data-slot="table"></div>
+        </section>`;
     },
     mount(root) {
+      KN.ui.bindRange(root, S.range, () => this.update(root));
+      root.querySelector('[data-act="xlsx"]').addEventListener('click', () => exportOverview(data()));
       this.update(root);
     },
     update(root) {
-      const st = KN.store;
-      const now = Date.now();
-      const all = st.tanksSorted().map((t) => st.metrics(t.id, now));
-      const todayKey = st.keyOf()(now);
-      const { total } = st.ledgers(st.tanks().map((t) => t.id), C.addDays(todayKey, -14), todayKey);
+      const D = data();
       root.querySelector('[data-slot="banners"]').innerHTML = html`${banners()}`;
-      root.querySelector('[data-slot="tiles"]').innerHTML = tiles(all, total, todayKey);
-      root.querySelector('[data-slot="alerts"]').innerHTML = alerts(all);
-      chart(root, total, todayKey);
+      root.querySelector('[data-slot="tiles"]').innerHTML = tiles(D);
+      root.querySelector('[data-slot="period"]').textContent = `Từ ${fmt.dayKey(D.from)} đến ${fmt.dayKey(D.to)} · ${D.days} ngày · tất cả ${D.rows.length} bồn`;
+      root.querySelector('[data-slot="table"]').innerHTML = table(D);
     },
   };
 })();

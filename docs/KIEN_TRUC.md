@@ -20,12 +20,12 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/config.js` | Địa chỉ máy chủ API (`PRODUCTION_API`); chạy trên `localhost` thì tự dùng `http://localhost:8000`. |
 | `frontend/js/api.js` | Đăng nhập, gọi API (tự thử lại khi máy chủ đang khởi động), kênh cập nhật tức thì. |
 | `frontend/js/store.js` | Số liệu đang mở trên trang: đọc từ máy chủ, ghi qua máy chủ, nhận thay đổi của máy khác. |
-| `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày, dự báo (chạy trên trình duyệt). |
+| `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày và theo kỳ (`periodSummary`), nhóm giám sát (`tankGroup`), ngưỡng cảnh báo (`alertOf`) — chạy trên trình duyệt. |
 | `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: ánh sơn chạy khoảng 2,6 giây khi mở trang và một lúc khi rê chuột qua thanh trên, rồi chậm dần và đứng yên (không vẽ khung hình nào khi đứng yên). Không có WebGL2 thì không hiện; máy vẽ bằng CPU hoặc bật giảm chuyển động thì luôn đứng yên. |
-| `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. |
+| `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. Vạch ngưỡng: mức nạp tối đa, "Báo dưới …" (khi bật cảnh báo theo kg / tấn) và "Gần hết 5%". |
 | `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20 m³, tote, phuy. Loại bồn lưu ở trường `models` (danh sách, tối đa 2 bồn cho một mã) trong cột `extra` của `kovanano_tanks`, không cần cột mới; chỉ để hiển thị, thể tích vẫn tính theo kích thước hoặc barem. |
-| `frontend/js/pages/` | Từng trang: Tổng quan (chỉ số, cảnh báo, tiêu thụ; hình từng bồn chỉ ở Giám sát), Giám sát, Bồn, Nạp, Tiêu thụ, Nhật ký, Nguyên liệu, Tính bồn, Hướng dẫn, Tài khoản, Cài đặt. Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
-| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**). |
+| `frontend/js/pages/` | Từng trang: Tổng quan (chọn kỳ từ ngày – đến ngày; tổng tồn, đã dùng, đã nạp; bảng mọi bồn), Giám sát (chọn nhóm chất lỏng / chất rắn / pasti), Bồn (lọc từng cột như Excel), Nạp, Tiêu thụ, Nhật ký, Tính bồn (bảng đo như Đo mức), Hướng dẫn, Tài khoản, Cài đặt. Trang Nguyên liệu đã bỏ (xưởng không theo dõi tên nguyên liệu; bảng `kovanano_materials` chỉ giữ dữ liệu cũ). Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
+| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), kèm nút gạt đặt ngưỡng cảnh báo. Thêm / sửa bồn: mã bồn, nhóm giám sát, hình dạng, kích thước dạng bảng như Đo mức (trụ đứng: V m³ và đường kính m), ngưỡng cảnh báo; hình bồn trên màn hình giám sát nằm trong mục thu gọn. |
 | `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `backup` (sao lưu tự động mỗi ngày), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
 | `render.yaml` | Cấu hình dịch vụ API trên Render (Blueprint). |
@@ -37,7 +37,7 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 
 1. **Mở trang** → chưa có token thì hiện màn hình đăng nhập. `POST /api/auth/login` trả token (giữ 30 ngày), lưu trên máy.
    Tài khoản đang dùng mật khẩu tạm phải đặt mật khẩu mới trước khi vào.
-2. **Tải số liệu**: `GET /api/data` trả toàn bộ nguyên liệu, bồn, giao dịch và thông số dùng chung, kèm `version`
+2. **Tải số liệu**: `GET /api/data` trả toàn bộ bồn, giao dịch, nguyên liệu (dữ liệu cũ) và thông số dùng chung, kèm `version`
    (số thứ tự của lần thay đổi gần nhất trong nhật ký).
 3. **Theo dõi**: trang mở kênh `GET /api/events` (Server-Sent Events). Mỗi lần có máy ghi dữ liệu, máy chủ gửi sự kiện
    `change` kèm các dòng vừa đổi → mọi máy đang mở cập nhật ngay, không cần tải lại.
@@ -52,20 +52,20 @@ và trang tự tải lại số liệu mới nhất.
 
 ## Đo mức bồn (bảng đo như Excel của xưởng)
 
-Bồn trụ đứng đo bằng bảng giống bảng Excel "KHỐI LƯỢNG SƠN TRONG BỒN" của xưởng, đúng công thức của ô kết quả
+Bồn trụ đứng đo bằng bảng giống bảng Excel của xưởng ("KHỐI LƯỢNG TRONG BỒN" trên trang), đúng công thức của ô kết quả
 `=B3*B7-(3.14*B5*B5*(B6/100)*B7)`:
 
 ```
-Khối lượng sơn (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
+Khối lượng (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
 ```
 
 | Ô | Ý nghĩa | Đơn vị |
 |---|---|---|
 | V (B3) | Thể tích bồn — điền sẵn theo cấu hình bồn | m³ |
 | Đường kính (B4), r = đường kính ÷ 2 (B5) | Điền sẵn theo cấu hình bồn | m |
-| h (B6, ô xanh) | Chiều cao phần đo được: từ miệng bồn xuống mặt sơn (phần trống) | cm |
-| d (B7, ô xanh) | Tỉ trọng sơn — điền sẵn theo nguyên liệu của bồn hoặc lần đo trước | g/cm³ (= tấn/m³ = kg/L) |
-| Kết quả (B8, ô vàng) | Khối lượng sơn trong bồn. Ô Excel ghi đơn vị "m3" nhưng m³ × g/cm³ là **tấn** | tấn |
+| h (B6, ô xanh) | Chiều cao phần đo được: từ miệng bồn xuống bề mặt trong bồn (phần trống) | cm |
+| d (B7, ô xanh) | Tỉ trọng — điền sẵn theo lần đo bảng gần nhất của bồn | g/cm³ (= tấn/m³ = kg/L) |
+| Kết quả (B8, ô vàng) | Khối lượng trong bồn. Ô Excel ghi đơn vị "m3" nhưng m³ × g/cm³ là **tấn** | tấn |
 
 - Dùng đúng hằng số 3,14 như bảng Excel (`SHEET_PI`, hàm `sheetMass` trong `calc.js`); ví dụ trong ảnh: 6,65 m³, đường kính
   1,9 m, h 0,5 cm, tỉ trọng 1,3 → 8,63 tấn.
@@ -73,9 +73,26 @@ Khối lượng sơn (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
   cột `input` (`mode: 'sheet'`).
 - Sửa V hoặc đường kính trong bảng thì trang hỏi lưu luôn vào cấu hình bồn (mặc định có): giữ kiểu đáy, tính lại chiều cao
   thân để dung tích đúng bằng V (`fitVcyl`). Kích thước bồn và kết quả đo được ghi trong **một** lần gửi (`store.addMeasure`).
-- Bồn chưa gán nguyên liệu: kg ↔ lít quy đổi theo tỉ trọng của lần đo gần nhất (trước đây luôn là 1 kg/L).
+- kg ↔ lít quy đổi theo tỉ trọng của lần đo gần nhất của bồn (chưa đo thì 1 kg/L); tỉ trọng của nguyên liệu cũ không còn dùng.
+- Trang **Tính bồn** dùng cùng bảng và công thức này để tính thử (không ghi gì), có nút mở phiếu Đo mức của bồn đang chọn.
+- Phiếu Đo mức có nút gạt **Đặt ngưỡng cảnh báo** (xem mục **Ngưỡng cảnh báo và nhóm giám sát**); đổi ngưỡng được ghi cùng
+  kết quả đo trong một lần gửi.
 - Bồn nằm ngang, hình hộp hoặc theo barem không dùng được công thức trụ đứng nên vẫn nhập theo chiều cao, khoảng trống,
   thể tích hoặc khối lượng như trước.
+
+## Ngưỡng cảnh báo và nhóm giám sát
+
+Cả hai lưu trong cột `extra` (JSON) của `kovanano_tanks`, không cần cột mới:
+
+- `alert: { on, kg, unit }` — bật bằng nút gạt ở phiếu Đo mức hoặc khi thêm / sửa bồn. Đặt theo kg hoặc tấn (`unit` chỉ để
+  hiển thị, `kg` luôn là kg; có thể bỏ trống). Khi bật: **Dưới ngưỡng** khi tồn ≤ `kg`; **Gần hết** khi bồn còn ≤ 5% dung tích
+  (`NEAR_EMPTY_PCT`). Chưa bật thì không báo mức thấp (vẫn báo Hết / Vượt mức nạp). Các cột cũ `low_pct`, `crit_pct` không
+  còn dùng để báo.
+- `group: 'liquid' | 'solid' | 'pasti'` — nhóm trên Màn hình giám sát. Chưa chọn thì theo mã bồn: 214, 215 → chất rắn;
+  205 (P3), 206 (PC), 207 (P6), 208 (P5), 218 (PD2), 219 (PA) → pasti; còn lại → chất lỏng. Nhóm **chất lỏng** hiện mọi bồn
+  trừ nhóm chất rắn, nên gồm cả các bồn pasti. Migration 008 thêm bồn 214, 215 với kích thước mặc định.
+- Thông số cũ "số ngày tính trung bình" và "số ngày cảnh báo sắp hết" không còn dùng (không còn dự báo hết hàng hay điểm
+  cần nạp).
 
 ## Sao lưu tự động
 
@@ -100,7 +117,7 @@ ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký). Máy chủ vẫn
 | Vai trò | Được làm |
 |---|---|
 | `admin` — Quản trị viên | Mọi việc: tạo/khóa/xóa tài khoản, đặt lại mật khẩu, đổi thông số dùng chung, xem/tải/khôi phục bản sao lưu tự động, khôi phục file sao lưu. |
-| `operator` — Vận hành | Ghi nạp / xuất dùng / đo kiểm / điều chỉnh, sửa bồn và nguyên liệu. |
+| `operator` — Vận hành | Ghi nạp / xuất dùng / đo mức / điều chỉnh, sửa bồn. |
 | `viewer` — Chỉ xem | Xem số liệu, xuất Excel, tải file sao lưu. |
 
 - Mật khẩu chỉ lưu bản băm bcrypt. Tài khoản đang dùng mật khẩu tạm (tạo qua API hoặc đặt lại bằng SQL) phải đặt mật khẩu riêng ở lần đăng nhập đầu.
@@ -118,9 +135,9 @@ ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký). Máy chủ vẫn
 | Bảng / hàm | Nội dung |
 |---|---|
 | `kovanano_users` | Tài khoản (tên đăng nhập, họ tên, vai trò, bản băm mật khẩu). |
-| `kovanano_materials` | Danh mục nguyên liệu (khối lượng riêng, thời gian chờ hàng, số ngày dự phòng). |
-| `kovanano_tanks` | Bồn chứa (hình dạng, kích thước, barem, ngưỡng cảnh báo, nguyên liệu đang chứa). |
-| `kovanano_tx` | Sổ giao dịch: nạp, xuất dùng, đo kiểm, điều chỉnh (người tạo ghi ở `created_by`). |
+| `kovanano_materials` | Danh mục nguyên liệu cũ (khối lượng riêng, thời gian chờ hàng, số ngày dự phòng) — chỉ giữ dữ liệu, giao diện không dùng. |
+| `kovanano_tanks` | Bồn chứa (hình dạng, kích thước, barem; `extra`: loại bồn, nhóm giám sát, ngưỡng cảnh báo). |
+| `kovanano_tx` | Sổ giao dịch: nạp, xuất dùng, đo mức, điều chỉnh (người tạo ghi ở `created_by`). |
 | `kovanano_settings` | Thông số tính toán dùng chung (một dòng). |
 | `kovanano_audit` | Nhật ký mọi lần thêm/sửa/xóa: bản trước, bản sau, người thực hiện, thời điểm. |
 | `kovanano_backups` | Sao lưu tự động mỗi ngày (JSON nén gzip, giữ 30 bản). Không gắn trigger nhật ký. |

@@ -278,12 +278,11 @@
   }
 
   /**
-   * Khối lượng riêng (kg/L = g/cm³) để quy đổi kg ↔ lít của bồn: theo nguyên liệu đang chứa; bồn chưa gán
-   * nguyên liệu thì theo tỉ trọng nhập ở lần đo bồn gần nhất (bảng đo); chưa đo lần nào thì 1 kg/L.
+   * Khối lượng riêng (kg/L = g/cm³) để quy đổi kg ↔ lít của bồn: theo tỉ trọng nhập ở lần đo bồn gần nhất
+   * (bảng đo); chưa đo lần nào thì 1 kg/L. Không lấy theo nguyên liệu nữa — xưởng không theo dõi bồn chứa
+   * nguyên liệu gì (đã bỏ trang Nguyên liệu).
    */
   function densityOf(t) {
-    const m = t && material(t.materialId);
-    if (m && m.density > 0) return m.density;
     if (!t) return 1;
     let d = densCache.get(t.id);
     if (d === undefined) {
@@ -335,19 +334,10 @@
     const day = kf(now);
     const c = metricCache.get(tankId);
     if (c && c.ver === version && c.day === day && Math.abs(c.now - now) < 60000) return c.m;
-    const mat = material(t.materialId);
     const { rows, balance } = replayOf(tankId);
     const geo = geoOf(t);
-    const m = C.tankMetrics(t, geo, rows, balance, {
-      density: densityOf(t),
-      leadTimeDays: mat ? mat.leadTimeDays : 0,
-      safetyDays: mat ? mat.safetyDays : 0,
-      windowDays: S.settings.avgWindowDays,
-      keyOf: kf,
-      now,
-    });
+    const m = C.tankMetrics(t, geo, rows, balance, { density: densityOf(t), keyOf: kf, now });
     m.tank = t;
-    m.material = mat;
     m.geo = geo;
     m.info = C.STATUS[m.status];
     metricCache.set(tankId, { ver: version, day, now, m });
@@ -394,7 +384,7 @@
       const when = new Date(neg.tx.ts).toLocaleString('vi-VN');
       errors.push(
         neg.tx === probe
-          ? `Khối lượng xuất vượt tồn sổ sách tại thời điểm đó (còn ${KN.fmt ? KN.fmt.kg(row.before) : row.before.toFixed(2)}). Hãy kiểm tra lại khối lượng hoặc ghi "Đo kiểm" để cập nhật tồn thực tế.`
+          ? `Khối lượng xuất vượt tồn sổ sách tại thời điểm đó (còn ${KN.fmt ? KN.fmt.kg(row.before) : row.before.toFixed(2)}). Hãy kiểm tra lại khối lượng hoặc ghi "Đo mức" để cập nhật tồn thực tế.`
           : `Giao dịch này làm tồn bị âm ở thời điểm sau đó (${when}). Kiểm tra lại số lượng/thời gian.`
       );
     }
@@ -410,7 +400,7 @@
         warnings.push(`Chênh lệch so với sổ sách ${pctText} — vượt ngưỡng ${tolText}%. Kiểm tra rò rỉ, sai số đo hoặc giao dịch chưa ghi.`);
       }
     }
-    // So theo thể tích với tỉ trọng của chính lần đo (bảng đo nhập tỉ trọng sơn, có thể khác 1 kg/L mặc định)
+    // So theo thể tích với tỉ trọng của chính lần đo (bảng đo nhập tỉ trọng, có thể khác 1 kg/L mặc định)
     const measuredL = tx.type === 'measure' ? tx.measuredKg / (+tx.density > 0 ? +tx.density : dens) : 0;
     if (tx.type === 'measure' && geo.valid && measuredL > geo.capacityL * 1.002) {
       errors.push(`Giá trị đo vượt dung tích bồn (${KN.fmt ? KN.fmt.n(geo.capacityL / 1000, 3) : (geo.capacityL / 1000).toFixed(3)} m³).`);
@@ -491,6 +481,12 @@
     const models = C.tankModels(t);
     if (models.length) t.models = models;
     else delete t.models;
+    // Ngưỡng cảnh báo (nút gạt) và nhóm giám sát — cũng nằm trong cột extra
+    if (t.alert && typeof t.alert === 'object') {
+      const kg = +t.alert.kg;
+      t.alert = { on: t.alert.on === true, kg: kg > 0 ? Math.round(kg * 1000) / 1000 : null, unit: t.alert.unit === 't' ? 't' : 'kg' };
+    } else delete t.alert;
+    if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, t.group)) delete t.group;
     if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
     else S.tanks = S.tanks.map((x) => (x === old ? t : x));
     emit({ type: 'tank', tankId: t.id });

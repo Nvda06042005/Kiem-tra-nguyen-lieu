@@ -21,8 +21,8 @@
       ['consumption', '#/consumption', 'chart', 'Tiêu thụ theo ngày'],
       ['log', '#/log', 'list', 'Nhật ký giao dịch'],
     ]],
-    ['Danh mục & công cụ', [
-      ['materials', '#/materials', 'flask', 'Nguyên liệu'],
+    // Không còn trang Nguyên liệu: xưởng không quản lý tên nguyên liệu trong bồn; tỉ trọng nhập khi đo mức
+    ['Công cụ', [
       ['calculator', '#/calculator', 'calculator', 'Tính bồn'],
       ['guide', '#/guide', 'book', 'Hướng dẫn & công thức'],
     ]],
@@ -36,7 +36,9 @@
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['calculator', 'guide']);
   /** Nút thao tác cần quyền ghi dữ liệu (tài khoản "Chỉ xem" không dùng được). */
-  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-edit|material-new|material-edit|tx-delete)$/;
+  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-edit|tx-delete)$/;
+  /** Dòng bản quyền ở chân trang (cả màn hình đăng nhập). */
+  const COPYRIGHT = `© ${new Date().getFullYear()} · Bản quyền thuộc quản lý KovaNanoPro`;
 
   let appEl, viewEl, titleEl;
   let cur = null; // { route, page, el }
@@ -51,20 +53,22 @@
       <div class="app" id="app">
         <aside class="sidebar" id="sidebar" aria-label="Thanh điều hướng">
           <div class="brand">
-            <img class="brand-logo" src="assets/kova-logo.svg" alt="KOVA" width="70" height="35">
+            <img class="brand-logo" src="assets/kova-logo.svg" alt="KOVA" width="92" height="48">
             <div class="brand-text"><div class="brand-name" data-slot="plant">KovaNano</div><div class="brand-sub">Quản lý bồn nguyên liệu</div></div>
           </div>
+          <!-- Người đăng nhập: trên máy tính nằm ở góc trái thanh trên cùng; điện thoại/máy tính bảng thì ở đầu menu -->
+          <div class="user-card nav-user" data-slot="user"></div>
           <nav aria-label="Điều hướng chính">
             ${NAV.map(([group, items]) => html`
               <div class="nav-label">${group}</div>
               ${items.map(([key, href, ic, label]) => html`<a href="${href}" data-nav="${key}">${icon(ic)}<span>${label}</span>${key === 'tanks' ? html`<span class="nav-count" data-slot="attn"></span>` : ''}</a>`)}`)}
           </nav>
-          <div class="sidebar-foot" data-slot="user"></div>
         </aside>
         <div class="nav-scrim" data-action="nav-close" hidden></div>
         <div class="main">
           <header class="topbar">
             <button type="button" class="btn btn-ghost btn-icon nav-toggle" data-action="nav-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Mở menu điều hướng">${icon('menu')}</button>
+            <div class="user-card tb-user" data-slot="user"></div>
             <div class="tb-title">
               <h1 id="page-title" tabindex="-1">KovaNano</h1>
               <div class="tb-sub"><time data-slot="clock"></time></div>
@@ -73,16 +77,17 @@
               <span class="sync-pill" role="img" data-slot="sync"></span>
               <span class="tb-sep" aria-hidden="true"></span>
               <div class="tb-quick" role="group" aria-label="Ghi nhanh giao dịch">
-                <button type="button" class="btn btn-primary" data-action="refill" aria-label="Ghi phiếu nạp">${icon('refill')}<span class="lbl">Nạp</span></button>
-                <button type="button" class="btn" data-action="usage" aria-label="Ghi xuất dùng">${icon('usage')}<span class="lbl">Xuất dùng</span></button>
-                <button type="button" class="btn" data-action="measure" aria-label="Ghi kết quả đo mức">${icon('measure')}<span class="lbl">Đo mức</span></button>
-                <button type="button" class="btn" data-action="adjust" aria-label="Ghi điều chỉnh tồn bồn">${icon('adjust')}<span class="lbl">Điều chỉnh</span></button>
+                <button type="button" class="btn btn-primary" data-action="refill" aria-label="Ghi phiếu nạp" title="Ghi phiếu nạp">${icon('refill')}<span class="lbl">Nạp</span></button>
+                <button type="button" class="btn" data-action="usage" aria-label="Ghi xuất dùng" title="Ghi xuất dùng">${icon('usage')}<span class="lbl">Xuất dùng</span></button>
+                <button type="button" class="btn" data-action="measure" aria-label="Ghi kết quả đo mức" title="Ghi kết quả đo mức">${icon('measure')}<span class="lbl">Đo mức</span></button>
+                <button type="button" class="btn" data-action="adjust" aria-label="Ghi điều chỉnh tồn bồn" title="Ghi điều chỉnh tồn bồn">${icon('adjust')}<span class="lbl">Điều chỉnh</span></button>
               </div>
               <button type="button" class="btn btn-ghost btn-icon" data-action="theme" data-slot="theme-btn" aria-label="Chuyển giao diện sáng">${icon('sun')}</button>
             </div>
           </header>
           <div class="conn-slot" data-slot="conn"></div>
           <main id="view" class="view" tabindex="-1"><div class="loading">Đang khởi động…</div></main>
+          <footer class="app-foot"><p>${COPYRIGHT}</p></footer>
         </div>
       </div>`;
   }
@@ -156,7 +161,7 @@
 
   /* ---------------- Màn hình đăng nhập / đổi mật khẩu tạm ---------------- */
   function authBrand() {
-    return html`<div class="auth-brand"><img class="auth-logo" src="assets/kova-logo-r.svg" alt="KOVA" width="136" height="68"><div class="auth-name">KovaNano</div><div class="auth-sub">Quản lý bồn nguyên liệu</div></div>`;
+    return html`<div class="auth-brand"><img class="auth-logo" src="assets/kova-logo.svg" alt="KOVA" width="160" height="84"><div class="auth-name">KovaNano</div><div class="auth-sub">Quản lý bồn nguyên liệu</div></div>`;
   }
   function loginView(cs) {
     return html`
@@ -399,12 +404,15 @@
     else delete root.dataset.role;
     appEl.classList.toggle('is-auth', AUTH.has(cs.phase));
     root.classList.toggle('is-auth', AUTH.has(cs.phase)); // màn hình đăng nhập: không chừa chỗ thanh cuộn (nền sơn tràn sát mép)
-    const foot = appEl.querySelector('[data-slot="user"]');
-    if (!foot) return;
-    foot.innerHTML = u ? String(html`
-      ${icon('user')}
-      <span class="foot-user"><strong>${u.full_name || u.username}</strong><br>${ROLE_LABEL[u.role] || u.role} · ${u.username}</span>
-      <button type="button" class="btn btn-ghost btn-icon foot-btn" data-action="logout" aria-label="Đăng xuất" title="Đăng xuất">${icon('logOut')}</button>`) : '';
+    // Ô người đăng nhập (tên, vai trò · tên đăng nhập, nút đăng xuất): góc trái thanh trên cùng và đầu menu trên điện thoại
+    const card = u ? String(html`
+      <span class="u-av" aria-hidden="true">${icon('user')}</span>
+      <span class="u-text" title="${u.full_name || u.username} — ${ROLE_LABEL[u.role] || u.role} · ${u.username}"><strong>${u.full_name || u.username}</strong><span>${ROLE_LABEL[u.role] || u.role} · ${u.username}</span></span>
+      <button type="button" class="btn btn-ghost btn-icon u-out" data-action="logout" aria-label="Đăng xuất" title="Đăng xuất">${icon('logOut')}</button>`) : '';
+    appEl.querySelectorAll('[data-slot="user"]').forEach((el) => {
+      if (el.knCard !== card) { el.innerHTML = card; el.knCard = card; }
+      el.hidden = !card;
+    });
   }
 
   function refreshChrome() {
@@ -417,7 +425,7 @@
     for (const t of ready() ? st.tanks() : []) {
       const m = st.metrics(t.id, now);
       if (!m) continue;
-      if (['reorder', 'low', 'critical', 'empty', 'over'].includes(m.status)) attn++;
+      if (window.KNCalc.ATTENTION.includes(m.status)) attn++;
       if (['critical', 'empty', 'over'].includes(m.status)) crit++;
     }
     const b = appEl.querySelector('[data-slot="attn"]');
@@ -461,7 +469,7 @@
       el.dateTime = d.toISOString();
       el.textContent = `${['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][d.getDay()]}, ${fmt.date(d)} · ${KN.ui.pad(d.getHours())}:${KN.ui.pad(d.getMinutes())}`;
     }
-    // Sang ngày mới (theo giờ bắt đầu ngày sản xuất) → vẽ lại để "hôm nay" và trung bình được cập nhật
+    // Sang ngày mới (theo giờ bắt đầu ngày sản xuất) → vẽ lại để "hôm nay" và các kỳ xem được cập nhật
     const day = KN.store.keyOf()(Date.now());
     if (lastDay && day !== lastDay && !document.querySelector('dialog[open]') && ready()) { refreshChrome(); render({ keepScroll: true }); }
     lastDay = day;
@@ -535,8 +543,6 @@
         break;
       case 'tank-new': F.openTank(); break;
       case 'tank-edit': F.openTank(el.dataset.tank); break;
-      case 'material-new': F.openMaterial(); break;
-      case 'material-edit': F.openMaterial(el.dataset.id); break;
       case 'barem': F.openBarem(el.dataset.tank); break;
       case 'tx-delete': deleteTx(el.dataset.id); break;
       case 'backup': backup(); break;

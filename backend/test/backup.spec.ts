@@ -36,7 +36,7 @@ describeDb('sao lưu tự động mỗi ngày', () => {
     expect(list.status).toBe(200);
     expect(list.body.keep).toBe(3);
     expect(list.body.backups).toHaveLength(1);
-    expect(list.body.backups[0]).toMatchObject({ day: today, tanks: 32, materials: 0, tx: 0 });
+    expect(list.body.backups[0]).toMatchObject({ day: today, tanks: 34, materials: 0, tx: 0 });
     expect(list.body.backups[0].stored_bytes).toBeGreaterThan(0);
     expect(list.body.backups[0].stored_bytes).toBeLessThan(list.body.backups[0].size_bytes); // đã nén
 
@@ -45,7 +45,7 @@ describeDb('sao lưu tự động mỗi ngày', () => {
     expect(got.status).toBe(200);
     expect(got.headers.get('content-type')).toMatch(/^application\/json/);
     expect(got.body).toMatchObject({ app: 'KovaNano-TMS', kind: 'server-backup', day: today, materials: [], tx: [], settings: {} });
-    expect(got.body.tanks).toHaveLength(32);
+    expect(got.body.tanks).toHaveLength(34);
     expect(typeof got.body.createdAt).toBe('string');
     const snap = await call(s.base, 'GET', '/api/data', undefined, admin);
     expect(got.body.tanks).toEqual(snap.body.tanks);
@@ -61,7 +61,7 @@ describeDb('sao lưu tự động mỗi ngày', () => {
     expect(w.status).toBe(200);
     const now = await call(s.base, 'POST', '/api/backups', undefined, admin);
     expect(now.status).toBe(201);
-    expect(now.body.backup).toMatchObject({ day: today, materials: 1, tanks: 32, tx: 1, version: w.body.version });
+    expect(now.body.backup).toMatchObject({ day: today, materials: 1, tanks: 34, tx: 1, version: w.body.version });
 
     const backup = s.moduleRef.get(BackupService);
     expect(await backup.daily()).toBe(true);

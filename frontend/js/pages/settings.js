@@ -12,7 +12,7 @@
     return html`
       <dl class="kv cols-2">
         <div><dt>Nơi lưu</dt><dd>PostgreSQL trên máy chủ (Supabase) — mọi máy dùng chung, cập nhật tức thì</dd></div>
-        <div><dt>Số liệu</dt><dd>${st.tanks().length} bồn · ${st.materials().length} nguyên liệu · ${fmt.n(st.txAll().length, 0)} giao dịch</dd></div>
+        <div><dt>Số liệu</dt><dd>${st.tanks().length} bồn · ${fmt.n(st.txAll().length, 0)} giao dịch</dd></div>
         <div><dt>Sao lưu tự động</dt><dd>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</dd></div>
         <div><dt>Nhật ký thay đổi</dt><dd>Máy chủ ghi lại mọi lần thêm/sửa/xóa kèm người thực hiện</dd></div>
       </dl>
@@ -21,7 +21,7 @@
         ${admin ? html`<button type="button" class="btn" data-act="import">${icon('upload')}Khôi phục từ file sao lưu…</button>
         <input type="file" id="st-import" accept=".json,application/json" hidden>` : ''}
       </div>
-      <p class="muted small">File sao lưu chứa toàn bộ cấu hình bồn, nguyên liệu và giao dịch.
+      <p class="muted small">File sao lưu chứa toàn bộ cấu hình bồn và giao dịch.
         ${admin ? html`Khôi phục sẽ <strong>thay thế toàn bộ</strong> dữ liệu trên máy chủ cho mọi máy.` : 'Chỉ quản trị viên khôi phục được từ file sao lưu.'}</p>`;
   }
 
@@ -46,10 +46,10 @@
       ${list.length
         ? html`<div class="table-wrap">
             <table class="data">
-              <thead><tr><th scope="col">Sao lưu lúc</th><th scope="col" class="num">Bồn</th><th scope="col" class="num">Nguyên liệu</th><th scope="col" class="num">Giao dịch</th><th scope="col" class="num">Dung lượng</th><th scope="col" class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <thead><tr><th scope="col">Sao lưu lúc</th><th scope="col" class="num">Bồn</th><th scope="col" class="num">Giao dịch</th><th scope="col" class="num">Dung lượng</th><th scope="col" class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
               <tbody>${list.map((b) => html`<tr>
                 <td>${fmt.dt(b.created_at)}</td>
-                <td class="num">${fmt.n(b.tanks, 0)}</td><td class="num">${fmt.n(b.materials, 0)}</td><td class="num">${fmt.n(b.tx, 0)}</td>
+                <td class="num">${fmt.n(b.tanks, 0)}</td><td class="num">${fmt.n(b.tx, 0)}</td>
                 <td class="num">${fmt.n(Math.max(1, b.stored_bytes / 1024), 0)} KB</td>
                 <td class="actions"><button type="button" class="btn btn-sm" data-act="bk-get" data-day="${b.day}">${icon('download')}Tải file</button>
                   <button type="button" class="btn btn-sm btn-danger-ghost" data-act="bk-restore" data-day="${b.day}">Khôi phục…</button></td>
@@ -72,7 +72,7 @@
     }
     const ok = await confirmBox({
       title: 'Khôi phục dữ liệu?',
-      message: html`<p>${source} — sao lưu lúc ${obj.exportedAt ? fmt.dt(obj.exportedAt) : '—'}: ${parsed.tanks.length} bồn, ${parsed.materials.length} nguyên liệu, ${fmt.n(parsed.tx.length, 0)} giao dịch${parsed.demo ? ` (bỏ ${fmt.n(parsed.demo, 0)} giao dịch mẫu của bản cũ)` : ''}.</p>
+      message: html`<p>${source} — sao lưu lúc ${obj.exportedAt ? fmt.dt(obj.exportedAt) : '—'}: ${parsed.tanks.length} bồn, ${fmt.n(parsed.tx.length, 0)} giao dịch${parsed.demo ? ` (bỏ ${fmt.n(parsed.demo, 0)} giao dịch mẫu của bản cũ)` : ''}.</p>
         <p>Toàn bộ dữ liệu hiện tại trên máy chủ sẽ bị <strong>thay thế</strong> — mọi máy đều thấy dữ liệu này. Dữ liệu hiện tại vẫn còn trong bản sao lưu tự động của hôm nay và nhật ký thay đổi.</p>`,
       confirmText: 'Khôi phục',
       danger: true,
@@ -80,7 +80,7 @@
     if (!ok) return;
     try {
       const r = await st.importData(obj);
-      toast('good', `Đã khôi phục ${r.tanks} bồn, ${r.materials} nguyên liệu, ${fmt.n(r.tx, 0)} giao dịch${r.dropped ? ` (bỏ qua ${r.dropped} dòng lỗi)` : ''}.`, 6500);
+      toast('good', `Đã khôi phục ${r.tanks} bồn, ${fmt.n(r.tx, 0)} giao dịch${r.dropped ? ` (bỏ qua ${r.dropped} dòng lỗi)` : ''}.`, 6500);
     } catch (er) {
       toast('critical', 'Không khôi phục được: ' + er.message, 8000);
     }
@@ -121,18 +121,12 @@
               ${lockNote}
               <fieldset class="plain" ${admin ? '' : 'disabled'}>
                 <div class="form-grid">
-                  <div class="field"><label for="st-win">Số ngày tính TB tiêu thụ</label>
-                    <select id="st-win" name="avgWindowDays">${[7, 14, 21, 28, 30, 60, 90].map((d) => html`<option value="${d}" ${s.avgWindowDays === d ? 'selected' : ''}>${d} ngày</option>`)}</select>
-                    <div class="help">Dùng cho số ngày đủ dùng và điểm cần nạp.</div></div>
                   <div class="field"><label for="st-hour">Ngày sản xuất bắt đầu lúc</label>
                     <select id="st-hour" name="dayStartHour">${hours.map((h) => html`<option value="${h}" ${s.dayStartHour === h ? 'selected' : ''}>${KN.ui.pad(h)}:00${h === 0 ? ' (nửa đêm)' : ''}</option>`)}</select>
                     <div class="help">Giao dịch trước giờ này được tính vào ngày hôm trước.</div></div>
                   <div class="field"><label for="st-tol">Ngưỡng cảnh báo chênh lệch đo (%)</label>
                     <input id="st-tol" name="varianceTolPct" type="text" inputmode="decimal" value="${KN.forms.fnum(s.varianceTolPct)}">
                     <div class="help">Cảnh báo khi số đo lệch so với sổ sách từ mức này trở lên.</div><div class="field-error" data-err="varianceTolPct"></div></div>
-                  <div class="field"><label for="st-warn">Cảnh báo sắp hết trước (ngày)</label>
-                    <input id="st-warn" name="forecastWarnDays" type="text" inputmode="decimal" value="${KN.forms.fnum(s.forecastWarnDays)}">
-                    <div class="help">Hiện ở Tổng quan khi số ngày đủ dùng ít hơn hoặc bằng mức này.</div><div class="field-error" data-err="forecastWarnDays"></div></div>
                 </div>
                 ${admin ? html`<div class="btn-row"><button type="submit" class="btn btn-primary">Lưu thông số</button></div>` : ''}
               </fieldset>
@@ -166,14 +160,12 @@
         const form = e.target;
         const f = form.elements;
         const tol = C.parseNumber(f.varianceTolPct.value);
-        const warn = C.parseNumber(f.forecastWarnDays.value);
         let bad = false;
         const err = (n, m) => { form.querySelector(`[data-err="${n}"]`).textContent = m || ''; f[n].setAttribute('aria-invalid', m ? 'true' : 'false'); if (m) bad = true; };
         err('varianceTolPct', tol > 0 && tol <= 50 ? '' : 'Nhập số trong khoảng 0,1 – 50.');
-        err('forecastWarnDays', warn >= 0 && warn <= 60 ? '' : 'Nhập số trong khoảng 0 – 60.');
         if (bad) { form.querySelector('[aria-invalid="true"]').focus(); return; }
         try {
-          await st.saveSettings({ avgWindowDays: +f.avgWindowDays.value, dayStartHour: +f.dayStartHour.value, varianceTolPct: tol, forecastWarnDays: warn });
+          await st.saveSettings({ dayStartHour: +f.dayStartHour.value, varianceTolPct: tol });
           toast('good', 'Đã lưu thông số tính toán.');
         } catch (er) {
           toast('critical', er.message, 6500);
@@ -220,7 +212,7 @@
         try {
           if (act === 'bk-now') {
             const r = await KN.api.backups.now();
-            toast('good', `Đã sao lưu trên máy chủ: ${r.backup.tanks} bồn, ${r.backup.materials} nguyên liệu, ${fmt.n(r.backup.tx, 0)} giao dịch.`);
+            toast('good', `Đã sao lưu trên máy chủ: ${r.backup.tanks} bồn, ${fmt.n(r.backup.tx, 0)} giao dịch.`);
             await load();
             return;
           }

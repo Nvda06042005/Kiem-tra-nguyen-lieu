@@ -3,15 +3,17 @@
 Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xuất. Mọi số liệu lưu thẳng vào cơ sở dữ liệu PostgreSQL
 (Supabase) qua máy chủ API; mọi máy đang mở trang thấy thay đổi ngay.
 
-- **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu.
-- **Màn hình giám sát**: hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, tab theo khu vực, tự chuyển khu, toàn màn hình cho TV xưởng. Bồn chưa chọn loại thì vẽ theo hình học bồn.
-- **Bồn đang chứa gì**: nguyên liệu, khối lượng riêng, lượng còn lại của từng lần nạp (ước tính FIFO).
-- **Lịch sử nạp**: mọi lần nạp, kèm tồn trước/sau và mức sau khi nạp.
-- **Tiêu thụ theo ngày**: sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn; trung bình/ngày, còn đủ dùng bao nhiêu ngày, điểm cần nạp.
-- **Tính bồn**: quy đổi chiều cao ↔ thể tích ↔ khối lượng cho bồn trụ đứng (đáy phẳng/côn/elip/bán cầu), trụ nằm ngang (đầu phẳng/elip 2:1/bán cầu/chỏm cầu), hộp chữ nhật, hoặc theo barem; lập barem và xuất Excel.
+- **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu; danh sách bồn lọc và sắp xếp theo từng cột như Excel.
+- **Tổng quan**: chọn kỳ bằng lịch (từ ngày – đến ngày, lùi được nhiều năm) → tổng tồn cuối kỳ, lượng đã dùng và đã nạp trong kỳ, bảng mọi bồn trong cơ sở dữ liệu (tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức ±, tồn cuối kỳ, mức cuối kỳ).
+- **Màn hình giám sát**: chọn nhóm trong ô sổ xuống — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA); hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; tự chuyển nhóm, toàn màn hình cho TV xưởng. Bồn chưa chọn loại thì vẽ theo hình học bồn.
+- **Ngưỡng cảnh báo** từng bồn (nút gạt ở phiếu Đo mức hoặc cấu hình bồn): báo khi tồn dưới số kg / tấn đã đặt và khi bồn còn từ 5% thể tích trở xuống.
+- **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
+- **Lịch sử nạp**: mọi lần nạp, kèm tồn trước/sau và mức sau khi nạp; tổng hợp theo bồn.
+- **Tiêu thụ theo ngày**: chọn bồn và từ ngày – đến ngày để biết đã dùng bao nhiêu; sổ cân đối mỗi ngày, theo bồn, ma trận ngày × bồn. Nhật ký giao dịch lọc theo bồn và khoảng ngày như vậy.
+- **Tính bồn** giống bảng Đo mức: chọn bồn, nhập thể tích V, đường kính D, chiều cao phần trống và tỉ trọng → khối lượng trong bồn, thể tích còn, còn trống bao nhiêu tấn; lập barem của bồn và xuất Excel. Hình dạng bồn (trụ đứng, trụ nằm ngang, hộp chữ nhật, theo barem) chọn khi thêm / sửa bồn.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
-- **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống mặt sơn) và tỉ trọng sơn → khối lượng sơn = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn.
-- Cảnh báo mức thấp/rất thấp/cần nạp sớm/vượt mức nạp, cảnh báo chênh lệch khi đo kiểm; xuất Excel (.xlsx) mọi báo cáo; **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 30 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
+- **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống bề mặt trong bồn) và tỉ trọng → khối lượng = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn.
+- Cảnh báo dưới ngưỡng / gần hết / vượt mức nạp, cảnh báo chênh lệch khi đo mức; xuất Excel (.xlsx) mọi báo cáo; **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 30 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
 
@@ -30,9 +32,9 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/config.js       địa chỉ máy chủ API
   js/api.js          đăng nhập, gọi API, kênh cập nhật tức thì (SSE)
   js/store.js        số liệu đang mở: đọc/ghi qua máy chủ, nhận thay đổi của máy khác
-  js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, dự báo
+  js/calc.js         công thức: hình học bồn, barem, sổ kho, tiêu thụ, nhóm giám sát, ngưỡng cảnh báo
   js/paint-fx.js     hiệu ứng sơn bóng (WebGL) cho dải sơn ở thanh trên, chuyển từ React Bits "Metallic Paint"
-  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, nguyên liệu, tính bồn,
+  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, tính bồn,
                      hướng dẫn; tài khoản & máy chủ, cài đặt & sao lưu không có trên menu: #/account, #/settings)
   assets/tanks/      hình các loại bồn (WebP nền trong) cho màn hình giám sát
   third-party/       giấy phép mã bên thứ ba (React Bits: MIT + Commons Clause)
@@ -59,11 +61,12 @@ cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi AP
 
 Khi dùng thật:
 
-1. **Nguyên liệu**: thêm nguyên liệu với khối lượng riêng (kg/L), thời gian chờ hàng, số ngày dự phòng.
-2. **Bồn chứa → Sửa cấu hình**: 32 bồn có sẵn (101–126, 205–208, 218, 219), đã gán loại bồn theo xưởng (113, 115, 122
-   chưa chọn: chọn ở ô **Loại bồn**); nhập hình dạng và kích thước *bên trong* (mm) hoặc dán barem kiểm định; đặt mức nạp tối đa, ngưỡng thấp/rất thấp, thể tích chết; **Vị trí** dạng `Khu A – …` để màn hình giám sát chia tab theo khu.
-3. **Đo kiểm** từng bồn một lần để ghi tồn đầu kỳ.
-4. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất; **Điều chỉnh** khi cần sửa tồn sổ sách
+1. **Bồn chứa → Sửa cấu hình**: 34 bồn có sẵn (101–126, 205–208, 214, 215, 218, 219), đã gán loại bồn theo xưởng (113,
+   115, 122, 214, 215 chưa chọn: chọn ở mục **Hình bồn trên màn hình giám sát**); chọn hình dạng và nhập kích thước như
+   bảng Đo mức (trụ đứng: thể tích V m³, đường kính D m) hoặc dán barem kiểm định; đổi **Nhóm giám sát** nếu bồn không
+   thuộc nhóm mặc định; bật **Đặt ngưỡng cảnh báo** nếu cần báo sớm.
+2. **Đo mức** từng bồn một lần để ghi tồn đầu kỳ.
+3. Hằng ngày: ghi **Nạp** khi nhận hàng, **Xuất dùng** khi lấy cho sản xuất; **Điều chỉnh** khi cần sửa tồn sổ sách
    (chuyển bồn, hư hỏng, lấy mẫu…); **Đo mức** khi cần đối chiếu (nếu đo định kỳ thì nên cùng một giờ mỗi ngày). Bốn nút
    này nằm trên thanh trên cùng.
 
@@ -77,7 +80,7 @@ về thời điểm trước, lấy lại quyền quản trị: [database/HUONG_
 
 ## Cách tính
 
-Kích thước tính bằng mm, thể tích bằng lít (1 L = 1.000.000 mm³), khối lượng bằng kg, khối lượng riêng (KLR) bằng kg/L; R = D/2, h là chiều cao chất lỏng tính từ điểm thấp nhất của bồn.
+Kích thước tính bằng mm, thể tích bằng lít (1 L = 1.000.000 mm³), khối lượng bằng kg, tỉ trọng bằng kg/L (= g/cm³ = tấn/m³); R = D/2, h là chiều cao chất lỏng tính từ điểm thấp nhất của bồn.
 
 | Bồn | Thể tích chất lỏng V(h) |
 |---|---|
@@ -89,17 +92,18 @@ Kích thước tính bằng mm, thể tích bằng lít (1 L = 1.000.000 mm³), 
 | Hộp chữ nhật / IBC | L·W·h |
 | Theo barem | Nội suy tuyến tính giữa hai dòng: V₁ + (V₂ − V₁)·(h − h₁)/(h₂ − h₁) |
 
-Quy đổi ngược thể tích → chiều cao: chia đôi (bisection) trên V(h), hoặc nội suy ngược trên barem. Khối lượng = V × KLR.
+Quy đổi ngược thể tích → chiều cao: chia đôi (bisection) trên V(h), hoặc nội suy ngược trên barem. Khối lượng = V × tỉ trọng
+(tỉ trọng của lần đo mức gần nhất của bồn; chưa đo thì 1 kg/L).
 
-Sổ kho của mỗi bồn ghi theo sự kiện (nạp +, xuất −, điều chỉnh ±, đo kiểm = đặt tồn bằng số đo thực tế):
+Sổ kho của mỗi bồn ghi theo sự kiện (nạp +, xuất −, điều chỉnh ±, đo mức = đặt tồn bằng số đo thực tế):
 
 - Chênh lệch đo = số đo thực tế − tồn sổ sách (lần đo đầu tiên là tồn đầu kỳ).
-- Tồn cuối ngày = Tồn đầu + Khởi tạo + Nạp − Xuất đã ghi ± Điều chỉnh + Chênh lệch đo.
-- **Tiêu thụ thực tế** = Xuất đã ghi − Chênh lệch đo.
-- **TB tiêu thụ/ngày** = tổng tiêu thụ thực tế của N ngày đã kết thúc gần nhất ÷ N (mặc định 14, chỉnh ở trang Cài đặt `#/settings`).
-- **Đủ dùng (ngày)** = (tồn − thể tích chết × KLR) ÷ TB tiêu thụ/ngày.
-- **Điểm cần nạp** = TB tiêu thụ/ngày × (chờ hàng + dự phòng) + tồn chết.
+- Tồn cuối kỳ = Tồn đầu kỳ + Nạp − Xuất đã ghi ± Điều chỉnh ± Đo mức (lần đo đầu tiên + các chênh lệch đo).
+- **Đã dùng** (Tổng quan, Tiêu thụ theo ngày) = tổng các phiếu Xuất dùng đã ghi trong kỳ; chênh lệch khi đo mức hiện riêng ở
+  cột **Đo mức ±** (lượng hao hụt chưa ghi nhận không cộng vào lượng đã dùng).
 - **Còn nạp được** = dung tích × mức nạp tối đa (%) − thể tích hiện tại.
+- **Cảnh báo** (bồn đã bật nút gạt): **Dưới ngưỡng** khi tồn ≤ số kg / tấn đã đặt; **Gần hết** khi bồn còn ≤ 5% dung tích.
+  Bồn chưa bật thì không báo mức thấp.
 
 Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (trang Cài đặt `#/settings`, không có trên menu). Giải thích đầy đủ và trạng thái cảnh báo: trang **Hướng dẫn & công thức** trong ứng dụng.
 
@@ -107,10 +111,10 @@ Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (trang Cà
 
 | Bảng | Nội dung |
 |---|---|
-| `kovanano_materials` | `id, code, name, density, lead_time_days, safety_days, note` |
-| `kovanano_tanks` | `id, code, name, material_id, location, shape (vcyl/hcyl/rect/table), geometry {D, H, L, W, bottom, coneH, coneD, dishZ, heads, headZ, table}, max_fill_pct, low_pct, crit_pct, dead_volume_l, ref_height_mm` |
+| `kovanano_materials` | `id, code, name, density, lead_time_days, safety_days, note` — chỉ giữ dữ liệu cũ; giao diện không còn trang Nguyên liệu |
+| `kovanano_tanks` | `id, code, name, material_id, location, shape (vcyl/hcyl/rect/table), geometry {D, H, L, W, bottom, coneH, coneD, dishZ, heads, headZ, table}, max_fill_pct, low_pct, crit_pct, dead_volume_l, ref_height_mm, extra` — `extra` (JSON) giữ loại bồn `models`, nhóm giám sát `group`, ngưỡng cảnh báo `alert {on, kg, unit}` |
 | `kovanano_tx` | giao dịch `refill / usage / measure / adjust`: `tank_id, ts, qty_kg, qty_l, measured_kg, height_mm, volume_l, density, material_id, lot, supplier, doc_no, batch_no, product, reason, operator, note` + `created_by`, `inserted_at` do máy chủ ghi |
-| `kovanano_settings` | thông số dùng chung: tên nhà máy, số ngày tính trung bình, giờ bắt đầu ngày sản xuất, ngưỡng chênh lệch đo, số ngày cảnh báo sắp hết |
+| `kovanano_settings` | thông số dùng chung: tên nhà máy, giờ bắt đầu ngày sản xuất, ngưỡng chênh lệch đo |
 | `kovanano_users`, `kovanano_audit` | tài khoản; nhật ký mọi lần thêm/sửa/xóa |
 | `kovanano_backups` | sao lưu tự động mỗi ngày (toàn bộ dữ liệu kho, nén gzip, giữ 30 bản) |
 
@@ -124,7 +128,7 @@ cd frontend && npm test   # công thức, ánh xạ dữ liệu, hai máy cùng 
 cd backend && npm test    # migration, đăng nhập, quyền, ghi dữ liệu, cập nhật tức thì — trên PostgreSQL tạm
 ```
 
-Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ ngang D 2.000 × L 4.000 đầu elip 2:1 = 14.660,8 L; đáy côn D 1.500, thân 2.000, côn 800 = 4.005,5 L), tính đối xứng V(h) + V(D − h), quy đổi ngược, barem, sổ cân đối ngày, trung bình tiêu thụ, FIFO, trạng thái cảnh báo, đọc số kiểu Việt Nam. Máy chủ: migration trên cơ sở dữ liệu trống và từ chối file bị sửa, mật khẩu tạm bắt đổi, khóa tài khoản đăng xuất ngay, vai trò chỉ xem không ghi được, ghi nhiều bảng trong một transaction, sự kiện cập nhật tức thì. GitHub Actions chạy cả hai mỗi lần đẩy mã.
+Kiểm tra công thức thể tích với giá trị đã biết (ví dụ trụ ngang D 2.000 × L 4.000 đầu elip 2:1 = 14.660,8 L; đáy côn D 1.500, thân 2.000, côn 800 = 4.005,5 L), tính đối xứng V(h) + V(D − h), quy đổi ngược, barem, sổ cân đối ngày, tổng hợp theo kỳ, FIFO, nhóm giám sát, ngưỡng cảnh báo, đọc số kiểu Việt Nam. Máy chủ: migration trên cơ sở dữ liệu trống và từ chối file bị sửa, mật khẩu tạm bắt đổi, khóa tài khoản đăng xuất ngay, vai trò chỉ xem không ghi được, ghi nhiều bảng trong một transaction, sự kiện cập nhật tức thì. GitHub Actions chạy cả hai mỗi lần đẩy mã.
 
 ## Hướng phát triển
 

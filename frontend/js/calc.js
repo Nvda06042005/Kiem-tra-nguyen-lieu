@@ -90,6 +90,50 @@
     return tankModels(t).map((k) => TANK_MODELS[k].label).join(' + ');
   }
 
+  /**
+   * Nhóm bồn trên Màn hình giám sát (theo danh sách của xưởng):
+   *   chất rắn: bồn 214, 215 · pasti: 205 (P3), 206 (PC), 207 (P6), 208 (P5), 218 (PD2), 219 (PA)
+   *   chất lỏng: mọi bồn trừ nhóm chất rắn (nên gồm cả các bồn pasti).
+   * Bồn mới hoặc bồn muốn đổi nhóm: chọn "Nhóm giám sát" trong cấu hình bồn (lưu ở trường group, cột extra).
+   */
+  const TANK_GROUPS = {
+    liquid: { label: 'Kiểm soát chất lỏng', short: 'Chất lỏng' },
+    solid: { label: 'Kiểm soát chất rắn', short: 'Chất rắn' },
+    pasti: { label: 'Kiểm soát pasti', short: 'Pasti' },
+  };
+  const GROUP_OF_CODE = { 214: 'solid', 215: 'solid', 205: 'pasti', 206: 'pasti', 207: 'pasti', 208: 'pasti', 218: 'pasti', 219: 'pasti' };
+  /** Tên gọi của bồn pasti ở xưởng. */
+  const PASTI_LABELS = { 205: 'P3', 206: 'PC', 207: 'P6', 208: 'P5', 218: 'PD2', 219: 'PA' };
+  const codeKey = (t) => String((t && t.code) || '').trim().toLowerCase();
+
+  /** Nhóm của 1 bồn: 'liquid' | 'solid' | 'pasti' (chọn trong cấu hình bồn, chưa chọn thì theo mã bồn). */
+  function tankGroup(t) {
+    if (t && Object.prototype.hasOwnProperty.call(TANK_GROUPS, t.group)) return t.group;
+    return GROUP_OF_CODE[codeKey(t)] || 'liquid';
+  }
+  /** Bồn có hiện trong nhóm g không — nhóm chất lỏng gồm mọi bồn không thuộc chất rắn. */
+  function inGroup(t, g) {
+    const own = tankGroup(t);
+    return g === 'liquid' ? own !== 'solid' : own === g;
+  }
+  /** Tên gọi ngắn của bồn (VD bồn 208 là "P5"); không có thì chuỗi rỗng. */
+  function tankLabel(t) {
+    return PASTI_LABELS[codeKey(t)] || '';
+  }
+
+  /**
+   * Ngưỡng cảnh báo của 1 bồn — bật bằng nút gạt "Đặt ngưỡng cảnh báo" ở phiếu Đo mức hoặc cấu hình bồn.
+   * Khi bật: báo "Dưới ngưỡng" khi tồn ≤ kg đã đặt (đặt theo kg hoặc tấn, có thể bỏ trống) và
+   * báo "Gần hết" khi bồn còn ≤ 5% thể tích. Chưa bật thì không cảnh báo mức thấp.
+   */
+  const NEAR_EMPTY_PCT = 5;
+  function alertOf(t) {
+    const a = t && t.alert;
+    if (!a || a.on !== true) return null;
+    const kg = num(a.kg, NaN);
+    return { on: true, kg: kg > 0 ? kg : null, unit: a.unit === 't' ? 't' : 'kg', nearPct: NEAR_EMPTY_PCT };
+  }
+
   /** Độ sâu phần đáy (mm) của bồn trụ đứng. */
   function vBottomDepth(g) {
     const D = num(g.D);
@@ -266,10 +310,10 @@
   const SHEET_PI = 3.14;
 
   /**
-   * Khối lượng sơn trong bồn trụ đứng, đúng công thức Excel  =B3*B7-(3.14*B5*B5*(B6/100)*B7):
+   * Khối lượng trong bồn trụ đứng, đúng công thức Excel  =B3*B7-(3.14*B5*B5*(B6/100)*B7):
    *   V (B3) thể tích bồn, m³ · r (B5) bán kính = đường kính D ÷ 2, m
-   *   hCm (B6) chiều cao phần đo được, cm — đo từ miệng bồn xuống mặt sơn (phần trống)
-   *   density (B7) tỉ trọng sơn, g/cm³ (= tấn/m³ = kg/L)
+   *   hCm (B6) chiều cao phần đo được, cm — đo từ miệng bồn xuống bề mặt trong bồn (phần trống)
+   *   density (B7) tỉ trọng, g/cm³ (= tấn/m³ = kg/L)
    * Kết quả tons = m³ × g/cm³ = tấn. Tính đúng thứ tự phép tính của ô Excel.
    */
   function sheetMass(V, D, hCm, density) {
@@ -365,13 +409,13 @@
    *   refill  — Nạp vào bồn (+qtyKg)
    *   usage   — Xuất dùng cho sản xuất (−qtyKg)
    *   adjust  — Điều chỉnh ± (chuyển bồn, hủy hàng, trả NCC...)
-   *   measure — Đo kiểm/kiểm kê: đặt tồn thực tế = measuredKg.
+   *   measure — Đo mức/kiểm kê: đặt tồn thực tế = measuredKg.
    *             Lần đo đầu tiên của bồn = tồn đầu kỳ (không tính chênh lệch).
    * ------------------------------------------------------------------ */
   const TX_TYPES = {
     refill: { label: 'Nạp', short: 'Nạp' },
     usage: { label: 'Xuất dùng', short: 'Xuất' },
-    measure: { label: 'Đo kiểm', short: 'Đo' },
+    measure: { label: 'Đo mức', short: 'Đo' },
     adjust: { label: 'Điều chỉnh', short: 'ĐC' },
   };
 
@@ -458,6 +502,41 @@
     return out;
   }
 
+  /**
+   * Tổng hợp cả kỳ [fromKey, toKey] cho 1 bồn (không lập sổ từng ngày — dùng cho kỳ dài nhiều năm):
+   * tồn đầu kỳ, khởi tạo (lần đo đầu), nạp, xuất, điều chỉnh, chênh lệch đo, tồn cuối kỳ, số lần.
+   *  Tồn cuối = Tồn đầu + Khởi tạo + Nạp − Xuất ± Điều chỉnh + Chênh lệch đo
+   */
+  function periodSummary(rows, fromKey, toKey, keyOf) {
+    const s = {
+      open: 0, init: 0, refill: 0, usage: 0, adj: 0, measVar: 0, close: 0,
+      refillCount: 0, usageCount: 0, measureCount: 0, adjustCount: 0, txCount: 0, consumption: 0,
+    };
+    let i = 0;
+    let bal = 0;
+    while (i < rows.length && keyOf(rows[i].tx.ts) < fromKey) { bal = rows[i].after; i++; }
+    s.open = bal;
+    while (i < rows.length && keyOf(rows[i].tx.ts) <= toKey) {
+      const r = rows[i];
+      switch (r.tx.type) {
+        case 'refill': s.refill += r.delta; s.refillCount++; break;
+        case 'usage': s.usage += -r.delta; s.usageCount++; break;
+        case 'adjust': s.adj += r.delta; s.adjustCount++; break;
+        case 'measure':
+          if (r.opening) s.init += r.delta; else s.measVar += r.variance;
+          s.measureCount++;
+          break;
+        default: break;
+      }
+      bal = r.after;
+      s.txCount++;
+      i++;
+    }
+    s.close = bal;
+    s.consumption = s.usage - s.measVar;
+    return s;
+  }
+
   /** Cộng dồn nhiều sổ ngày (cùng dải ngày) thành một. */
   function sumLedgers(ledgers) {
     if (!ledgers.length) return [];
@@ -524,17 +603,18 @@
    * ------------------------------------------------------------------ */
   const STATUS = {
     ok: { label: 'Bình thường', tone: 'good', icon: 'check', rank: 0 },
-    reorder: { label: 'Cần nạp sớm', tone: 'warning', icon: 'clock', rank: 2 },
-    low: { label: 'Mức thấp', tone: 'serious', icon: 'alert', rank: 3 },
-    critical: { label: 'Rất thấp', tone: 'critical', icon: 'octagon', rank: 4 },
+    low: { label: 'Dưới ngưỡng', tone: 'serious', icon: 'alert', rank: 3 },
+    critical: { label: 'Gần hết', tone: 'critical', icon: 'octagon', rank: 4 },
     empty: { label: 'Hết', tone: 'critical', icon: 'xcircle', rank: 5 },
     over: { label: 'Vượt mức nạp', tone: 'critical', icon: 'alert', rank: 4 },
     nodata: { label: 'Chưa có dữ liệu', tone: 'neutral', icon: 'info', rank: 1 },
   };
+  /** Trạng thái cần chú ý (đếm trên thanh bên, lọc ở Bồn chứa). */
+  const ATTENTION = ['low', 'critical', 'empty', 'over'];
 
   /**
-   * opts: { density, leadTimeDays, safetyDays, windowDays, keyOf, now }
-   * tank: { maxFillPct, lowPct, critPct, deadVolumeL }
+   * opts: { density, keyOf, now }
+   * tank: { maxFillPct, deadVolumeL, alert } — cảnh báo mức thấp theo ngưỡng đã bật (alertOf).
    */
   function tankMetrics(tank, geo, rows, balanceKg, opts) {
     const density = num(opts.density, 1) > 0 ? num(opts.density, 1) : 1;
@@ -550,13 +630,6 @@
     const deadKg = deadL * density;
     const usableKg = Math.max(0, balanceKg - deadKg);
     const todayKey = opts.keyOf(now);
-    const avg = averageDaily(rows, opts.keyOf, todayKey, opts.windowDays);
-    const adu = avg ? avg.adu : null;
-    const daysLeft = adu == null ? null : adu > 1e-9 ? usableKg / adu : Infinity;
-    const emptyAt = daysLeft != null && Number.isFinite(daysLeft) ? now + daysLeft * 864e5 : null;
-    const lead = Math.max(0, num(opts.leadTimeDays));
-    const safety = Math.max(0, num(opts.safetyDays));
-    const ropKg = adu != null ? adu * (lead + safety) + deadKg : null;
     const today = rows.length ? dailyLedger(rows, todayKey, todayKey, opts.keyOf)[0] : null;
     let lastRefill = null, lastMeasure = null;
     for (let i = rows.length - 1; i >= 0 && (!lastRefill || !lastMeasure); i--) {
@@ -565,20 +638,20 @@
       if (!lastMeasure && t.type === 'measure') lastMeasure = rows[i];
     }
     const hasData = rows.length > 0;
+    const alert = alertOf(tank);
     let status = 'ok';
     if (!hasData) status = 'nodata';
     else if (capL > 0 && pct > maxFillPct + 0.05) status = 'over';
     else if (usableKg <= 1e-6) status = 'empty';
-    else if (pct <= num(tank.critPct, 10)) status = 'critical';
-    else if (pct <= num(tank.lowPct, 20)) status = 'low';
-    else if (ropKg != null && balanceKg <= ropKg) status = 'reorder';
+    else if (alert && capL > 0 && pct <= alert.nearPct) status = 'critical';
+    else if (alert && alert.kg != null && balanceKg <= alert.kg) status = 'low';
     return {
-      hasData, status, balanceKg, density, volL, pct, heightMm, capL, capKg: capL * density,
+      hasData, status, alert, balanceKg, density, volL, pct, heightMm, capL, capKg: capL * density,
       maxFillPct, maxFillL, maxFillKg: maxFillL * density, ullageL, ullageKg: ullageL * density,
-      deadL, deadKg, usableKg, adu, avg, daysLeft, emptyAt, ropKg,
+      deadL, deadKg, usableKg,
       suggestKg: Math.max(0, maxFillL * density - balanceKg),
-      todayConsumption: today ? today.consumption : 0, todayRefill: today ? today.refill : 0,
-      lastRefill, lastMeasure, leadTimeDays: lead, safetyDays: safety,
+      todayConsumption: today ? today.consumption : 0, todayUsage: today ? today.usage : 0, todayRefill: today ? today.refill : 0,
+      lastRefill, lastMeasure,
     };
   }
 
@@ -637,11 +710,12 @@
 
   return {
     PI, MM3_PER_L, num, clamp,
-    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
+    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
+    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, NEAR_EMPTY_PCT, alertOf,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
     SHEET_PI, sheetMass, fitVcyl,
     pad, localKey, toMs, makeKeyFn, keyToDate, addDays, keyRange, daysBetweenKeys, dayStartMs,
-    txCompare, replay, balanceAt, dailyLedger, sumLedgers, averageDaily, fifoLots, tankMetrics,
+    txCompare, replay, balanceAt, dailyLedger, periodSummary, sumLedgers, averageDaily, fifoLots, tankMetrics,
     parseNumber, parseTableText, niceTicks,
   };
 });

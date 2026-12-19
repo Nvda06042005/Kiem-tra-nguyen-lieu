@@ -139,6 +139,12 @@
     lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
     grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+    filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    sortAsc: '<path d="m3 8 4-4 4 4"/><path d="M7 4v16"/><path d="M11 12h4"/><path d="M11 16h7"/><path d="M11 20h10"/>',
+    sortDesc: '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="M11 4h10"/><path d="M11 8h7"/><path d="M11 12h4"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   };
 
   function injectIcons() {
@@ -160,12 +166,12 @@
     return html`<span class="badge tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>`;
   }
   /** Màu chất lỏng/thanh mức theo trạng thái — khớp tông của nhãn trạng thái (luôn đi kèm nhãn + biểu tượng). */
-  const TONE_FILL = { ok: 'accent', reorder: 'warning', low: 'serious', critical: 'critical', empty: 'critical', over: 'critical', nodata: 'none' };
+  const TONE_FILL = { ok: 'accent', low: 'serious', critical: 'critical', empty: 'critical', over: 'critical', nodata: 'none' };
   function meter(pct, status) {
     const w = Math.max(0, Math.min(100, pct || 0));
     return html`<span class="meter fill-${TONE_FILL[status] || 'accent'}" role="img" aria-label="${fmt.pct(pct)} dung tích"><span style="width:${w.toFixed(1)}%"></span></span>`;
   }
-  /** Tên loại giao dịch (nạp / xuất dùng / đo kiểm / điều chỉnh) và nhãn kèm biểu tượng. */
+  /** Tên loại giao dịch (nạp / xuất dùng / đo mức / điều chỉnh) và nhãn kèm biểu tượng. */
   const txLabel = (type) => (C.TX_TYPES[type] || { label: type }).label;
   const TX_ICON = { refill: 'refill', usage: 'usage', measure: 'measure', adjust: 'adjust' };
   function txChip(type) {
@@ -180,15 +186,23 @@
   const toInputDate = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const fromInputDT = (s) => { const t = new Date(s).getTime(); return Number.isFinite(t) ? t : NaN; };
 
-  /** Các khoảng thời gian dựng sẵn cho bộ lọc. */
+  /** Các khoảng thời gian dựng sẵn cho bộ lọc (xem lại được nhiều năm: "3 năm qua", "Toàn bộ" hoặc chọn ngày trên lịch). */
   const RANGES = [
     ['7d', '7 ngày qua'], ['14d', '14 ngày qua'], ['30d', '30 ngày qua'], ['90d', '90 ngày qua'],
-    ['month', 'Tháng này'], ['prev', 'Tháng trước'], ['all', 'Toàn bộ'], ['custom', 'Tùy chọn…'],
+    ['month', 'Tháng này'], ['prev', 'Tháng trước'], ['year', 'Năm nay'], ['1y', '12 tháng qua'], ['3y', '3 năm qua'],
+    ['all', 'Toàn bộ'], ['custom', 'Tự chọn ngày'],
   ];
+  /** Khoảng tự chọn dài nhất (ngày): 10 năm. */
+  const MAX_RANGE_DAYS = 3660;
   /** Trả về { from, to } dạng khoá ngày 'YYYY-MM-DD'. */
   function resolveRange(r, keyOf, firstKey) {
     const today = keyOf(Date.now());
     const back = (n) => C.addDays(today, -(n - 1));
+    const yearsBack = (n) => {
+      const d = C.keyToDate(today);
+      d.setFullYear(d.getFullYear() - n);
+      return C.addDays(C.localKey(d), 1);
+    };
     switch (r.preset) {
       case '7d': return { from: back(7), to: today };
       case '14d': return { from: back(14), to: today };
@@ -201,61 +215,93 @@
         const end = C.localKey(d);
         return { from: end.slice(0, 8) + '01', to: end };
       }
+      case 'year': return { from: today.slice(0, 5) + '01-01', to: today };
+      case '1y': return { from: yearsBack(1), to: today };
+      case '3y': return { from: yearsBack(3), to: today };
       case 'all': return { from: firstKey && firstKey < today ? firstKey : today, to: today };
       default: {
         let from = r.from || back(30), to = r.to || today;
         if (from > to) [from, to] = [to, from];
-        if (C.daysBetweenKeys(from, to) > 1830) from = C.addDays(to, -1830);
+        if (C.daysBetweenKeys(from, to) > MAX_RANGE_DAYS) from = C.addDays(to, -MAX_RANGE_DAYS);
         return { from, to };
       }
     }
   }
+  /** Khoảng đang chọn theo ngày sản xuất của kho. */
+  const rangeNow = (r) => resolveRange(r, KN.store.keyOf(), KN.store.firstKey());
+  /**
+   * Bộ chọn thời gian: chọn nhanh một kỳ hoặc bấm vào lịch "Từ ngày" – "Đến ngày" (luôn hiện ngày của kỳ đang chọn;
+   * đổi ngày thì tự chuyển sang "Tự chọn ngày").
+   */
   function rangeControls(r, idp) {
+    const { from, to } = rangeNow(r);
+    const today = KN.store.keyOf()(Date.now());
     return html`
       <div class="field field-inline">
         <label for="${idp}-preset">Thời gian</label>
         <select id="${idp}-preset" data-range="preset">${RANGES.map(([v, l]) => html`<option value="${v}" ${r.preset === v ? 'selected' : ''}>${l}</option>`)}</select>
       </div>
-      <div class="field field-inline range-custom" ${r.preset === 'custom' ? '' : 'hidden'}>
-        <label for="${idp}-from">Từ</label><input type="date" id="${idp}-from" data-range="from" value="${r.from || ''}">
-        <label for="${idp}-to">Đến</label><input type="date" id="${idp}-to" data-range="to" value="${r.to || ''}">
+      <div class="field field-inline range-dates">
+        <label for="${idp}-from">Từ ngày</label><input type="date" id="${idp}-from" data-range="from" value="${from}" max="${today}" required>
+        <label for="${idp}-to">Đến ngày</label><input type="date" id="${idp}-to" data-range="to" value="${to}" max="${today}" required>
       </div>`;
   }
   /** Gắn sự kiện cho bộ chọn thời gian; gọi cb() khi đổi. */
   function bindRange(root, r, cb) {
-    root.querySelectorAll('[data-range]').forEach((el) => {
-      el.addEventListener('change', () => {
-        r[el.dataset.range] = el.value;
-        if (el.dataset.range === 'preset') {
-          const box = root.querySelector('.range-custom');
-          if (box) box.hidden = el.value !== 'custom';
-          if (el.value === 'custom' && (!r.from || !r.to)) {
-            const today = C.localKey(new Date());
-            r.to = r.to || today;
-            r.from = r.from || C.addDays(today, -29);
-            const f = root.querySelector('[data-range="from"]'), t = root.querySelector('[data-range="to"]');
-            if (f) f.value = r.from;
-            if (t) t.value = r.to;
-          }
+    const preset = root.querySelector('[data-range="preset"]');
+    const f = root.querySelector('[data-range="from"]');
+    const t = root.querySelector('[data-range="to"]');
+    const show = () => {
+      const res = rangeNow(r);
+      if (f) f.value = res.from;
+      if (t) t.value = res.to;
+    };
+    if (preset) {
+      preset.addEventListener('change', () => {
+        r.preset = preset.value;
+        if (r.preset === 'custom' && (!r.from || !r.to)) {
+          const res = resolveRange({ preset: 'custom', from: f && f.value, to: t && t.value }, KN.store.keyOf(), KN.store.firstKey());
+          r.from = res.from;
+          r.to = res.to;
         }
+        show();
+        cb();
+      });
+    }
+    [f, t].forEach((el) => {
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (!el.value) { show(); return; } // xóa trống ô ngày → giữ kỳ cũ
+        r.preset = 'custom';
+        r.from = f.value || r.from;
+        r.to = t.value || r.to;
+        if (preset) preset.value = 'custom';
+        show();
         cb();
       });
     });
   }
 
+  /** Tên hiện trong ô chọn bồn: mã bồn, kèm tên gọi của bồn pasti (VD "208 — P5"). */
+  function tankName(t) {
+    const label = C.tankLabel(t);
+    return label ? `${t.code} — ${label}` : String(t.code);
+  }
+  /**
+   * Ngưỡng cảnh báo của bồn viết gọn (VD "Báo dưới 2 tấn · gần hết ≤ 5%"). a: tank.alert hoặc metrics.alert;
+   * nút gạt đang tắt → "Chưa bật cảnh báo".
+   */
+  function alertText(a) {
+    if (!a || a.on !== true) return 'Chưa bật cảnh báo';
+    const near = `gần hết ≤ ${C.NEAR_EMPTY_PCT}%`;
+    if (!(+a.kg > 0)) return `Báo ${near}`;
+    const lim = a.unit === 't' ? `${fmt.n(a.kg / 1000, 3)} tấn` : fmt.kg(+a.kg, 3);
+    return `Báo dưới ${lim} · ${near}`;
+  }
   function tankOptions(selected, { all = false, allLabel = 'Tất cả bồn', onlyValid = false } = {}) {
     const st = KN.store;
     const list = st.tanksSorted().filter((t) => !onlyValid || st.geoOf(t).valid);
-    return html`${all ? html`<option value="">${allLabel}</option>` : ''}${list.map((t) => {
-      const m = st.material(t.materialId);
-      return html`<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${t.code}${m ? ' — ' + m.name : ''}</option>`;
-    })}`;
-  }
-  function materialOptions(selected, { all = false, none = false } = {}) {
-    const list = [...KN.store.materials()].sort((a, b) => a.code.localeCompare(b.code, 'vi', { numeric: true }));
-    return html`${all ? html`<option value="">Tất cả nguyên liệu</option>` : ''}${none ? html`<option value="">— Chưa gán —</option>` : ''}${list.map(
-      (m) => html`<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>${m.code} — ${m.name}</option>`
-    )}`;
+    return html`${all ? html`<option value="">${allLabel}</option>` : ''}${list.map((t) => html`<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${tankName(t)}</option>`)}`;
   }
 
   /* ---------------- Hộp thoại ---------------- */
@@ -464,8 +510,8 @@
 
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL,
-    toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeControls, bindRange,
-    tankOptions, materialOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
+    toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText,
+    tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };
 })();

@@ -263,37 +263,95 @@ test('đổi thể tích/đường kính bồn từ bảng đo: giữ kiểu đ�
   assert.equal(C.fitVcyl({ shape: 'vcyl', bottom: 'hemi' }, 1900, 100), null, 'nhỏ hơn cả đáy bán cầu');
 });
 
-test('trạng thái bồn theo ngưỡng', () => {
+test('trạng thái bồn theo ngưỡng cảnh báo (nút gạt): dưới ngưỡng kg/tấn, gần hết khi còn 5%', () => {
   const geo = C.geometry({ shape: 'rect', L: 1000, W: 1000, H: 1000 }); // 1000 L
   const keyOf = C.makeKeyFn(0);
   const now = Date.parse(at(10, 12));
-  const tank = { maxFillPct: 95, lowPct: 20, critPct: 10, deadVolumeL: 0 };
-  const opts = { density: 1, leadTimeDays: 3, safetyDays: 2, windowDays: 7, keyOf, now };
-  const mk = (kg) => {
+  const opts = { density: 1, keyOf, now };
+  const mk = (kg, alert) => {
     const { rows, balance } = C.replay([tx('measure', at(1, 7), { measuredKg: kg })]);
-    return C.tankMetrics(tank, geo, rows, balance, opts);
+    return C.tankMetrics({ maxFillPct: 95, lowPct: 20, critPct: 10, deadVolumeL: 0, alert }, geo, rows, balance, opts);
   };
+  // Chưa bật cảnh báo: mức thấp không báo (ngưỡng % cũ không còn dùng); hết bồn / vượt mức nạp vẫn báo
   assert.equal(mk(500).status, 'ok');
-  assert.equal(mk(150).status, 'low');
-  assert.equal(mk(50).status, 'critical');
+  assert.equal(mk(150).status, 'ok');
+  assert.equal(mk(30).status, 'ok');
   assert.equal(mk(0).status, 'empty');
   assert.equal(mk(980).status, 'over');
+  assert.equal(mk(30, { on: false, kg: 200 }).status, 'ok', 'gạt tắt → không báo');
+  // Bật: dưới ngưỡng kg (đặt theo tấn cũng lưu ra kg) và gần hết khi còn ≤ 5% thể tích
+  const on = { on: true, kg: 200, unit: 't' };
+  assert.equal(mk(500, on).status, 'ok');
+  assert.equal(mk(200, on).status, 'low');
+  assert.equal(mk(150, on).status, 'low');
+  assert.equal(mk(50, on).status, 'critical');
+  assert.equal(mk(50.5, on).status, 'low');
+  assert.equal(mk(0, on).status, 'empty');
+  assert.equal(mk(40, { on: true }).status, 'critical', 'không đặt kg: chỉ báo gần hết 5%');
+  assert.equal(mk(150, { on: true }).status, 'ok');
+  assert.deepEqual(mk(150, on).alert, { on: true, kg: 200, unit: 't', nearPct: 5 });
+  assert.equal(mk(150).alert, null);
+  assert.equal(C.STATUS.low.label, 'Dưới ngưỡng');
+  assert.equal(C.STATUS.critical.label, 'Gần hết');
+  assert.ok(!C.STATUS.reorder, 'không còn trạng thái "Cần nạp sớm" (theo nguyên liệu)');
   const m = mk(500);
   near(m.ullageL, 450);
   near(m.heightMm, 500);
   near(m.pct, 50);
-  assert.equal(C.tankMetrics(tank, geo, [], 0, opts).status, 'nodata');
+  assert.ok(!('daysLeft' in m) && !('adu' in m) && !('ropKg' in m), 'không còn dự báo theo trung bình tiêu thụ');
+  assert.equal(C.tankMetrics({ maxFillPct: 95 }, geo, [], 0, opts).status, 'nodata');
+});
 
-  // Dự báo: tiêu thụ 100 kg/ngày, tồn 450 → điểm cần nạp = 100 × (3+2) = 500 → reorder
-  const list = [tx('measure', at(1, 7), { measuredKg: 1350 })];
-  for (let d = 1; d <= 9; d++) list.push(tx('usage', at(d, 10), { qtyKg: 100 }));
-  list.sort(C.txCompare);
-  const r = C.replay(list);
-  const mm = C.tankMetrics(tank, geo, r.rows, r.balance, opts);
-  near(mm.adu, 100);
-  near(mm.daysLeft, 4.5);
-  near(mm.ropKg, 500);
-  assert.equal(mm.status, 'reorder');
+test('nhóm Màn hình giám sát: chất lỏng = mọi bồn trừ 214, 215; pasti 205–208, 218, 219', () => {
+  const t = (code, group) => ({ code, group });
+  assert.equal(C.tankGroup(t('214')), 'solid');
+  assert.equal(C.tankGroup(t('215')), 'solid');
+  assert.equal(C.tankGroup(t('208')), 'pasti');
+  assert.equal(C.tankGroup(t('101')), 'liquid');
+  assert.equal(C.tankGroup(t('FM112')), 'liquid');
+  assert.ok(C.inGroup(t('101'), 'liquid') && C.inGroup(t('208'), 'liquid') && !C.inGroup(t('214'), 'liquid'));
+  assert.ok(C.inGroup(t('214'), 'solid') && !C.inGroup(t('101'), 'solid'));
+  assert.ok(C.inGroup(t('219'), 'pasti') && !C.inGroup(t('101'), 'pasti'));
+  assert.equal(C.tankGroup(t('301', 'solid')), 'solid', 'chọn nhóm trong cấu hình bồn');
+  assert.equal(C.tankGroup(t('214', 'liquid')), 'liquid');
+  assert.equal(C.tankGroup(t('101', 'la')), 'liquid', 'giá trị lạ → theo mã bồn');
+  const labels = ['208', '207', '206', '205', '218', '219'].map((c) => C.tankLabel(t(c))).join(',');
+  assert.equal(labels, 'P5,P6,PC,P3,PD2,PA');
+  assert.equal(C.tankLabel(t('101')), '');
+});
+
+test('tổng hợp cả kỳ cho 1 bồn (kỳ dài nhiều năm) khớp sổ từng ngày', () => {
+  const keyOf = C.makeKeyFn(0);
+  const list = [
+    tx('measure', at(1, 7), { measuredKg: 1000 }),
+    tx('refill', at(2, 8), { qtyKg: 500 }),
+    tx('usage', at(3, 9), { qtyKg: 120 }),
+    tx('adjust', at(4, 9), { qtyKg: -20 }),
+    tx('measure', at(5, 9), { measuredKg: 1350 }),
+    tx('usage', at(8, 9), { qtyKg: 50 }),
+  ].sort(C.txCompare);
+  const { rows } = C.replay(list);
+  const s = C.periodSummary(rows, '2026-12-02', '2026-12-06', keyOf);
+  near(s.open, 1000);
+  near(s.refill, 500);
+  near(s.usage, 120);
+  near(s.adj, -20);
+  near(s.measVar, -10);
+  near(s.close, 1350);
+  assert.equal(s.refillCount, 1);
+  assert.equal(s.usageCount, 1);
+  assert.equal(s.measureCount, 1);
+  assert.equal(s.adjustCount, 1);
+  assert.equal(s.txCount, 4);
+  near(s.consumption, 130);
+  const L = C.dailyLedger(rows, '2026-12-02', '2026-12-06', keyOf);
+  near(L.reduce((a, d) => a + d.consumption, 0), s.consumption);
+  near(L[L.length - 1].close, s.close);
+  const all = C.periodSummary(rows, '2026-12-01', '2026-12-31', keyOf);
+  near(all.open, 0);
+  near(all.init, 1000);
+  near(all.close, 1300);
+  near(all.open + all.init + all.refill - all.usage + all.adj + all.measVar, all.close);
 });
 
 test('đọc số kiểu Việt Nam / quốc tế & barem dán từ Excel', () => {
