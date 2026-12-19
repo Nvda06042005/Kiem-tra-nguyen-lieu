@@ -37,6 +37,8 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `005_fresh_start.sql` | Xóa dữ liệu các bản trước (còn trong nhật ký), tạo sẵn 26 bồn 101–126 (112, 124, 126 mã FM). |
 | `006_tank_models.sql` | Gán loại bồn (hình trên màn hình giám sát) cho các bồn có sẵn, lưu ở `extra.models` (117 và 125 gồm 2 bồn; 113, 115, 122 để trống); tạo thêm 6 bồn 205–208 (14 m³), 218, 219 (7 m³). Bồn đã chọn loại hoặc đã có mã đó thì giữ nguyên. |
 | `007_daily_backups.sql` | Bảng `kovanano_backups`: máy chủ tự sao lưu toàn bộ dữ liệu kho mỗi ngày (JSON nén gzip, giữ 365 bản ≈ 1 năm, tối đa 250 MB). Bật RLS, không có chính sách, không gắn trigger nhật ký (không phải dữ liệu kho). |
+| `008_solid_tanks_214_215.sql` | Thêm bồn 214, 215 (nhóm Kiểm soát chất rắn) với kích thước mặc định; bồn cùng mã đã có thì không thêm lại. |
+| `009_admin_display_name_cr.sql` | Đổi tên hiển thị của tài khoản quản trị dùng chung từ “Quản trị viên” thành “CR” (tài khoản đã tự đặt tên khác giữ nguyên; đổi lại ở trang `#/account` → Tên hiển thị). |
 
 ## Việc làm trong SQL Editor của Supabase
 

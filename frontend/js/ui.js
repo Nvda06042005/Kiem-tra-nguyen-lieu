@@ -372,14 +372,17 @@
     return label ? `${t.code} — ${label}` : String(t.code);
   }
   /**
-   * Ngưỡng cảnh báo của bồn viết gọn (VD "Báo dưới 2 tấn · gần hết ≤ 5%"). a: tank.alert hoặc metrics.alert;
-   * nút gạt đang tắt → "Chưa bật cảnh báo".
+   * Ngưỡng cảnh báo của bồn viết gọn, luôn theo kg (VD "Báo dưới 500 kg (≈ 29%) · gần hết ≤ 5%"). a: tank.alert hoặc
+   * metrics.alert; m (không bắt buộc): chỉ số bồn { capL, density } → kèm số kg đó bằng bao nhiêu % thể tích bồn.
+   * Nút gạt đang tắt → "Chưa bật cảnh báo".
    */
-  function alertText(a) {
+  function alertText(a, m) {
     if (!a || a.on !== true) return 'Chưa bật cảnh báo';
     const near = `gần hết ≤ ${C.NEAR_EMPTY_PCT}%`;
     if (!(+a.kg > 0)) return `Báo ${near}`;
-    const lim = a.unit === 't' ? `${fmt.n(a.kg / 1000, 3)} tấn` : fmt.kg(+a.kg, 3);
+    const capKg = m && m.capL > 0 ? m.capL * (m.density > 0 ? m.density : 1) : 0;
+    const p = capKg ? (+a.kg / capKg) * 100 : null;
+    const lim = fmt.kg(+a.kg, 3) + (p != null ? ` (≈ ${fmt.pct(p, p < 10 ? 1 : 0)})` : '');
     return `Báo dưới ${lim} · ${near}`;
   }
   function tankOptions(selected, { all = false, allLabel = 'Tất cả bồn', onlyValid = false } = {}) {

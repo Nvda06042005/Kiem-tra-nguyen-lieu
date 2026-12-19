@@ -4,10 +4,10 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 (Supabase) qua máy chủ API; mọi máy đang mở trang thấy thay đổi ngay.
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu; danh sách bồn lọc và sắp xếp theo từng cột như Excel.
-- **Tổng quan**: chọn kỳ bằng lịch (từ ngày – đến ngày, lùi được nhiều năm) → tổng tồn cuối kỳ, lượng đã dùng và đã nạp trong kỳ, bảng mọi bồn trong cơ sở dữ liệu (tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức ±, tồn cuối kỳ, mức cuối kỳ).
+- **Tổng quan**: chọn kỳ bằng lịch (từ ngày – đến ngày, lùi được nhiều năm) → khối **Tổng tồn kho trong kỳ** viết thành phép tính như báo cáo nhập – xuất – tồn: *Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ* (các số cộng lại khớp nhau và khớp dòng tổng của bảng; ghi rõ kỳ và số bồn được cộng), rồi bảng mọi bồn trong cơ sở dữ liệu (tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức ±, tồn cuối kỳ, mức cuối kỳ). File Excel ghi cùng phép tính ở phần đầu.
 - **Màn hình giám sát**: mở ra là **Giám sát tổng** (mọi bồn), rồi lọc theo nhóm — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA) — và theo **Loại**: Lỏng, Bột, Tote, Phuy. Hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, tote, phuy; mã gồm 2 bồn thì hiện cả 2) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; toàn màn hình cho TV xưởng. Bồn chưa chọn hình thì vẽ theo hình học bồn. Lựa chọn nằm trên địa chỉ trang (VD `#/monitor?group=liquid&kind=tote`).
 - **Loại bồn** (Lỏng / Bột / Tote / Phuy): hiện trên thẻ bồn và trang chi tiết bồn, đổi trong Sửa cấu hình. Chưa chọn thì tự theo hình bồn (tote → Tote, phuy → Phuy) và nhóm (chất rắn → Bột), còn lại là Lỏng.
-- **Ngưỡng cảnh báo** từng bồn (nút gạt ở cột Cảnh báo của bảng Bồn chứa, ở phiếu Đo mức hoặc cấu hình bồn): báo khi tồn dưới số kg / tấn đã đặt và khi bồn còn từ 5% thể tích trở xuống.
+- **Ngưỡng cảnh báo** từng bồn (nút gạt ở cột Cảnh báo của bảng Bồn chứa, ở phiếu Đo mức hoặc cấu hình bồn): nhập ngưỡng theo **kg** — ngay dưới ô tự hiện số kg đó bằng bao nhiêu % thể tích bồn; báo khi tồn dưới ngưỡng đó và khi bồn còn từ 5% thể tích trở xuống.
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
 - **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
 - **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
@@ -107,7 +107,7 @@ Sổ kho của mỗi bồn ghi theo sự kiện (nạp +, xuất −, điều ch
 - **Đã dùng** (Tổng quan, Tiêu thụ theo ngày) = tổng các phiếu Xuất dùng đã ghi trong kỳ; chênh lệch khi đo mức hiện riêng ở
   cột **Đo mức ±** (lượng hao hụt chưa ghi nhận không cộng vào lượng đã dùng).
 - **Còn nạp được** = dung tích × mức nạp tối đa (%) − thể tích hiện tại.
-- **Cảnh báo** (bồn đã bật nút gạt): **Dưới ngưỡng** khi tồn ≤ số kg / tấn đã đặt; **Gần hết** khi bồn còn ≤ 5% dung tích.
+- **Cảnh báo** (bồn đã bật nút gạt): **Dưới ngưỡng** khi tồn ≤ số kg đã đặt (`% thể tích = kg ÷ (dung tích × tỉ trọng) × 100`); **Gần hết** khi bồn còn ≤ 5% dung tích.
   Bồn chưa bật thì không báo mức thấp.
 
 Ngày sản xuất có thể bắt đầu từ một giờ khác 0:00 (trang Cài đặt `#/settings`, không có trên menu). Giải thích đầy đủ và trạng thái cảnh báo: trang **Hướng dẫn & công thức** trong ứng dụng.

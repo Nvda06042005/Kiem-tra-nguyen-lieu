@@ -42,20 +42,25 @@
     if (!alertOn(t)) return 'Tắt';
     const kg = alertKg(t);
     if (kg == null) return `≤ ${C.NEAR_EMPTY_PCT}%`;
-    return t.alert.unit === 't' ? `≤ ${fmt.n(kg / 1000, 3)} tấn` : `≤ ${fmt.n(kg, kg >= 100 ? 0 : 1)} kg`;
+    return `≤ ${fmt.n(kg, kg >= 100 ? 0 : 1)} kg`;
+  }
+  /** Chữ ngưỡng trong ô: số và "kg" tách hai phần — cột hẹp (VD màn hình 1280px, ngưỡng 5 chữ số) thì "kg" xuống dòng. */
+  function alertShortHtml(t) {
+    const s = alertShort(t);
+    return s.endsWith(' kg') ? html`<span>${s.slice(0, -3)}</span> <span>kg</span>` : s;
   }
   const ALERT_SET = { on: 'Đang bật', off: 'Đang tắt' };
   /** Ô "Cảnh báo": nút gạt (role="switch") + ngưỡng; tài khoản chỉ xem thấy nút gạt bị khóa. */
   function alertCell(t) {
     const on = alertOn(t);
     const edit = KN.api.can.write();
-    const what = on ? KN.ui.alertText(t.alert).toLowerCase() : 'đang tắt';
+    const what = on ? KN.ui.alertText(t.alert, KN.store.metrics(t.id)).toLowerCase() : 'đang tắt';
     return html`<div class="al-cell">
       <button type="button" class="al-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" data-alert-sw="${t.id}" ${edit ? '' : 'disabled'}
         aria-label="Cảnh báo bồn ${t.code}" title="${on ? `Đang bật (${what}) — bấm để tắt` : 'Đang tắt — bấm để bật và đặt ngưỡng'}"><span class="al-knob" aria-hidden="true"></span></button>
       ${on && edit
-        ? html`<button type="button" class="al-lim" data-alert-edit="${t.id}" aria-label="Sửa ngưỡng cảnh báo bồn ${t.code} (${what})" title="Sửa ngưỡng cảnh báo">${alertShort(t)}</button>`
-        : html`<span class="al-lim${on ? '' : ' is-off'}">${alertShort(t)}</span>`}
+        ? html`<button type="button" class="al-lim" data-alert-edit="${t.id}" aria-label="Sửa ngưỡng cảnh báo bồn ${t.code} (${what})" title="Sửa ngưỡng cảnh báo">${alertShortHtml(t)}</button>`
+        : html`<span class="al-lim${on ? '' : ' is-off'}">${alertShortHtml(t)}</span>`}
     </div>`;
   }
   const colOf = (k) => COLS.find((c) => c.k === k);
@@ -597,7 +602,7 @@
             <div class="mini"><span>Tồn hiện tại</span><strong>${m.hasData ? fmt.kg(m.balanceKg) : '—'}</strong><em>${m.hasData ? fmt.L(m.volL) : ''}</em></div>
             <div class="mini"><span>Còn nạp được</span><strong>${m.hasData ? fmt.kg(m.ullageKg, 0) : '—'}</strong><em>tới mức an toàn ${fmt.n(m.maxFillPct, 0)}% · ${fmt.L(m.ullageL, 0)}</em></div>
             <div class="mini"><span>Hôm nay</span><strong>${fmt.kg(m.todayUsage, 0)}</strong><em>đã xuất dùng · nạp ${fmt.kg(m.todayRefill, 0)}</em></div>
-            <div class="mini${hit ? ' is-hit' : ''}"><span>${icon('bell')} Cảnh báo</span><strong>${m.alert ? 'Đang bật' : 'Đang tắt'}</strong><em>${m.alert ? KN.ui.alertText(m.alert) : 'bật ở phiếu Đo mức hoặc Sửa cấu hình'}</em></div>
+            <div class="mini${hit ? ' is-hit' : ''}"><span>${icon('bell')} Cảnh báo</span><strong>${m.alert ? 'Đang bật' : 'Đang tắt'}</strong><em>${m.alert ? KN.ui.alertText(m.alert, m) : 'bật ở phiếu Đo mức hoặc Sửa cấu hình'}</em></div>
           </div>
           <dl class="kv cols-2">
             ${kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}

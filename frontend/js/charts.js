@@ -382,8 +382,7 @@
     const capL = m.capL > 0 ? m.capL : m.geo && m.geo.valid ? m.geo.capacityL : 0;
     if (al.kg > 0 && capL > 0) {
       const p = (al.kg / (m.density > 0 ? m.density : 1) / capL) * 100;
-      const lim = al.unit === 't' ? `${fmt.n(al.kg / 1000, 3)} tấn` : fmt.kg(al.kg, 3);
-      if (p > C.NEAR_EMPTY_PCT + 1 && p < max - 1) out.push([p, `Báo dưới ${lim}`, 'mark-low']);
+      if (p > C.NEAR_EMPTY_PCT + 1 && p < max - 1) out.push([p, `Báo dưới ${fmt.kg(al.kg, 3)}`, 'mark-low']);
     }
     out.push([C.NEAR_EMPTY_PCT, `Gần hết ${C.NEAR_EMPTY_PCT}%`, 'mark-crit']);
     return out;

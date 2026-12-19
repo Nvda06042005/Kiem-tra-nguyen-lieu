@@ -144,7 +144,7 @@
               <h2>6. Đặt ngưỡng cảnh báo</h2>
               <p>Mỗi bồn có nút gạt cảnh báo ở cột <strong>Cảnh báo</strong> của bảng <em>Bồn chứa</em> (gạt bật → hộp thoại đặt ngưỡng; gạt tắt → tắt ngay; bấm số ngưỡng dưới nút gạt để sửa), trong phiếu <em>Đo mức</em> và trong Sửa cấu hình bồn. Ngưỡng lưu theo bồn trên máy chủ, mọi máy cùng thấy.</p>
               <ul>
-                <li><strong>Gạt bật</strong>: nhập “Báo khi tồn trong bồn còn dưới …” theo <strong>kg</strong> hoặc <strong>tấn</strong> (để trống nếu không cần). Ngoài ra bồn còn từ <strong>5%</strong> thể tích trở xuống thì luôn báo “Gần hết”.</li>
+                <li><strong>Gạt bật</strong>: nhập “Báo khi tồn trong bồn còn dưới …” theo <strong>kg</strong> (để trống nếu không cần) — ngay dưới ô tự hiện số kg đó bằng bao nhiêu % thể tích bồn, VD <em>500 kg → bằng 29% thể tích bồn 101</em>. Ngoài ra bồn còn từ <strong>5%</strong> thể tích trở xuống thì luôn báo “Gần hết”.</li>
                 <li><strong>Gạt tắt</strong>: không báo “Dưới ngưỡng” và “Gần hết”; vẫn báo “Hết” và “Vượt mức nạp”.</li>
                 <li>Khi bồn chạm ngưỡng: nhãn trạng thái trên Bồn chứa và Màn hình giám sát đổi màu, số bồn cần chú ý hiện cạnh mục “Bồn chứa” ở thanh bên, và ngay sau khi lưu phiếu có thông báo.</li>
               </ul>
@@ -169,7 +169,7 @@
             <section class="card" id="g-views">
               <h2>8. Tổng quan, giám sát & bộ lọc</h2>
               <ul>
-                <li><strong>Tổng quan</strong>: chọn kỳ (7 ngày … 3 năm qua, toàn bộ, hoặc bấm lịch “Từ ngày” – “Đến ngày”) → tổng tồn cuối kỳ, đã dùng, đã nạp và bảng mọi bồn: tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ, mức %.</li>
+                <li><strong>Tổng quan</strong>: chọn kỳ (7 ngày … 3 năm qua, toàn bộ, hoặc bấm lịch “Từ ngày” – “Đến ngày”) → khối <em>Tổng tồn kho trong kỳ</em> đọc như một phép tính: <code>Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ</code> (bấm ô Nạp / Xuất / Đo mức để xem chi tiết; dòng dưới cho biết cộng bao nhiêu bồn — bồn chưa có số liệu chưa tính), rồi bảng mọi bồn: tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ, mức %. Dòng tổng của bảng ra đúng các số của phép tính.</li>
                 <li><strong>Màn hình giám sát</strong>: mở ra là <em>Giám sát tổng</em> (mọi bồn). Ô “Nhóm giám sát” lọc <em>Kiểm soát chất lỏng</em> (mọi bồn trừ 214, 215), <em>Kiểm soát chất rắn</em> (214, 215) hoặc <em>Kiểm soát pasti</em> (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA); ô “Loại” lọc <em>Lỏng</em>, <em>Bột</em>, <em>Tote</em>, <em>Phuy</em>. Đổi nhóm hoặc loại của một bồn: Sửa cấu hình → Nhóm giám sát / Loại (chưa chọn loại thì tự theo hình bồn: tote, phuy; bồn chất rắn là bột; còn lại là lỏng).</li>
                 <li><strong>Bồn chứa</strong>: bấm nút ▾ ở đầu mỗi cột để sắp xếp hoặc lọc như Excel (chọn bồn, chọn trạng thái, lọc mức/tồn theo khoảng số, lọc ngày nạp); bấm chip phía trên bảng để bỏ lọc.</li>
                 <li><strong>Tiêu thụ theo ngày</strong>, <strong>Lịch sử nạp</strong>: bấm nút của một bồn (101, 102, …), rồi chọn ngày trên lịch — trang chỉ hiện bồn đó: đã dùng bao nhiêu mỗi ngày, hoặc các lần nạp, và tổng trong khoảng đã chọn.</li>

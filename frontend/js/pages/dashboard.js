@@ -1,6 +1,7 @@
 /*
- * KovaNano — Trang Tổng quan: chọn kỳ (xem lại nhiều năm, như tra lịch sử) → tổng tồn, đã dùng, đã nạp trong kỳ và
- * bảng tồn kho của MỌI bồn trong cơ sở dữ liệu: tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ.
+ * KovaNano — Trang Tổng quan: chọn kỳ (xem lại nhiều năm, như tra lịch sử) → tổng tồn kho trong kỳ viết thành phép tính
+ * như báo cáo nhập – xuất – tồn (Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ; các số cộng lại
+ * khớp nhau và khớp dòng tổng của bảng) và bảng tồn kho của MỌI bồn trong cơ sở dữ liệu.
  * Không còn khối "Cần chú ý", "Sắp hết trong 3 ngày" hay biểu đồ — số liệu từng bồn xem trong bảng.
  */
 (function () {
@@ -38,17 +39,58 @@
     return { from, to, rows, days: C.daysBetweenKeys(from, to) + 1 };
   }
 
-  function tiles(D) {
+  /**
+   * Tổng các bồn trong kỳ thành 5 bước của phép tính tồn kho (dùng chung cho trang web và file Excel — cùng chữ, cùng số).
+   * Chỉ cộng bồn đã có số liệu; số làm tròn như dòng tổng của bảng (tối đa 1 chữ số thập phân).
+   */
+  function flowSteps(D) {
     const known = D.rows.filter((r) => r.known);
     const sum = (f) => known.reduce((a, r) => a + f(r), 0);
-    const tile = (ic, label, value, sub, href) => {
-      const inner = html`<div class="tile-top"><div class="tile-label">${label}</div><span class="tile-ic tone-info" aria-hidden="true">${icon(ic)}</span></div><div class="tile-value">${value}</div><div class="tile-sub">${sub}</div>`;
-      return href ? html`<a class="tile tile-link" href="${href}">${inner}</a>` : html`<div class="tile">${inner}</div>`;
-    };
+    const init = sum((r) => r.s.init), measVar = sum((r) => r.s.measVar), adj = sum((r) => r.s.adj);
+    const refillN = sum((r) => r.s.refillCount), usageN = sum((r) => r.s.usageCount);
+    const sg = (v) => fmt.signed(v, 'kg', 1);
+    const parts = [[init, 'đo lần đầu'], [measVar, 'đo lại'], [adj, 'điều chỉnh']]
+      .filter(([v]) => Math.abs(v) >= 0.05).map(([v, l]) => `${l} ${sg(v)}`).join(' · ');
+    const today = KN.store.keyOf()(Date.now());
+    return [
+      { op: '', label: 'Tồn đầu kỳ', value: sum((r) => r.s.open), sub: `Có trong bồn lúc đầu ngày ${fmt.dayKey(D.from)}` },
+      { op: '+', say: 'cộng', label: 'Nạp vào', value: sum((r) => r.s.refill), href: '#/refills',
+        sub: refillN ? `${fmt.n(refillN, 0)} lần nạp` : 'Không nạp lần nào' },
+      { op: '−', say: 'trừ', label: 'Xuất dùng', value: sum((r) => r.s.usage), href: '#/consumption',
+        sub: usageN ? `${fmt.n(usageN, 0)} lần xuất cho sản xuất` : 'Không xuất lần nào' },
+      { op: '±', say: 'cộng trừ', label: 'Đo mức, điều chỉnh', value: init + measVar + adj, signed: true, href: '#/log',
+        sub: parts ? parts.charAt(0).toUpperCase() + parts.slice(1) : 'Không có chênh lệch' },
+      { op: '=', say: 'bằng', label: 'Tồn cuối kỳ', value: sum((r) => r.s.close), total: true,
+        sub: D.to >= today ? 'Đang có trong bồn lúc này' : `Có trong bồn cuối ngày ${fmt.dayKey(D.to)}`,
+        xlSub: D.to >= today ? 'Có trong bồn lúc lập báo cáo' : undefined },
+    ];
+  }
+  /** Bồn được cộng: "Cộng 5/34 bồn đã có số liệu; 29 bồn chưa có số liệu nên chưa tính." */
+  function coverage(D) {
+    const known = D.rows.filter((r) => r.known).length;
+    const all = D.rows.length;
+    if (!known) return `Chưa bồn nào có số liệu đến ngày ${fmt.dayKey(D.to)} — ghi Đo mức mỗi bồn một lần để bắt đầu.`;
+    return known === all ? `Cộng đủ ${all} bồn.` : `Cộng ${known}/${all} bồn đã có số liệu; ${all - known} bồn chưa có số liệu nên chưa tính.`;
+  }
+  const flowNum = (st) => (Math.abs(st.value) < 0.05 ? '0' : st.signed ? fmt.signed(st.value, '', 1) : fmt.n(st.value, 1));
+
+  /**
+   * Khối "Tổng tồn kho trong kỳ": 5 ô nối bằng dấu + − ± = (màn hình hẹp: thành danh sách dọc như phiếu tính).
+   * Ô Nạp / Xuất / Đo mức bấm được để xem chi tiết. Dòng cuối: bao nhiêu bồn được cộng.
+   */
+  function flow(D) {
+    const steps = flowSteps(D);
     return html`
-      ${tile('database', 'Tổng tồn cuối kỳ', fmt.kg(sum((r) => r.s.close), 0), `${known.length}/${D.rows.length} bồn có số liệu · đến hết ${fmt.dayKey(D.to)}`)}
-      ${tile('activity', 'Tiêu thụ trong kỳ', fmt.kg(sum((r) => r.s.usage), 0), `${fmt.n(sum((r) => r.s.usageCount), 0)} phiếu xuất dùng · ${D.days} ngày`, '#/consumption')}
-      ${tile('truck', 'Nạp trong kỳ', fmt.kg(sum((r) => r.s.refill), 0), `${fmt.n(sum((r) => r.s.refillCount), 0)} lần nạp`, '#/refills')}`;
+      <ol class="flow" aria-label="Tồn cuối kỳ = tồn đầu kỳ + nạp vào − xuất dùng ± đo mức, điều chỉnh">${steps.map((st) => {
+        const inner = html`<span class="flow-label">${st.say ? html`<span class="sr-only">${st.say} </span>` : ''}${st.label}</span>
+          <span class="flow-value">${flowNum(st)}<span class="flow-unit"> kg</span></span>
+          <span class="flow-sub">${st.sub}</span>`;
+        return html`<li class="flow-item${st.total ? ' is-total' : ''}">
+          <span class="flow-op${st.op ? '' : ' is-blank'}" aria-hidden="true">${st.op}</span>
+          ${st.href ? html`<a class="flow-step" href="${st.href}">${inner}</a>` : html`<div class="flow-step">${inner}</div>`}
+        </li>`;
+      })}</ol>
+      <p class="flow-note">${icon('info')}<span>${coverage(D)} Số của từng bồn xem ở bảng bên dưới.</span></p>`;
   }
 
   function table(D) {
@@ -111,14 +153,14 @@
     const known = D.rows.filter((r) => r.known);
     const sum = (fn) => known.reduce((a, r) => a + fn(r), 0);
     const range = `${fmt.dayKey(D.from)} – ${fmt.dayKey(D.to)}`;
+    // Phần đầu báo cáo: cùng 5 bước, cùng chữ và số như khối "Tổng tồn kho trong kỳ" trên trang
     KN.ui.exportXlsx(`Tong_quan_${D.from}_${D.to}.xlsx`, {
       title: 'Báo cáo tồn kho theo kỳ',
       subtitle: `Từ ngày ${fmt.dayKey(D.from)} đến ngày ${fmt.dayKey(D.to)}`,
       meta: [
         ['Kỳ báo cáo', `${range} (${D.days} ngày)`],
-        ['Tổng tồn cuối kỳ', `${fmt.kg(sum((r) => r.s.close), 0)} · ${known.length}/${D.rows.length} bồn có số liệu`],
-        ['Tiêu thụ trong kỳ', `${fmt.kg(sum((r) => r.s.usage), 0)} · ${fmt.n(sum((r) => r.s.usageCount), 0)} phiếu xuất dùng`],
-        ['Nạp trong kỳ', `${fmt.kg(sum((r) => r.s.refill), 0)} · ${fmt.n(sum((r) => r.s.refillCount), 0)} lần nạp`],
+        ...flowSteps(D).map((st) => [`${st.op ? st.op + ' ' : ''}${st.label}`, `${flowNum(st)} kg · ${st.xlSub || st.sub}`]),
+        ['Số bồn được cộng', coverage(D)],
       ],
     }, [{
       name: 'Tổng quan',
@@ -158,7 +200,10 @@
             <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx">${icon('sheet')}Xuất Excel</button></div>
           </div>
         </section>
-        <section class="tiles" data-slot="tiles" aria-label="Chỉ số trong kỳ"></section>
+        <section class="card flow-card" aria-labelledby="db-flow-h">
+          <header class="card-head wrap"><div><h2 id="db-flow-h">Tổng tồn kho trong kỳ</h2><p class="card-sub" data-slot="flow-period"></p></div></header>
+          <div data-slot="flow"></div>
+        </section>
         <section class="card">
           <header class="card-head wrap"><div><h2>Tồn kho từng bồn</h2><p class="card-sub" data-slot="period"></p></div></header>
           <div data-slot="table"></div>
@@ -172,7 +217,8 @@
     update(root) {
       const D = data();
       root.querySelector('[data-slot="banners"]').innerHTML = html`${banners()}`;
-      root.querySelector('[data-slot="tiles"]').innerHTML = tiles(D);
+      root.querySelector('[data-slot="flow-period"]').textContent = `Từ ${fmt.dayKey(D.from)} đến ${fmt.dayKey(D.to)} · ${D.days} ngày · đơn vị kg`;
+      root.querySelector('[data-slot="flow"]').innerHTML = flow(D);
       root.querySelector('[data-slot="period"]').textContent = `Từ ${fmt.dayKey(D.from)} đến ${fmt.dayKey(D.to)} · ${D.days} ngày · tất cả ${D.rows.length} bồn`;
       root.querySelector('[data-slot="table"]').innerHTML = table(D);
     },

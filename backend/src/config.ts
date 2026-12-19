@@ -22,7 +22,7 @@ export const config = {
   /** Tài khoản quản trị tạo ở lần chạy đầu tiên (khi chưa có quản trị viên nào đang hoạt động); tên đăng nhập lưu chữ thường */
   adminUsername: env('ADMIN_USERNAME', 'KOVANL').toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD ?? '',
-  adminFullName: env('ADMIN_FULL_NAME', 'Quản trị viên'),
+  adminFullName: env('ADMIN_FULL_NAME', 'CR'),
   /** Số vòng băm bcrypt (kiểm thử đặt thấp cho nhanh) */
   bcryptRounds: Math.min(14, Math.max(4, Number(env('BCRYPT_ROUNDS', '12')) || 12)),
   corsOrigins: env('CORS_ORIGINS', DEFAULT_ORIGINS)

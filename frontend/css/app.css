@@ -407,6 +407,48 @@ code {
 .tile-sub { font-size: 12.5px; color: var(--text-3); margin-top: 3px; }
 .tile-value-sm { font-size: 19px; margin-top: 12px; white-space: normal; } /* ngày giờ (VD lần nạp gần nhất): ô hẹp thì giờ xuống dòng, không bị cắt */
 
+/* Tổng quan — tổng tồn kho trong kỳ viết thành phép tính như báo cáo nhập – xuất – tồn:
+   Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ. Khung hẹp (dưới 860px): danh sách dọc như phiếu tính. */
+.flow-card { container-type: inline-size; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: 34px; }
+.flow-item { position: relative; min-width: 0; display: flex; }
+.flow-op {
+  position: absolute; left: -30px; top: 50%; transform: translateY(-50%);
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-3); color: var(--text); font-size: 16px; font-weight: 700; line-height: 1;
+}
+.flow-op.is-blank { display: none; }
+.flow-step {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: inherit; text-decoration: none;
+}
+a.flow-step { transition: border-color .15s, box-shadow .15s; }
+a.flow-step:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+a.flow-step:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.flow-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.flow-value {
+  font-size: 26px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.flow-unit { font-size: 14px; font-weight: 500; color: var(--text-2); letter-spacing: 0; }
+.flow-sub { font-size: 12.5px; color: var(--text-3); line-height: 1.4; }
+.flow-item.is-total .flow-step { border-color: var(--text-2); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--text-2); }
+.flow-note { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
+.flow-note > .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--text-3); }
+@container (max-width: 860px) {
+  .flow { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .flow-item { align-items: center; gap: 10px; }
+  .flow-op { position: static; transform: none; flex: none; }
+  .flow-op.is-blank { display: grid; visibility: hidden; }
+  .flow-step {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label value" "sub value";
+    column-gap: 12px; row-gap: 2px; align-items: center; padding: 10px 14px;
+  }
+  .flow-label { grid-area: label; }
+  .flow-sub { grid-area: sub; }
+  .flow-value { grid-area: value; font-size: 21px; text-align: right; }
+}
+
 /* Thông báo đầu trang */
 .banners { display: flex; flex-direction: column; gap: 8px; }
 .banners:empty { display: none; }
@@ -585,8 +627,11 @@ input::placeholder, textarea::placeholder { color: var(--text-3); opacity: .8; }
 .al-lim {
   position: relative; z-index: 1; /* nằm trên vùng bấm mở rộng của nút gạt */
   font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--good-ink); white-space: nowrap; font-variant-numeric: tabular-nums;
-  padding: 0; border: 0; background: none;
+  padding: 0; border: 0; background: none; text-align: left;
 }
+/* "≤ 12.346" và "kg" không tách chữ bên trong; cột hẹp thì "kg" xuống dòng thay vì làm bảng tràn */
+.al-lim:has(> span) { white-space: normal; }
+.al-lim > span { white-space: nowrap; }
 .al-lim.is-off { color: var(--text-3); font-weight: 500; }
 button.al-lim { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
 button.al-lim:hover { text-decoration-style: solid; }
@@ -599,11 +644,22 @@ button.al-lim:focus-visible { outline: 2px solid var(--focus); outline-offset: 2
 .alert-body[hidden] { display: none; }
 .alert-body .input-group { max-width: 320px; }
 .alert-note { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--text-2); line-height: 1.45; }
+/* Dòng ngay dưới ô ngưỡng: số kg đã nhập bằng bao nhiêu % thể tích bồn */
+.al-hint { font-size: 13px; color: var(--text); line-height: 1.45; }
+.al-hint:empty { display: none; }
+.al-hint strong { font-variant-numeric: tabular-nums; }
+.al-hint.is-warn { color: var(--serious-ink); }
 .alert-note > .ic { flex: none; margin-top: 1px; color: var(--serious-ink); }
 @media (prefers-reduced-motion: reduce) { .switch-track, .switch-track::after { transition: none; } }
 .input-group { display: flex; min-width: 0; }
 .input-group > input, .input-group > select:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); flex: 1; min-width: 0; }
 .input-group > select:last-child, .input-group > .btn { width: auto; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; flex: none; }
+/* Đơn vị cố định sau ô nhập (VD ngưỡng cảnh báo chỉ nhập kg) */
+.input-group > .input-unit {
+  flex: none; display: flex; align-items: center; padding: 0 14px; margin-left: -1px;
+  border: 1px solid var(--border-strong); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-3); color: var(--text-2); font-size: 14px; font-weight: 600;
+}
 .search { position: relative; display: flex; align-items: center; width: 100%; }
 .search > .ic { position: absolute; left: 12px; color: var(--text-3); pointer-events: none; }
 .search > input { padding-left: 36px; }

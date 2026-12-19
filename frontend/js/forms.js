@@ -17,19 +17,20 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  Ngưỡng cảnh báo (nút gạt) — dùng chung cho phiếu Đo mức và form bồn.
-   *  Bật: báo "Dưới ngưỡng" khi tồn còn dưới số kg / tấn đã đặt (không bắt buộc) và luôn báo "Gần hết" khi bồn còn
+   *  Ngưỡng cảnh báo (nút gạt) — dùng chung cho phiếu Đo mức, form bồn và hộp thoại "Cảnh báo bồn".
+   *  Bật: báo "Dưới ngưỡng" khi tồn còn dưới số kg đã đặt (không bắt buộc) và luôn báo "Gần hết" khi bồn còn
    *  từ 5% thể tích trở xuống. Tắt: không báo hai mức này (vẫn báo "Hết" và "Vượt mức nạp").
-   *  Lưu trong bồn: tank.alert = { on, kg, unit } (kg luôn theo kg; unit chỉ là đơn vị hiển thị).
+   *  Ngưỡng chỉ nhập theo kg; ngay dưới ô tự hiện số kg đó bằng bao nhiêu % thể tích bồn (alertHint).
+   *  Lưu trong bồn: tank.alert = { on, kg, unit: 'kg' } (ngưỡng cũ đặt theo tấn — unit 't' — nay cũng hiện theo kg).
    * ------------------------------------------------------------------ */
   const alertNorm = (a) => (a && typeof a === 'object'
-    ? { on: a.on === true, kg: +a.kg > 0 ? Math.round(+a.kg * 1000) / 1000 : null, unit: a.unit === 't' ? 't' : 'kg' }
+    ? { on: a.on === true, kg: +a.kg > 0 ? Math.round(+a.kg * 1000) / 1000 : null, unit: 'kg' }
     : { on: false, kg: null, unit: 'kg' });
   const alertSame = (a, b) => {
     const x = alertNorm(a), y = alertNorm(b);
-    return x.on === y.on && x.kg === y.kg && x.unit === y.unit;
+    return x.on === y.on && x.kg === y.kg;
   };
-  const alertShown = (v) => (v.kg == null ? '' : fnum(v.unit === 't' ? round(v.kg / 1000, 6) : v.kg));
+  const alertShown = (v) => (v.kg == null ? '' : fnum(v.kg));
 
   function alertFields(a, idp) {
     const v = alertNorm(a);
@@ -45,15 +46,13 @@
           <div class="field">
             <label for="${idp}-al-kg">Báo khi tồn trong bồn còn dưới</label>
             <div class="input-group">
-              <input id="${idp}-al-kg" name="alertKg" type="text" inputmode="decimal" autocomplete="off" value="${alertShown(v)}" placeholder="Để trống nếu không cần" aria-describedby="${idp}-al-err">
-              <select name="alertUnit" aria-label="Đơn vị ngưỡng cảnh báo">
-                <option value="kg" ${v.unit === 'kg' ? 'selected' : ''}>kg</option>
-                <option value="t" ${v.unit === 't' ? 'selected' : ''}>tấn</option>
-              </select>
+              <input id="${idp}-al-kg" name="alertKg" type="text" inputmode="decimal" autocomplete="off" value="${alertShown(v)}" placeholder="Để trống nếu không cần" aria-describedby="${idp}-al-unit ${idp}-al-hint ${idp}-al-err">
+              <span class="input-unit" id="${idp}-al-unit">kg</span>
             </div>
+            <div class="al-hint" id="${idp}-al-hint" data-slot="al-hint" aria-live="polite"></div>
             <div class="field-error" id="${idp}-al-err" data-err="alertKg"></div>
           </div>
-          <p class="alert-note">${icon('alert')}<span>Bồn còn từ <strong>${C.NEAR_EMPTY_PCT}%</strong> thể tích trở xuống thì luôn báo <strong>Gần hết</strong>.</span></p>
+          <p class="alert-note">${icon('alert')}<span data-slot="al-near">Bồn còn từ <strong>${C.NEAR_EMPTY_PCT}%</strong> thể tích trở xuống thì luôn báo <strong>Gần hết</strong>.</span></p>
         </div>
       </div>`;
   }
@@ -62,8 +61,36 @@
     const v = alertNorm(a);
     form.elements.alertOn.checked = v.on;
     form.elements.alertKg.value = alertShown(v);
-    form.elements.alertUnit.value = v.unit;
     syncAlert(form);
+  }
+  /**
+   * Dòng ngay dưới ô ngưỡng: số kg đã nhập bằng bao nhiêu % thể tích bồn; dòng "Gần hết" kèm số kg của mức 5%.
+   * ctx: { capL: dung tích bồn (L, 0 = chưa có kích thước), density: tỉ trọng (kg/L), code: mã bồn }.
+   */
+  function alertHint(form, ctx) {
+    const hint = form.querySelector('[data-slot="al-hint"]');
+    if (!hint) return;
+    const capKg = ctx && ctx.capL > 0 ? ctx.capL * (ctx.density > 0 ? ctx.density : 1) : 0;
+    const tank = ctx && ctx.code ? `bồn ${ctx.code}` : 'bồn';
+    form.querySelector('[data-slot="al-near"]').innerHTML = String(html`Bồn còn từ <strong>${C.NEAR_EMPTY_PCT}%</strong> thể tích${
+      capKg ? ` (≈ ${fmt.kg((capKg * C.NEAR_EMPTY_PCT) / 100, 0)})` : ''} trở xuống thì luôn báo <strong>Gần hết</strong>.`);
+    const text = form.elements.alertKg.value.trim();
+    const kg = text ? C.parseNumber(text) : NaN;
+    let out = '', warn = false;
+    if (!text || !(kg > 0)) {
+      if (!text && capKg) out = html`<span class="muted">Nhập số kg — sẽ hiện bằng bao nhiêu % thể tích ${tank} (bồn đầy ≈ ${fmt.kg(capKg, 0)}).</span>`;
+    } else if (!capKg) {
+      out = html`<span class="muted">Chưa tính được % — ${tank} chưa có kích thước (thể tích V).</span>`;
+    } else {
+      const p = (kg / capKg) * 100;
+      const pt = fmt.pct(p, p < 10 ? 1 : 0);
+      warn = p >= 100 || p <= C.NEAR_EMPTY_PCT;
+      out = html`→ bằng <strong>${pt}</strong> thể tích ${tank} <span class="muted">(bồn đầy ≈ ${fmt.kg(capKg, 0)})</span>${
+        p >= 100 ? html`. Lớn hơn cả bồn đầy — bồn sẽ luôn báo “Dưới ngưỡng”.`
+        : p <= C.NEAR_EMPTY_PCT ? html`. Thấp hơn mức Gần hết ${C.NEAR_EMPTY_PCT}% — bồn sẽ báo “Gần hết” trước.` : ''}`;
+    }
+    hint.classList.toggle('is-warn', warn);
+    hint.innerHTML = String(out);
   }
   function syncAlert(form) {
     const on = form.elements.alertOn.checked;
@@ -74,12 +101,12 @@
   function readAlert(form) {
     const E = form.elements;
     const on = E.alertOn.checked;
-    const unit = E.alertUnit.value === 't' ? 't' : 'kg';
+    const unit = 'kg';
     const text = E.alertKg.value.trim();
     if (!text) return { value: { on, kg: null, unit } };
     const n = C.parseNumber(text);
-    if (!(Number.isFinite(n) && n > 0)) return on ? { error: 'Nhập số lớn hơn 0, hoặc để trống nếu chỉ cần báo gần hết.' } : { value: { on, kg: null, unit } };
-    return { value: { on, kg: unit === 't' ? Math.round(n * 1e6) / 1e3 : n, unit } };
+    if (!(Number.isFinite(n) && n > 0)) return on ? { error: 'Nhập số kg lớn hơn 0, hoặc để trống nếu chỉ cần báo gần hết.' } : { value: { on, kg: null, unit } };
+    return { value: { on, kg: Math.round(n * 1000) / 1000, unit } };
   }
   /** Sau khi lưu phiếu: bồn chạm ngưỡng cảnh báo hoặc hết → báo ngay. */
   function alertToast(tankId) {
@@ -87,8 +114,8 @@
     if (!m || !m.hasData) return;
     const name = `Bồn ${tankName(m.tank)}`;
     if (m.status === 'empty') toast('critical', `${name} đã hết.`, 7000);
-    else if (m.status === 'critical') toast('critical', `${name} gần hết: còn ${fmt.pct(m.pct)} thể tích (${tons(Math.max(0, m.balanceKg))}).`, 7000);
-    else if (m.status === 'low') toast('warning', `${name} dưới ngưỡng cảnh báo: còn ${tons(Math.max(0, m.balanceKg))} — ${KN.ui.alertText(m.alert).toLowerCase()}.`, 7000);
+    else if (m.status === 'critical') toast('critical', `${name} gần hết: còn ${fmt.pct(m.pct)} thể tích (${fmt.kg(Math.max(0, m.balanceKg), 0)}).`, 7000);
+    else if (m.status === 'low') toast('warning', `${name} dưới ngưỡng cảnh báo: còn ${fmt.kg(Math.max(0, m.balanceKg), 0)} — ${KN.ui.alertText(m.alert, m).toLowerCase()}.`, 7000);
   }
 
   /* ------------------------------------------------------------------ *
@@ -345,6 +372,13 @@
       const geo = store.geoOf(t);
       const dens = store.densityOf(t);
       const cur = store.metrics(t.id);
+      if (type === 'measure') {
+        // Ngưỡng cảnh báo: % thể tích theo V và tỉ trọng đang nhập ở bảng đo (chưa nhập → theo cấu hình bồn)
+        const sheetOn = useSheet(t);
+        const vIn = sheetOn ? readNum(E('xlV')) : NaN;
+        const dIn = sheetOn ? readNum(E('xlDen')) : NaN;
+        alertHint(form, { capL: vIn > 0 ? vIn * 1000 : geo.valid ? geo.capacityL : 0, density: dIn > 0 && dIn < 25 ? dIn : dens, code: t.code });
+      }
       slot('brief').innerHTML = briefHtml(t, geo, dens, cur, !!room);
       if (room) room.innerHTML = roomNote(geo, dens, cur);
       const tsMs = fromInputDT(E('ts').value);
@@ -475,7 +509,7 @@
       return html`
         ${KN.charts.tankSvg(cur, { w: 54, h: 64 })}
         <div class="brief-text">
-          <div><strong>Bồn ${tankName(t)}</strong>${cur.alert ? html` <span class="muted">· ${icon('bell')} ${KN.ui.alertText(cur.alert)}</span>` : ''}</div>
+          <div><strong>Bồn ${tankName(t)}</strong>${cur.alert ? html` <span class="muted">· ${icon('bell')} ${KN.ui.alertText(cur.alert, cur)}</span>` : ''}</div>
           ${now}${more}${basis}
         </div>`;
     }
@@ -750,6 +784,7 @@
       slot('o-hv').textContent = shape === 'hcyl' ? m3(geo) : '—';
       slot('o-rv').textContent = shape === 'rect' ? m3(geo) : '—';
       const al = readAlert(form);
+      alertHint(form, { capL: geo && geo.valid ? geo.capacityL : 0, density: dens, code });
       const alertNow = al.value ? C.alertOf({ alert: al.value }) : null;
       slot('geo-prev').innerHTML = geo
         ? html`
@@ -963,6 +998,10 @@
           <p class="help">Bồn chạm ngưỡng thì hiện “Dưới ngưỡng” / “Gần hết” ở Tổng quan, Bồn chứa và Màn hình giám sát. Tắt nút gạt: không báo hai mức này.</p>`,
         footer: html`<button type="button" class="btn" data-close>Hủy</button><button type="submit" class="btn btn-primary">${icon('bell')}Lưu cảnh báo</button>`,
         onMount: (dlg, f) => {
+          const m = store.metrics(tankId);
+          const hint = () => alertHint(f, { capL: m ? m.capL : 0, density: m ? m.density : 1, code: t.code });
+          hint();
+          f.addEventListener('input', (e) => { if (e.target.name === 'alertKg') hint(); });
           f.addEventListener('change', (e) => { if (e.target.name === 'alertOn') syncAlert(f); });
           if (start.on) f.elements.alertKg.setAttribute('autofocus', '');
         },
@@ -982,7 +1021,7 @@
             }
           }
           saved = true;
-          toast('good', al.value.on ? `Đã bật cảnh báo bồn ${cur.code}: ${KN.ui.alertText(al.value).toLowerCase()}.` : `Đã tắt cảnh báo bồn ${cur.code}.`);
+          toast('good', al.value.on ? `Đã bật cảnh báo bồn ${cur.code}: ${KN.ui.alertText(al.value, store.metrics(tankId)).toLowerCase()}.` : `Đã tắt cảnh báo bồn ${cur.code}.`);
           alertToast(tankId);
           dlg.close();
         },
