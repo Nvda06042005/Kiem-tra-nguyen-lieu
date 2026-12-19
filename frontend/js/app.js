@@ -405,9 +405,10 @@
     appEl.classList.toggle('is-auth', AUTH.has(cs.phase));
     root.classList.toggle('is-auth', AUTH.has(cs.phase)); // màn hình đăng nhập: không chừa chỗ thanh cuộn (nền sơn tràn sát mép)
     // Ô người đăng nhập (tên, vai trò · tên đăng nhập, nút đăng xuất): góc trái thanh trên cùng và đầu menu trên điện thoại
+    const who = u ? `${u.full_name || u.username} — ${ROLE_LABEL[u.role] || u.role} · ${u.username}` : '';
     const card = u ? String(html`
-      <span class="u-av" aria-hidden="true">${icon('user')}</span>
-      <span class="u-text" title="${u.full_name || u.username} — ${ROLE_LABEL[u.role] || u.role} · ${u.username}"><strong>${u.full_name || u.username}</strong><span>${ROLE_LABEL[u.role] || u.role} · ${u.username}</span></span>
+      <span class="u-av" aria-hidden="true" title="${who}">${icon('user')}</span>
+      <span class="u-text" title="${who}"><strong>${u.full_name || u.username}</strong><span>${ROLE_LABEL[u.role] || u.role} · ${u.username}</span></span>
       <button type="button" class="btn btn-ghost btn-icon u-out" data-action="logout" aria-label="Đăng xuất" title="Đăng xuất">${icon('logOut')}</button>`) : '';
     appEl.querySelectorAll('[data-slot="user"]').forEach((el) => {
       if (el.knCard !== card) { el.innerHTML = card; el.knCard = card; }
