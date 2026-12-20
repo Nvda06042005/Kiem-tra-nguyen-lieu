@@ -4,7 +4,7 @@
   const KN = window.KN;
   const C = window.KNCalc;
   const fmt = KN.fmt;
-  const { html, icon, badge, meter, empty, txChip, tankName, useSwitch } = KN.ui;
+  const { html, icon, badge, meter, empty, txChip, tankName, useSwitches } = KN.ui;
 
   /* ================================================================== *
    *  DANH SÁCH BỒN — mỗi cột có nút ▾ để lọc / sắp xếp kiểu Excel
@@ -159,7 +159,7 @@
             const label = C.tankLabel(t);
             return html`<tr class="${m.active ? (m.status === 'critical' || m.status === 'empty' || m.status === 'over' ? 'row-alert' : '') : 'row-off'}">
               <td><a class="strong-link" href="#/tank/${encodeURIComponent(t.id)}">${t.code}</a>${label ? html` <span class="muted">${label}</span>` : ''}</td>
-              <td><div class="use-cell">${useSwitch(t)}${badge(m.status)}</div></td>
+              <td><div class="use-cell">${useSwitches(t)}${badge(m.status)}</div></td>
               <td class="num"><div class="meter-cell">${meter(m.pct, m.status)}<span>${has(m) ? fmt.pct(m.pct) : '—'}</span></div></td>
               <td class="num">${has(m) ? fmt.n(m.heightMm, 0) : '—'}</td>
               <td class="num strong">${has(m) ? fmt.n(m.balanceKg, 1) : '—'}</td>
@@ -353,6 +353,12 @@
     (first || q('[data-cf="asc"]')).focus();
   }
 
+  /** Trạng thái viết bằng chữ; mã gồm 2 bồn còn dùng một bồn → kèm bồn đang dùng, VD "Bình thường (dùng 20m3)". */
+  function statusText(m) {
+    const on = C.tankParts(m.tank).filter((p) => p.on);
+    return m.info.label + (on.length === 1 ? ` (dùng ${on[0].name})` : '');
+  }
+
   /** Excel: đúng các cột của bảng trên web (Bồn … Cảnh báo), cùng thứ tự sắp xếp / bộ lọc đang xem, dòng tổng như chân bảng. */
   function exportTanks() {
     const rows = filtered();
@@ -375,7 +381,7 @@
       note: 'Mức: % dung tích bồn. Còn nạp: còn nạp được tới mức nạp tối đa an toàn. Cảnh báo: ngưỡng báo “Dưới ngưỡng” (≤ 5% là “Gần hết”).',
       columns: [
         { header: 'Bồn', width: 11, type: 'text' },
-        { header: 'Trạng thái', width: 16, type: 'text' },
+        { header: 'Trạng thái', width: rows.some((m) => statusText(m) !== m.info.label) ? 26 : 16, type: 'text' },
         { header: 'Mức (%)', width: 9, type: 'number', decimals: 1, pct: true },
         { header: 'Cao (mm)', width: 10, type: 'number', decimals: 0 },
         { header: 'Tồn (kg)', width: 12, type: 'number', decimals: 1 },
@@ -386,7 +392,7 @@
         { header: 'Cảnh báo', width: 13, type: 'text' },
       ],
       rows: rows.map((m) => [
-        [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), m.info.label,
+        [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), statusText(m),
         has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null, has(m) ? m.volL : null,
         m.capL, canFill(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
       ]),
@@ -507,6 +513,7 @@
   /** Số lô, nhà cung cấp, chứng từ, số mẻ, sản phẩm, lý do điều chỉnh, ghi chú: phiếu mới không còn ô nhập — chỉ giao dịch cũ có. */
   function txDetail(x, r) {
     const bits = [];
+    if (x.use) bits.push('Bồn ' + x.use); // mã gồm 2 bồn: lúc ghi phiếu đang dùng bồn nào
     if (x.type === 'refill') {
       if (x.lot) bits.push('Lô ' + x.lot);
       if (x.supplier) bits.push(x.supplier);
@@ -517,6 +524,8 @@
     } else if (x.type === 'adjust') {
       if (x.reason) bits.push(x.reason);
     } else if (x.type === 'measure') {
+      const parts = x.input && Array.isArray(x.input.parts) ? x.input.parts : []; // mã gồm 2 bồn: đo (các) bồn nào
+      if (parts.length) bits.push('Đo bồn ' + parts.map((p) => p.name).join(' + '));
       if (x.heightMm != null) bits.push('Cao ' + fmt.mm(x.heightMm));
       if (r && r.opening) bits.push('Tồn đầu kỳ');
       else if (r && r.before > 0) bits.push(`Chênh lệch ${fmt.signed((r.variance / r.before) * 100, '%', 2)}`);
@@ -591,6 +600,11 @@
     const s = st.settings;
     const kv = (label, value, sub) => html`<div><dt>${label}</dt><dd>${value}${sub ? html` <span class="muted">${sub}</span>` : ''}</dd></div>`;
     const hit = m.status === 'low' || m.status === 'critical';
+    // Mã gồm 2 bồn đã có kích thước riêng: mỗi bồn một dòng thay cho dòng "Hình dạng" chung
+    const parts = Array.isArray(t.parts) ? C.tankParts(t) : [];
+    const used = C.partsInUse(t);
+    const partText = (p) => `${fmt.n(C.partCapL(p) / 1000, 3)} m³${p.D > 0 ? ` · đường kính ${fmt.n(p.D / 1000, 4)} m` : ''}`;
+    const partSub = (p) => (p.on ? 'đang dùng' : 'không dùng') + (p.D > 0 ? '' : ', chưa nhập đường kính');
     return html`
       <div class="detail-top">
         <section class="card tank-visual">
@@ -598,7 +612,7 @@
           ${KN.charts.tankSvg(m, { size: 'lg', w: 340, h: 280 })}
           <div class="tv-figs">
             <div class="tv-pct">${m.hasData ? fmt.pct(m.pct) : '—'}</div>
-            <div class="muted">${m.hasData ? html`${fmt.L(m.volL)} · cao ${fmt.mm(m.heightMm)}` : 'Chưa có dữ liệu — hãy đo mức để ghi tồn đầu kỳ'}</div>
+            <div class="muted">${m.hasData ? html`${fmt.L(m.volL)}${m.heightMm == null ? '' : ` · cao ${fmt.mm(m.heightMm)}`}` : 'Chưa có dữ liệu — hãy đo mức để ghi tồn đầu kỳ'}</div>
           </div>
         </section>
         <section class="card">
@@ -612,8 +626,8 @@
           <dl class="kv cols-2">
             ${kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
             ${kv('Loại', C.TANK_KINDS[C.tankKind(t)].label, t.kind ? '' : 'tự theo hình bồn / nhóm — đổi trong Sửa cấu hình')}
-            ${kv('Hình dạng', geoText(t, geo))}
-            ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ')}
+            ${parts.length ? parts.map((p) => kv(`Bồn ${p.name}`, partText(p), partSub(p))) : kv('Hình dạng', geoText(t, geo))}
+            ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ', parts.length && used ? `bồn đang dùng: ${used}` : '')}
             ${kv('Tỉ trọng', fmt.n(m.density, 3), m.lastMeasure ? 'theo lần đo mức gần nhất' : 'chưa đo — tạm tính 1')}
             ${kv('Hình bồn', C.tankModelText(t) || 'Vẽ theo hình dạng')}
             ${kv('Lần đo gần nhất', m.lastMeasure ? fmt.dt(m.lastMeasure.tx.ts) : '—', m.lastMeasure && !m.lastMeasure.opening && m.lastMeasure.before > 0 ? `chênh lệch ${fmt.signed((m.lastMeasure.variance / m.lastMeasure.before) * 100, '%', 2)}` : '')}
@@ -681,7 +695,7 @@
           <a class="back" href="#/tanks">${icon('arrowLeft')}Bồn chứa</a>
           <div class="ph-main">
             <h2 class="ph-title">Bồn ${tankName(t)}</h2>
-            <div class="use-cell">${useSwitch(t)}${badge(m.status)}</div>
+            <div class="use-cell">${useSwitches(t)}${badge(m.status)}</div>
             <span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label} · ${C.TANK_KINDS[C.tankKind(t)].label}</span>
           </div>
           <div class="ph-actions">

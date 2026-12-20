@@ -279,7 +279,8 @@
    * Hình bồn theo loại bồn của xưởng (C.TANK_MODELS): thân bồn là ảnh trong assets/tanks (ống thước mức
    * trong ảnh để trống), cột chất lỏng và vạch chia vẽ đè bằng SVG theo % dung tích thật — tô màu theo trạng thái,
    * vạch mỗi 10% (vạch dài ở 50%; xám trên phần kính, trắng trong chất lỏng). Mã bồn gồm 2 bồn thì đặt 2 hình
-   * cạnh nhau, cùng mức của mã bồn. Tọa độ theo px của ảnh gốc đã cắt (mọi ảnh cao PIC_H);
+   * cạnh nhau, cùng mức của mã bồn; bồn nào đang tắt thì hình bồn đó mờ, có ✕ đỏ và không vẽ mức. Tọa độ theo px của
+   * ảnh gốc đã cắt (mọi ảnh cao PIC_H);
    * liquid = [x, y, rộng, cao] của cột chất lỏng từ 100% (y) xuống 0% (y + cao).
    */
   const PIC_H = 1388;
@@ -328,17 +329,21 @@
     const tickH = Math.max(0.8, 5 * sc);
     const yAt = (tb, v) => tb.y + tb.h * (1 - Math.max(0, Math.min(100, v)) / 100);
 
-    let body = '';
-    const tubes = [];
+    const parts = C.tankParts(t);
+    const allOff = m.status === 'off';
+    const offAt = (i) => (parts.length ? !parts[i].on : allOff);
+    let all = '';
+    const tubes = []; // cột chất lỏng của các bồn đang dùng
     let x = ox;
-    pics.forEach((p) => {
+    pics.forEach((p, i) => {
       const w = p.w * sc;
-      body += `<image href="assets/tanks/${p.src}" x="${r1(x)}" y="${r1(oy)}" width="${r1(w)}" height="${r1(fh)}" preserveAspectRatio="none"/>`;
+      const idle = offAt(i) && !allOff; // bồn đang tắt trong mã còn dùng bồn kia
+      let body = `<image href="assets/tanks/${p.src}" x="${r1(x)}" y="${r1(oy)}" width="${r1(w)}" height="${r1(fh)}" preserveAspectRatio="none"/>`;
       const [lx, ly, lw, lh] = p.liquid;
       const tb = { x: x + lx * sc, y: oy + ly * sc, w: lw * sc, h: lh * sc };
-      tubes.push(tb);
+      if (!idle) tubes.push(tb);
       let yL = null;
-      if (pct > 0) {
+      if (pct > 0 && !idle) {
         // mức rất nhỏ vẫn thấy được một vệt
         yL = Math.min(yAt(tb, pct), tb.y + tb.h - Math.max(1.2, tb.h * 0.012));
         const h = tb.y + tb.h - yL;
@@ -354,12 +359,13 @@
           body += `<rect class="pic-tick${wet ? ' wet' : ''}" x="${r1(tb.x + tb.w - len)}" y="${r1(yy - tickH / 2)}" width="${r1(len)}" height="${r1(tickH)}"/>`;
         }
       }
+      all += offAt(i) ? offMark(body, { x, y: oy, w, h: fh }) : body;
       x += w + PIC_GAP * sc;
     });
 
     let marks = '';
-    if (lg) {
-      const last = tubes[tubes.length - 1];
+    const last = tubes[tubes.length - 1];
+    if (lg && last) {
       const labels = [];
       const mk = (v, text, cls) => {
         tubes.forEach((tb) => {
@@ -368,20 +374,19 @@
         });
         labels.push({ y: r1(yAt(last, v)), text, cls });
       };
-      if (marksOn && m.status !== 'off') markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
+      if (marksOn && !allOff) markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
       if (m.hasData) labels.push({ y: r1(yAt(last, pct)), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
       marks += markLabels(labels, last.x + last.w, ox + fw + 14, Hh);
     }
 
-    const off = m.status === 'off';
-    if (off) body = offMark(body, { x: ox, y: oy, w: fw, h: fh });
-    const kinds = C.tankModelText(t) + (off ? ', không dùng' : '');
+    const kinds = allOff ? C.tankModelText(t) + ', không dùng'
+      : parts.length ? parts.map((p) => p.name + (p.on ? '' : ' không dùng')).join(' + ') : C.tankModelText(t);
     const aria = m.hasData
       ? `Bồn ${t.code || ''} (${kinds}): ${fmt.pct(m.pct)} dung tích${m.heightMm != null ? `, mức ${fmt.mm(m.heightMm)}` : ''}`
       : `Bồn ${t.code || ''} (${kinds}): chưa có dữ liệu`;
     const defs = `<defs>${grad(id + 's', LIQ_SHADE, 1, 0)}</defs>`;
     const cls = `tank-svg tank-pic ${lg ? 'lg' : 'sm'}${m.hasData ? '' : ' is-empty'}`;
-    return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${body}${marks}</svg>`);
+    return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${all}${marks}</svg>`);
   }
 
   /**
@@ -576,6 +581,7 @@
    * Thẻ bồn: số bồn, nút gạt bật / tắt dùng bồn + nhãn trạng thái, tên gọi bồn pasti (P5, PC…), hình bồn, số liệu
    * (% dung tích lớn, tồn kg, thể tích), ngưỡng cảnh báo đang bật và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
    * Bồn không dùng: hình mờ có dấu ✕ đỏ, nhãn "Không dùng", không có ngưỡng cảnh báo và nút nạp.
+   * Mã gồm 2 bồn: hai nút gạt nằm dưới hai hình, mỗi bồn bật / tắt riêng.
    * o: { size: 'md' | 'lg' }
    */
   function station(m, o = {}) {
@@ -592,7 +598,7 @@
     const kind = C.TANK_KINDS[C.tankKind(t)].label;
     const hit = m.status === 'low' || m.status === 'critical';
     const off = m.status === 'off';
-    // Mã bồn gồm 2 bồn: khung hình rộng hơn (thu lại khi thẻ hẹp để chừa chỗ cho số liệu)
+    // Mã bồn gồm 2 bồn: khung hình rộng hơn (thu lại khi thẻ hẹp để chừa chỗ cho số liệu), nút gạt dưới từng hình
     const wide = C.tankModels(t).length > 1;
     const figs = m.hasData
       ? html`<dl class="st-figs">
@@ -610,10 +616,10 @@
             <a class="st-code" href="${href}" aria-label="Bồn ${t.code}${label ? ` (${label})` : ''}, loại ${kind}: xem chi tiết">${t.code}</a>
             <div class="st-mat">${label ? `${label} · ${kind}` : kind}</div>
           </div>
-          <div class="st-state">${KN.ui.useSwitch(t)}<span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span></div>
+          <div class="st-state">${wide ? '' : KN.ui.useSwitch(t)}<span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span></div>
         </header>
         <div class="st-body">
-          <div class="st-tank${wide ? ' is-wide' : ''}">${tankSvg(m, { w: wide ? (lg ? 150 : 132) : lg ? 100 : 88, h: lg ? 122 : 106 })}</div>
+          <div class="st-tank${wide ? ' is-wide' : ''}">${tankSvg(m, { w: wide ? (lg ? 150 : 132) : lg ? 100 : 88, h: lg ? 122 : 106 })}${wide ? KN.ui.useSwitches(t) : ''}</div>
           ${figs}
         </div>
         ${off ? '' : html`<footer class="st-foot">

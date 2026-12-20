@@ -373,14 +373,28 @@
   /**
    * Nút gạt bật / tắt dùng một bồn (bồn, tote, phuy): xanh ✓ = đang dùng, đỏ ✕ = không dùng — dấu nằm trong núm gạt nên
    * không phải phân biệt bằng màu. Bấm là lưu ngay (app.js: data-action="tank-use"). Tài khoản chỉ xem: không có nút,
-   * nhãn "Không dùng" bên cạnh vẫn cho biết trạng thái.
+   * nhãn "Không dùng" bên cạnh vẫn cho biết trạng thái. part: một bồn của mã gồm 2 bồn (C.tankParts) → chỉ bật / tắt bồn đó.
    */
   const useKnob = () => html`<span class="use-knob" aria-hidden="true">${icon('tick')}${icon('cross')}</span>`;
-  function useSwitch(t) {
+  function useSwitch(t, part) {
     if (!KN.api.can.write()) return '';
-    const on = C.tankActive(t);
-    return html`<button type="button" class="use-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" data-action="tank-use" data-tank="${t.id}"
-      aria-label="Sử dụng bồn ${t.code}" title="${on ? `Bồn ${t.code} đang dùng — bấm để tắt` : `Bồn ${t.code} không dùng — bấm để dùng lại`}">${useKnob()}</button>`;
+    const on = part ? part.on : C.tankActive(t);
+    const name = part ? `${part.name} (mã ${t.code})` : t.code;
+    return html`<button type="button" class="use-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" data-action="tank-use" data-tank="${t.id}"${part ? html` data-part="${part.i}"` : ''}
+      aria-label="Sử dụng bồn ${name}" title="${on ? `Bồn ${name} đang dùng — bấm để tắt` : `Bồn ${name} không dùng — bấm để dùng lại`}">${useKnob()}</button>`;
+  }
+  /**
+   * Nút gạt của một mã bồn: mã một bồn → một nút; mã gồm 2 bồn (VD 117: 6m3 và 20m3) → mỗi bồn một nút kèm tên bồn, đúng
+   * thứ tự hai hình, để chọn đang dùng bồn nào. Tài khoản chỉ xem: mã gồm 2 bồn hiện dấu ✓ / ✕ thay nút gạt.
+   */
+  function useSwitches(t) {
+    const parts = C.tankParts(t);
+    if (!parts.length) return useSwitch(t);
+    const edit = KN.api.can.write();
+    return html`<span class="use-pair" role="group" aria-label="Hai bồn của mã ${t.code}">${parts.map((p) => html`<span class="use-part${p.on ? '' : ' is-off'}">${edit
+      ? useSwitch(t, p)
+      : html`<span class="use-key${p.on ? ' is-on' : ''}" aria-hidden="true">${icon(p.on ? 'tick' : 'cross')}</span>`}<span>${p.name}</span>${edit
+      ? '' : html`<span class="sr-only"> ${p.on ? 'đang dùng' : 'không dùng'}</span>`}</span>`)}</span>`;
   }
 
   /** Tên hiện trong ô chọn bồn: mã bồn, kèm tên gọi của bồn pasti (VD "208 — P5"). */
@@ -593,7 +607,7 @@
     if (a && a !== box && box.contains(a)) {
       const q = (v) => (window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
       if (a.id) sel = '#' + q(a.id);
-      else if (a.dataset.action) sel = `[data-action="${q(a.dataset.action)}"]${a.dataset.tank ? `[data-tank="${q(a.dataset.tank)}"]` : ''}${a.dataset.id ? `[data-id="${q(a.dataset.id)}"]` : ''}`;
+      else if (a.dataset.action) sel = `[data-action="${q(a.dataset.action)}"]${a.dataset.tank ? `[data-tank="${q(a.dataset.tank)}"]` : ''}${a.dataset.part ? `[data-part="${q(a.dataset.part)}"]` : ''}${a.dataset.id ? `[data-id="${q(a.dataset.id)}"]` : ''}`;
       else if (a.dataset.area) sel = `[data-area="${q(a.dataset.area)}"]`;
       else if (a.dataset.filter) sel = `[data-filter="${q(a.dataset.filter)}"]`;
       else if (a.dataset.sort) sel = `[data-sort="${q(a.dataset.sort)}"]`;
@@ -655,7 +669,7 @@
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, BRAND, plantName,
     toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText,
-    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useKnob, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
+    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useSwitches, useKnob, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };
 })();

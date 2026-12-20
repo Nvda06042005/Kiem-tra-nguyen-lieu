@@ -332,6 +332,82 @@ test('bồn không dùng (đã tắt): trạng thái "Không dùng" thay mọi t
   assert.ok(Object.entries(C.STATUS).every(([k, s]) => k === 'off' || s.rank > C.STATUS.off.rank), 'xếp sau mọi trạng thái khác');
 });
 
+test('mã gồm 2 bồn: kích thước chung đang lưu được coi là của bồn có thể tích gần nhất; không rõ thì theo loại bồn', () => {
+  const tank = (m3, models = ['6m3', '20m3'], D = 1900) => ({ ...C.fitVcyl({ shape: 'vcyl', bottom: 'flat' }, D, m3 * 1000), models });
+  const brief = (t) => C.tankParts(t).map((p) => [p.name, p.on, p.capL, p.D]);
+  // Mã một bồn (hoặc chưa chọn hình): không có danh sách bồn
+  for (const t of [{}, null, { models: ['6m3'] }, { models: ['6m3', 'abc'] }]) {
+    assert.deepEqual(C.tankParts(t), []);
+    assert.equal(C.partsInUse(t), '');
+    assert.equal(C.heightKnown(t), true);
+  }
+  // 6,65 m³ là bồn 6m3; 18 m³ là bồn 20m3
+  assert.deepEqual(brief(tank(6.65)), [['6m3', true, 6650, 1900], ['20m3', true, null, null]]);
+  assert.deepEqual(brief(tank(18)), [['6m3', true, null, null], ['20m3', true, 18000, 1900]]);
+  // Tổng hai bồn (26 m³) hoặc kích thước mặc định (1,7 m³): không phải của riêng bồn nào
+  for (const m3 of [26, 1.696, 12]) assert.deepEqual(brief(tank(m3)), [['6m3', true, null, null], ['20m3', true, null, null]], `${m3} m³`);
+  assert.deepEqual(C.tankParts(tank(1.7)).map(C.partCapL), [6000, 20000], 'chưa nhập → thể tích theo loại bồn');
+  // Hai bồn cùng loại: tên kèm số thứ tự; mã đang tắt thì cả hai đều tắt
+  assert.deepEqual(C.tankParts({ models: ['tote', 'tote'] }).map((p) => p.name), ['Tote (1)', 'Tote (2)']);
+  assert.deepEqual(C.tankParts({ models: ['6m3', '20m3'], active: false }).map((p) => p.on), [false, false]);
+  assert.equal(C.partsInUse(tank(6)), '6m3 + 20m3');
+  assert.equal(C.heightKnown(tank(6)), true, 'chưa tách riêng thì vẫn theo kích thước chung');
+});
+
+test('mã gồm 2 bồn: dung tích, %, chiều cao tính theo (các) bồn đang bật', () => {
+  const base = { ...C.fitVcyl({ shape: 'vcyl', bottom: 'flat' }, 1200, 1696), models: ['6m3', '20m3'], maxFillPct: 95 };
+  const cap = (t) => C.geometry(t).capacityL;
+  const set = (t, on, dims = []) => C.withParts(t, C.tankParts(t).map((p, i) => ({ ...p, on: on[i], ...(dims[i] || {}) })));
+  const metrics = (t, kg) => {
+    const { rows, balance } = C.replay([tx('measure', at(1, 7), { measuredKg: kg })]);
+    return C.tankMetrics(t, C.geometry(t), rows, balance, { density: 1, keyOf: C.makeKeyFn(0), now: Date.parse(at(10, 12)) });
+  };
+
+  // Chỉ dùng bồn 20m3, chưa biết đường kính: dung tích 20 m³, chiều cao chưa tính được
+  const one = set(base, [false, true]);
+  near(cap(one), 20000, 1e-6);
+  assert.deepEqual(one.parts, [{ off: true }, {}]);
+  assert.ok(!('active' in one));
+  assert.equal(C.partsInUse(one), '20m3');
+  let m = metrics(one, 5000);
+  near(m.pct, 25, 1e-6);
+  near(m.ullageL, 14000, 1e-6);
+  assert.equal(m.heightMm, null);
+  assert.equal(m.hasData, true);
+
+  // Biết đường kính 2,4 m: kích thước của mã là đúng bồn 20m3
+  const known = set(one, [false, true], [null, { capL: 20000, D: 2400 }]);
+  assert.equal(known.D, 2400);
+  m = metrics(known, 5000);
+  near(m.heightMm, 5000 * 1e6 / (PI * 1200 * 1200), 1e-5);
+
+  // Dùng cả hai: cộng thể tích, tiết diện chung bằng tổng hai tiết diện; mỗi bồn một mức nên không có chiều cao chung
+  const both = set(known, [true, true], [{ capL: 6650, D: 1900 }, null]);
+  near(cap(both), 26650, 1e-5); // chiều cao bồn lưu tròn 0,01 mm
+  near(both.D, Math.sqrt(1900 ** 2 + 2400 ** 2), 1e-6);
+  assert.equal(metrics(both, 5000).heightMm, null);
+  near(metrics(both, 5000).pct, (5000 / 26650) * 100, 1e-5);
+  assert.deepEqual(both.parts, [{ capL: 6650, D: 1900 }, { capL: 20000, D: 2400 }]);
+
+  // Tắt cả hai: mã không dùng, kích thước đang lưu giữ nguyên; bật lại đúng một bồn thì theo bồn đó
+  const off = set(both, [false, false]);
+  assert.equal(off.active, false);
+  assert.equal(C.tankActive(off), false);
+  assert.deepEqual([off.D, off.H], [both.D, both.H]);
+  assert.equal(metrics(off, 5000).status, 'off');
+  assert.equal(C.partsInUse(off), '');
+  const back = set(off, [true, false]);
+  assert.ok(!('active' in back));
+  near(cap(back), 6650, 1e-5);
+  assert.equal(back.D, 1900);
+
+  // Dữ liệu lệch (mã đang dùng mà cả hai bồn ghi là tắt, hoặc parts hỏng) → coi như dùng cả hai, không lỗi
+  assert.deepEqual(C.tankParts({ ...off, active: undefined }).map((p) => p.on), [true, true]);
+  assert.deepEqual(C.tankParts({ models: ['6m3', '20m3'], parts: [null, 'x'] }).map((p) => [p.on, p.capL, p.D]), [[true, null, null], [true, null, null]]);
+  // Thể tích không hợp đáy bồn → giữ kích thước đang lưu
+  assert.equal(C.fitParts({ ...base, bottom: 'cone', coneH: 3000 }, [{ on: true, m3: 6, capL: 100, D: 3000 }]), null);
+});
+
 test('nhóm Màn hình giám sát: chất lỏng = mọi bồn trừ 214, 215; pasti 205–208, 218, 219', () => {
   const t = (code, group) => ({ code, group });
   assert.equal(C.tankGroup(t('214')), 'solid');

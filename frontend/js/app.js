@@ -533,22 +533,23 @@
 
   /**
    * Nút gạt bật / tắt dùng bồn (bảng Bồn chứa, Màn hình giám sát, trang chi tiết): gạt sang ngay, lưu xong trang tự vẽ lại;
-   * không lưu được thì gạt về như cũ.
+   * không lưu được thì gạt về như cũ. data-part (mã gồm 2 bồn): nút của bồn thứ mấy trong mã.
    */
   async function switchUse(el) {
     if (el.getAttribute('aria-busy') === 'true') return;
     const id = el.dataset.tank;
+    const part = el.dataset.part;
     const on = el.getAttribute('aria-checked') !== 'true';
     const focused = document.activeElement === el;
     el.setAttribute('aria-busy', 'true');
     el.setAttribute('aria-checked', String(on));
-    const ok = await KN.forms.setUse(id, on);
+    const ok = await KN.forms.setUse(id, on, part == null ? null : +part);
     await new Promise((r) => requestAnimationFrame(() => r())); // trang vẽ lại ở khung hình này
     if (el.isConnected) {
       el.removeAttribute('aria-busy');
       if (!ok) el.setAttribute('aria-checked', String(!on));
     } else if (focused && (!document.activeElement || document.activeElement === document.body)) {
-      const again = viewEl.querySelector(`[data-action="tank-use"][data-tank="${CSS.escape(id)}"]`);
+      const again = viewEl.querySelector(`[data-action="tank-use"][data-tank="${CSS.escape(id)}"]${part == null ? '' : `[data-part="${part}"]`}`);
       if (again) again.focus({ preventScroll: true });
     }
   }

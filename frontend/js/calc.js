@@ -154,6 +154,70 @@
   }
 
   /**
+   * Hai bồn của một mã (VD 117: 6m3 và 20m3), đúng thứ tự hình; mã chỉ có một bồn → []. Mỗi bồn bật / tắt riêng và có
+   * thể tích, đường kính riêng; dung tích, % và phiếu Đo mức của mã tính theo (các) bồn đang bật.
+   * → [{ i, key, name, m3 (danh định), on, capL (L), D (mm) }], capL / D = null khi chưa nhập lần nào.
+   * Lưu ở trường parts (cột extra): [{ off: true, capL, D }, …]; cả hai cùng tắt thì mã có active = false.
+   * Mã chưa có parts (chưa bật / tắt, chưa đo riêng từng bồn): kích thước chung đang lưu được coi là của bồn có thể tích
+   * danh định gần nhất (lệch tới 20%, VD 6,65 m³ là bồn 6m3); gần với tổng hai bồn hoặc không gần bồn nào thì coi như chưa nhập.
+   */
+  function tankParts(t) {
+    const keys = tankModels(t);
+    if (keys.length < 2) return [];
+    const own = Array.isArray(t.parts);
+    const saved = keys.map((k, i) => (own && t.parts[i] && typeof t.parts[i] === 'object' ? t.parts[i] : {}));
+    const both = saved.every((p) => p.off === true); // mã đang bật mà cả hai bồn ghi là tắt (dữ liệu lệch) → coi như dùng cả hai
+    const pos = (v) => (num(v) > 0 ? num(v) : null);
+    const parts = keys.map((k, i) => ({
+      i, key: k, m3: TANK_MODELS[k].m3,
+      name: TANK_MODELS[k].label + (keys[0] === keys[1] ? ` (${i + 1})` : ''),
+      on: tankActive(t) && (both || saved[i].off !== true),
+      capL: pos(saved[i].capL), D: pos(saved[i].D),
+    }));
+    if (!own && t.shape === 'vcyl') {
+      const geo = geometry(t);
+      const off = [...parts.map((p) => p.m3), parts[0].m3 + parts[1].m3].map((m3) => Math.abs(geo.capacityL / 1000 - m3) / m3);
+      const k = off.indexOf(Math.min(...off));
+      if (geo.valid && k < 2 && off[k] <= 0.2) Object.assign(parts[k], { capL: Math.round(geo.capacityL * 10) / 10, D: num(t.D) });
+    }
+    return parts;
+  }
+  /** Tên (các) bồn đang bật của mã gồm 2 bồn, VD "20m3" hoặc "6m3 + 20m3"; cả hai tắt hoặc mã một bồn → ''. */
+  function partsInUse(t) {
+    return tankParts(t).filter((p) => p.on).map((p) => p.name).join(' + ');
+  }
+  /** Thể tích một bồn trong mã gồm 2 bồn (L): số đã nhập, chưa nhập thì theo loại bồn. */
+  const partCapL = (p) => p.capL || p.m3 * 1000;
+  /**
+   * Kích thước chung của (các) bồn đang bật: tổng thể tích, đường kính quy đổi theo tổng tiết diện — một bồn thì đúng kích
+   * thước bồn đó. Có bồn chưa nhập đường kính thì tạm giữ đường kính đang lưu của mã. null: thể tích không hợp kiểu đáy bồn.
+   */
+  function fitParts(t, parts) {
+    const on = parts.filter((p) => p.on);
+    if (!on.length) return null;
+    const D = on.every((p) => p.D > 0) ? Math.sqrt(on.reduce((a, p) => a + p.D * p.D, 0)) : num(t.D);
+    return fitVcyl(t, Math.round(D * 1000) / 1000, on.reduce((a, p) => a + partCapL(p), 0));
+  }
+  /** Cấu hình bồn t với trạng thái dùng và kích thước riêng của hai bồn: parts, active và kích thước chung (cả hai tắt thì giữ nguyên). */
+  function withParts(t, parts) {
+    const out = { ...t, parts: parts.map((p) => ({ ...(p.on ? {} : { off: true }), ...(p.capL > 0 ? { capL: p.capL } : {}), ...(p.D > 0 ? { D: p.D } : {}) })) };
+    if (parts.some((p) => p.on)) delete out.active;
+    else out.active = false;
+    const fit = t.shape === 'vcyl' ? fitParts(t, parts) : null;
+    return fit ? { ...out, D: fit.D, H: fit.H } : out;
+  }
+  /**
+   * Chiều cao mức (mm) của mã có nghĩa hay không. Mã gồm 2 bồn đã tách riêng: chỉ khi đang dùng đúng một bồn và đã biết
+   * đường kính bồn đó (dùng cả hai thì mỗi bồn một mức khác nhau).
+   */
+  function heightKnown(t) {
+    if (!t || !Array.isArray(t.parts)) return true;
+    const parts = tankParts(t);
+    const on = parts.filter((p) => p.on);
+    return !parts.length || (on.length === 1 && on[0].D > 0);
+  }
+
+  /**
    * Ngưỡng cảnh báo của 1 bồn — bật bằng nút gạt "Đặt ngưỡng cảnh báo" ở phiếu Đo mức hoặc cấu hình bồn.
    * Khi bật: báo "Dưới ngưỡng" khi tồn ≤ kg đã đặt (đặt theo kg hoặc tấn, có thể bỏ trống) và
    * báo "Gần hết" khi bồn còn ≤ 5% thể tích. Chưa bật thì không cảnh báo mức thấp.
@@ -683,7 +747,7 @@
     const capL = geo && geo.valid ? geo.capacityL : 0;
     const volL = balanceKg / density;
     const pct = capL > 0 ? (volL / capL) * 100 : 0;
-    const heightMm = geo && geo.valid ? geo.heightAt(clamp(volL, 0, capL)) : 0;
+    const heightMm = !heightKnown(tank) ? null : geo && geo.valid ? geo.heightAt(clamp(volL, 0, capL)) : 0;
     const maxFillPct = clamp(num(tank.maxFillPct, 95), 1, 100);
     const maxFillL = (capL * maxFillPct) / 100;
     const ullageL = Math.max(0, maxFillL - volL);
@@ -775,6 +839,7 @@
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
     TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
+    tankParts, partsInUse, partCapL, fitParts, withParts, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
     SHEET_PI, sheetMass, fitVcyl,
     pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,

@@ -78,7 +78,9 @@
       const geo = st.geoOf(o.t);
       o.kg = o.r ? o.r.delta : o.x.qtyKg;
       o.L = o.x.qtyL != null ? o.x.qtyL : o.kg / dens;
-      o.pctAfter = geo.valid && o.r ? (o.r.after / dens / geo.capacityL) * 100 : null;
+      // Mã gồm 2 bồn: theo dung tích của bồn đang dùng lúc nạp (ghi trong phiếu)
+      const capL = o.x.capL > 0 ? o.x.capL : geo.valid ? geo.capacityL : 0;
+      o.pctAfter = capL > 0 && o.r ? (o.r.after / dens / capL) * 100 : null;
     });
     res.last = res.rows[0] || null; // mới nhất (trước khi xếp theo cột)
     res.rows = KN.ui.sortBy(res.rows, R.sort, rfGet, newestFirst);

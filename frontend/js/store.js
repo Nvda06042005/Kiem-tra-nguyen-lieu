@@ -427,6 +427,9 @@
     out.density = out.density || densityOf(t);
     out.materialId = out.materialId != null ? out.materialId : (mat ? mat.id : '');
     out.materialName = out.materialName != null ? out.materialName : (mat ? mat.name : '');
+    // Mã gồm 2 bồn: ghi lại đang dùng bồn nào, dung tích lúc đó — sau này đổi bồn thì % của phiếu cũ vẫn đúng
+    const use = t && Array.isArray(t.parts) && out.type !== 'measure' && !out.use ? C.partsInUse(t) : '';
+    if (use) Object.assign(out, { use, capL: Math.round(geoOf(t).capacityL) });
     for (const k of ['lot', 'supplier', 'docNo', 'batchNo', 'product', 'operator', 'note', 'reason']) {
       if (out[k] != null) out[k] = String(out[k]).trim();
       if (!out[k]) delete out[k];
@@ -491,6 +494,9 @@
     } else delete t.alert;
     if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, t.group)) delete t.group;
     if (!Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind)) delete t.kind;
+    // Mã gồm 2 bồn: trạng thái từng bồn nằm ở parts — mã còn dùng khi còn ít nhất một bồn bật
+    if (models.length < 2 || !Array.isArray(t.parts)) delete t.parts;
+    else t.active = !t.parts.every((p) => p && p.off === true);
     if (C.tankActive(t)) delete t.active; // đang dùng thì không lưu cờ
     if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
     else S.tanks = S.tanks.map((x) => (x === old ? t : x));
@@ -498,14 +504,27 @@
     return t;
   }
 
-  /** Bật / tắt dùng một bồn (bồn, tote, phuy) — chỉ đổi cờ active, nên bồn chưa có kích thước hợp lệ vẫn tắt được. */
-  function setTankActive(id, on) {
+  /**
+   * Bật / tắt dùng một mã bồn (bồn, tote, phuy) — chỉ đổi cờ active, nên bồn chưa có kích thước hợp lệ vẫn tắt được.
+   * Mã gồm 2 bồn: part = 0 | 1 bật / tắt riêng bồn đó (không truyền: cả hai), dung tích của mã đổi theo bồn đang bật.
+   */
+  function setTankActive(id, on, part) {
     const old = tank(id);
     if (!old) throw new Error('Không tìm thấy bồn — có thể máy khác vừa xóa.');
-    if (C.tankActive(old) === !!on) return old;
-    const t = { ...old, updatedAt: Date.now() };
-    if (on) delete t.active;
-    else t.active = false;
+    const parts = C.tankParts(old);
+    if (part != null && !parts[part]) throw new Error(`Bồn ${old.code} không còn gồm 2 bồn — có thể máy khác vừa sửa cấu hình.`);
+    let t;
+    if (parts.length) {
+      const next = parts.map((p) => (part == null || p.i === part ? { ...p, on: !!on } : p));
+      if (next.every((p, i) => p.on === parts[i].on)) return old;
+      t = C.withParts(old, next);
+    } else {
+      if (C.tankActive(old) === !!on) return old;
+      t = { ...old };
+      if (on) delete t.active;
+      else t.active = false;
+    }
+    t.updatedAt = Date.now();
     S.tanks = S.tanks.map((x) => (x === old ? t : x));
     emit({ type: 'tank', tankId: id });
     return t;
