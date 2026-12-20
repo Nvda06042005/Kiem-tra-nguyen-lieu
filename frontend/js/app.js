@@ -333,9 +333,13 @@
     });
     closeNav();
     if (keepScroll != null) window.scrollTo(0, keepScroll);
-    else if (!opts.initial) {
-      window.scrollTo(0, 0);
-      titleEl.focus({ preventScroll: true });
+    else {
+      if (!opts.initial) {
+        window.scrollTo(0, 0);
+        titleEl.focus({ preventScroll: true });
+      }
+      // Vừa chuyển tới trang (không phải vẽ lại vì dữ liệu đổi): trang tự cuộn tới phần cần xem nếu có
+      if (cur && cur.el === el && page.arrive) page.arrive(el, route.param);
     }
   }
 
@@ -359,11 +363,15 @@
       const remoteOnly = evts.every((e) => e.type === 'remote');
       if (remoteOnly && STATIC_PAGES.has(cur.route.name)) return;
       if (!full && cur.page.update) {
-        try { cur.page.update(cur.el, evts[evts.length - 1]); } catch (e) { console.error(e); render({ keepScroll: true }); }
+        try { cur.page.update(cur.el, evts[evts.length - 1]); } catch (e) { console.error(e); redraw(); }
       } else {
-        render({ keepScroll: true });
+        redraw();
       }
     });
+  }
+  /** Vẽ lại trang đang mở vì số liệu đổi: giữ nguyên chỗ cuộn và con trỏ bàn phím. */
+  function redraw() {
+    KN.ui.keepFocus(viewEl, () => render({ keepScroll: true }));
   }
 
   /* ---------------- Phần chung: tên nhà máy, số bồn cần chú ý, người dùng, trạng thái kết nối ---------------- */
@@ -424,7 +432,7 @@
     const st = KN.store;
     const now = Date.now();
     let attn = 0, crit = 0;
-    for (const t of ready() ? st.tanks() : []) {
+    for (const t of ready() ? st.tanksSorted() : []) {
       const m = st.metrics(t.id, now);
       if (!m) continue;
       if (window.KNCalc.ATTENTION.includes(m.status)) attn++;
@@ -475,7 +483,7 @@
     }
     // Sang ngày mới (theo giờ bắt đầu ngày sản xuất) → vẽ lại để "hôm nay" và các kỳ xem được cập nhật
     const day = KN.store.keyOf()(Date.now());
-    if (lastDay && day !== lastDay && !document.querySelector('dialog[open]') && ready()) { refreshChrome(); render({ keepScroll: true }); }
+    if (lastDay && day !== lastDay && !document.querySelector('dialog[open]') && ready()) { refreshChrome(); redraw(); }
     lastDay = day;
   }
 
@@ -505,10 +513,11 @@
 
   async function deleteTx(id) {
     const st = KN.store;
-    const x = st.txAll().find((t) => t.id === id);
+    const same = st.txAll().filter((y) => y.id === id); // phiếu cũ đo cả hai bồn của một mã: hiện thành hai dòng
+    const x = same[0];
     if (!x) return;
-    const t = st.tank(x.tankId);
-    const r = st.rowIndex().get(id);
+    const names = same.map((y) => window.KNCalc.tankRef(st.tankOf(y))).join(' và ');
+    const r = st.rowIndex().get(x);
     const block = st.checkDelete([id]);
     if (block) {
       toast('critical', `Không thể xóa: ${block} Hãy xóa/sửa các giao dịch xuất phía sau trước, hoặc dùng "Điều chỉnh".`, 7000);
@@ -517,7 +526,8 @@
     const qty = r ? KN.txQty(r) : 0;
     const ok = await confirmBox({
       title: 'Xóa giao dịch?',
-      message: html`<p><strong>${KN.ui.txLabel(x.type, x.qtyKg)}</strong> · bồn ${t ? t.code : '?'} · ${fmt.dt(x.ts)} · ${x.type === 'measure' && r && r.opening ? fmt.kg(qty) : fmt.signed(qty, 'kg')}</p>
+      message: html`<p><strong>${KN.ui.txLabel(x.type, x.qtyKg)}</strong> · bồn ${names || '?'} · ${fmt.dt(x.ts)}${same.length > 1 ? '' : ` · ${x.type === 'measure' && r && r.opening ? fmt.kg(qty) : fmt.signed(qty, 'kg')}`}</p>
+        ${same.length > 1 ? html`<p>Phiếu này đo cả hai bồn cùng lúc nên kết quả của cả hai bồn sẽ bị xóa.</p>` : ''}
         <p>Tồn của bồn sau thời điểm này sẽ được tính lại trên mọi máy. Xóa nhầm thì quản trị viên vẫn lấy lại được từ nhật ký trên máy chủ (xem trang Tài khoản &amp; máy chủ).</p>`,
       confirmText: 'Xóa giao dịch',
       danger: true,
@@ -533,23 +543,22 @@
 
   /**
    * Nút gạt bật / tắt dùng bồn (bảng Bồn chứa, Màn hình giám sát, trang chi tiết): gạt sang ngay, lưu xong trang tự vẽ lại;
-   * không lưu được thì gạt về như cũ. data-part (mã gồm 2 bồn): nút của bồn thứ mấy trong mã.
+   * không lưu được thì gạt về như cũ.
    */
   async function switchUse(el) {
     if (el.getAttribute('aria-busy') === 'true') return;
     const id = el.dataset.tank;
-    const part = el.dataset.part;
     const on = el.getAttribute('aria-checked') !== 'true';
     const focused = document.activeElement === el;
     el.setAttribute('aria-busy', 'true');
     el.setAttribute('aria-checked', String(on));
-    const ok = await KN.forms.setUse(id, on, part == null ? null : +part);
+    const ok = await KN.forms.setUse(id, on);
     await new Promise((r) => requestAnimationFrame(() => r())); // trang vẽ lại ở khung hình này
     if (el.isConnected) {
       el.removeAttribute('aria-busy');
       if (!ok) el.setAttribute('aria-checked', String(!on));
     } else if (focused && (!document.activeElement || document.activeElement === document.body)) {
-      const again = viewEl.querySelector(`[data-action="tank-use"][data-tank="${CSS.escape(id)}"]${part == null ? '' : `[data-part="${part}"]`}`);
+      const again = viewEl.querySelector(`[data-action="tank-use"][data-tank="${CSS.escape(id)}"]`);
       if (again) again.focus({ preventScroll: true });
     }
   }

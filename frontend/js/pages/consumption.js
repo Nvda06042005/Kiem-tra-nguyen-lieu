@@ -55,7 +55,7 @@
       const fullOf = (w) => (by === 'month' ? w.n === C.daysInMonth(w.key) : w.n === 7);
       const unit = by === 'month' ? 'tháng' : 'tuần';
       KN.charts.barChart(el, {
-        height: 240, unit: 'kg', ariaLabel: `Bồn ${D.t.code} đã dùng theo ${unit}`,
+        height: 240, unit: 'kg', ariaLabel: `Bồn ${C.tankRef(D.t)} đã dùng theo ${unit}`,
         data: W.map((w) => ({
           label: by === 'month' ? `${w.key.slice(5, 7)}/${w.key.slice(2, 4)}` : fmt.dayShort(w.key),
           value: w.usage,
@@ -72,7 +72,7 @@
       return;
     }
     KN.charts.barChart(el, {
-      height: 240, unit: 'kg', ariaLabel: `Bồn ${D.t.code} đã dùng theo ngày`,
+      height: 240, unit: 'kg', ariaLabel: `Bồn ${C.tankRef(D.t)} đã dùng theo ngày`,
       data: D.total.map((d) => ({
         label: fmt.dayShort(d.key), value: d.usage, partial: d.key === D.todayKey,
         tipTitle: `${fmt.weekday(d.key)} ${fmt.dayKey(d.key)}${d.key === D.todayKey ? ' (đang trong ngày)' : ''}`,
@@ -116,7 +116,7 @@
     const rows = KN.ui.sortBy(D.total, S.sort, dayGet);
     const sum = (f) => D.total.reduce((a, d) => a + d[f], 0);
     return html`<div class="table-wrap scroll-y"><table class="data">
-      <caption class="sr-only">Bồn ${D.t.code}: sổ theo ngày — bấm tên cột để sắp xếp</caption>
+      <caption class="sr-only">Bồn ${C.tankRef(D.t)}: sổ theo ngày — bấm tên cột để sắp xếp</caption>
       <thead><tr>${COLS.map((c) => KN.ui.sortTh(c, S.sort))}</tr></thead>
       <tbody>${rows.map((d) => html`<tr class="${d.key === D.todayKey ? 'row-today' : ''}">
         <td class="nowrap">${fmt.weekday(d.key)} ${fmt.dayKey(d.key)}${d.key === D.todayKey ? html` <span class="muted small">(hôm nay)</span>` : ''}</td>
@@ -137,7 +137,7 @@
     const used = sum('usage');
     const peak = D.total.reduce((p, d) => (d.usage > (p ? p.usage : -Infinity) ? d : p), null);
     const num = (h, extra) => ({ header: h, type: 'number', decimals: 1, width: 13, ...extra });
-    KN.ui.exportXlsx(`Tieu_thu_bon_${t.code}_${D.from}_${D.to}.xlsx`, {
+    KN.ui.exportXlsx(`Tieu_thu_bon_${KN.ui.tankFile(t)}_${D.from}_${D.to}.xlsx`, {
       title: 'Báo cáo tiêu thụ theo ngày',
       subtitle: `Bồn ${tankName(t)} · từ ngày ${fmt.dayKey(D.from)} đến ngày ${fmt.dayKey(D.to)}`,
       meta: [
@@ -163,8 +163,8 @@
   KN.pages.consumption = {
     title: 'Tiêu thụ theo ngày',
     render(param, query) {
-      S.tank = query && query.tank && KN.store.tank(query.tank) ? query.tank : '';
-      const t = S.tank ? KN.store.tank(S.tank) : null;
+      const t = query && query.tank ? KN.store.unit(query.tank) : null;
+      S.tank = t ? t.id : '';
       return html`
         <section class="card pick-card">
           <header class="card-head"><div><h2>Chọn bồn</h2><p class="card-sub">${t ? 'Đang xem bồn được tô đậm · bấm bồn khác để đổi' : 'Bấm một bồn để xem bồn đó đã dùng bao nhiêu mỗi ngày'}</p></div></header>

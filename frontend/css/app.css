@@ -638,12 +638,6 @@ input::placeholder, textarea::placeholder { color: var(--text-3); opacity: .8; }
 .use-sw[aria-busy="true"] { cursor: progress; }
 .switch > input:focus-visible + .use-track { box-shadow: 0 0 0 3px var(--focus-ring); outline: 2px solid var(--focus); outline-offset: 2px; }
 .use-cell { display: flex; align-items: center; gap: 8px; }
-/* Mã gồm 2 bồn (117, 125): mỗi bồn một nút gạt kèm tên bồn, đúng thứ tự hai hình */
-.use-pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.use-part { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; line-height: 1.2; color: var(--text-2); white-space: nowrap; }
-.use-part.is-off { color: var(--text-3); }
-.use-part > .use-sw::before { right: -36px; } /* bấm vào tên bồn cũng là gạt nút của bồn đó */
-.use-cell:has(> .use-pair) { flex-wrap: wrap; }
 .use-field { display: flex; flex-wrap: wrap; align-items: center; gap: 0 30px; margin: 0 0 12px; }
 .use-field > .help { margin: 0; }
 /* Chú thích hai màu của nút gạt ở đầu trang Bồn chứa */
@@ -772,6 +766,7 @@ button.al-lim:focus-visible { outline: 2px solid var(--focus); outline-offset: 2
 /* position: relative giữ các phần tử sr-only (định vị tuyệt đối) nằm trong vùng cuộn, không làm tràn trang */
 .table-wrap { position: relative; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); max-width: 100%; }
 .table-wrap.tall { max-height: 440px; }
+.table-wrap + .muted.small { margin-top: 10px; }
 @media (min-width: 1024px) { .table-wrap.scroll-y { max-height: calc(100vh - 150px); } }
 table.data { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .data th, .data td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; white-space: nowrap; }
@@ -837,10 +832,6 @@ th.num .th-in .sort { width: auto; }
 .tanks-table .use-sw { --sw: 38px; --knob: 16px; }
 .tanks-table .use-knob > .ic { width: 11px; height: 11px; }
 .tanks-table .use-cell { gap: 6px; }
-/* Mã gồm 2 bồn: hai nút luôn nằm một hàng (xếp chồng thì vùng bấm đè nhau), nhãn trạng thái xuống hàng dưới */
-.tanks-table .use-pair { flex-wrap: nowrap; gap: 7px; }
-.tanks-table .use-part { gap: 4px; font-size: 12px; }
-.tanks-table .use-part > .use-sw::before { inset: -8px -34px -3px -4px; }
 .row-acts { display: inline-flex; }
 @media (max-width: 1535px) { .tanks-table .colf-btn { width: 24px; } }
 @media (max-width: 1439px) {
@@ -848,8 +839,7 @@ th.num .th-in .sort { width: auto; }
   .tanks-table th, .tanks-table td { padding-left: 6px; padding-right: 6px; }
   .tanks-table .meter { width: 44px; }
   .tanks-table td.actions .btn.btn-sm.btn-ghost { width: 29px; } /* thắng quy tắc nút chỉ có biểu tượng (32px) */
-  .tanks-table .use-pair { gap: 5px; }
-  .tanks-table .use-part { gap: 3px; }
+  .tanks-table tbody td:first-child { white-space: normal; } /* "117 20m3": tên bồn xuống dòng dưới mã khi bảng chật */
 }
 @media (max-width: 1365px) {
   /* Laptop 1280–1365px: thêm cột "Cảnh báo" nên ô, thanh mức, nhãn trạng thái và nút thao tác gọn thêm để bảng vẫn vừa khung */
@@ -858,7 +848,6 @@ th.num .th-in .sort { width: auto; }
   .tanks-table .meter-cell { gap: 5px; }
   .tanks-table .badge { padding: 2px 7px; gap: 3px; }
   .tanks-table .use-cell > .use-sw + .badge > .ic { display: none; } /* chữ và màu đã đủ; dấu ✓ / ✕ nằm ở nút gạt */
-  .tanks-table .use-part > .use-sw { --sw: 34px; }
   .tanks-table td.actions .btn.btn-sm.btn-ghost { width: 28px; }
 }
 .colf-btn {
@@ -968,14 +957,6 @@ th.num .th-in .sort { width: auto; }
 .st-body { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .st-tank { flex: none; display: grid; place-items: end center; border-radius: 12px; padding: 6px 8px 2px; background: var(--stage); }
 .st-figs { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
-.st-tank.is-wide { flex: 0 1 auto; min-width: 0; }
-.st-tank.is-wide .tank-svg { max-width: 100%; height: auto; }
-.st-tank.is-wide + .st-figs { min-width: 108px; }
-/* Mã gồm 2 bồn: nút gạt nằm ngay dưới hình của từng bồn; thẻ hẹp thì tên bồn tự xuống dưới nút */
-.st-tank > .use-pair { justify-self: stretch; flex-wrap: nowrap; gap: 6px; padding: 7px 0 5px; }
-.st-tank > .use-pair .use-part { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: center; gap: 2px 4px; font-size: 12px; }
-.st-tank .use-sw { --sw: 36px; --knob: 16px; }
-.st-tank .use-knob > .ic { width: 11px; height: 11px; }
 .st-pct dd { margin: 0 0 4px; font-size: 30px; font-weight: 650; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st-pct small { font-size: 15px; font-weight: 600; color: var(--text-3); margin-left: 2px; letter-spacing: 0; }
 .st-kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0 4px; border-top: 1px solid var(--border); font-size: 12.5px; }
@@ -1063,6 +1044,40 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .kv dt { color: var(--text-3); }
 .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
 .kv.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Mã gồm 2 bồn (117, 125): hai cột, mỗi cột là một bồn riêng đủ nút và số liệu. Các thẻ cùng loại của hai bồn thẳng hàng
+   nhau (subgrid); màn hình ≤ 1180px hai bồn xếp dọc, có nút nhảy tới từng bồn (.duo-jump) */
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.duo-col { display: grid; gap: 18px; align-content: start; min-width: 0; scroll-margin-top: 84px; }
+.duo-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; align-content: start; }
+.duo-head .ph-title:focus { outline: none; }
+.duo-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Hình bồn kèm % bên phải, rồi 4 ô số liệu 2 × 2, rồi thông tin bồn */
+.duo-main { display: grid; gap: 16px; align-content: start; }
+.duo-main .tank-visual { flex-direction: row; justify-content: flex-start; background: none; }
+.duo-main .tank-visual > .tank-svg { flex: none; }
+.duo-main .tv-figs { flex: 1; min-width: 0; }
+.duo-main .mini-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.duo-main .kv { align-content: start; padding-top: 14px; border-top: 1px solid var(--border); }
+/* Thẻ số liệu gồm 3 phần (hình, 4 ô số, thông tin bồn): từng phần cũng thẳng hàng giữa hai bồn */
+@supports (grid-template-rows: subgrid) {
+  .duo-col { grid-row: span 8; grid-template-rows: subgrid; }
+  .duo-main { grid-row: span 3; grid-template-rows: subgrid; }
+}
+/* Tên biểu đồ và ô chọn khoảng ngày một hàng, chú thích trải hết bề ngang ở dưới */
+.duo .stock-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+.duo .stock-head > div:first-child { display: contents; }
+.duo .stock-head .field { grid-area: 1 / 2; }
+.duo .stock-head .card-sub { grid-column: 1 / -1; }
+.duo .data.compact thead th { white-space: normal; line-height: 1.25; }
+.tx-sub { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--text-3); white-space: normal; }
+@media (max-width: 1439px) {
+  .duo-acts { gap: 6px; }
+  .duo-acts .btn { padding: 0 11px; }
+  .duo .data.compact th, .duo .data.compact td { padding-left: 6px; padding-right: 6px; }
+}
+.duo-jump { display: none; gap: 8px; }
+.duo-jump .btn { flex: 1 1 0; }
 
 /* ============================== Biểu đồ ============================== */
 .chart { width: 100%; min-height: 40px; }
@@ -1207,11 +1222,6 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .xl-in input { background: var(--xl-in-field); border-color: color-mix(in srgb, var(--xl-in-ink) 40%, transparent); color: var(--text); font-weight: 600; }
 .xl-out > th, .xl-out > td { background: var(--xl-out-bg); color: var(--xl-out-ink); font-weight: 700; }
 .xl-out output { font-size: 18px; font-weight: 750; }
-/* Đầu cột của mã gồm 2 bồn: nút gạt + tên bồn */
-.xl-use { min-height: 28px; gap: 7px; font-size: 13.5px; font-weight: 700; }
-.xl-use .use-track { --sw: 38px; --knob: 16px; }
-.xl-use .use-knob > .ic { width: 11px; height: 11px; }
-.xl-sheet input:disabled { background: transparent; border-style: dashed; color: var(--text-3); }
 .xl-formula {
   display: flex; flex-direction: column; gap: 3px; margin: 10px 0 6px; padding: 9px 12px; font-size: 13px;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2);
@@ -1225,6 +1235,13 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .geo-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 16px; align-items: start; }
 .geo-prev { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .geo-prev .kv > div { grid-template-columns: 1fr; gap: 0; }
+/* Mã gồm 2 bồn: hai hình bồn nhỏ cạnh nhau, tên và thể tích dưới từng hình; hai khung ngưỡng cảnh báo cạnh nhau */
+.geo-prev.is-two { flex-direction: row; justify-content: space-evenly; gap: 10px; }
+.gp-tank { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.gp-tank figcaption { display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 1.3; }
+.gp-tank figcaption span { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.alert-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 0 14px; align-items: start; }
+.alert-pair > [hidden] { display: none; }
 /* Form bồn: bảng kích thước (giống bảng đo mức) bên trái, hình bồn + dung tích bên phải */
 .tank-dims { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 270px); gap: 16px; align-items: start; margin-bottom: 12px; }
 .tank-dims-in { min-width: 0; }
@@ -1236,7 +1253,7 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 /* Form bồn: chọn hình dạng bồn bằng hình (2m3 … Phuy, Khác) — mỗi ô một hình, tên như mã trong cơ sở dữ liệu */
 .pick-field { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .pick-field > legend { font-size: 13px; font-weight: 600; color: var(--text-2); padding: 0; margin-bottom: 6px; }
-.pick-field > .help { margin-top: 6px; }
+.pick-field > .help, .tank-dims-in > .help { margin-top: 6px; }
 /* 8 ô một hàng (7 hình + Khác); màn hình hẹp 2 hàng × 4 ô (xem @media 760px) */
 .model-pick { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
 .mp-opt { position: relative; display: flex; min-width: 0; }
@@ -1469,6 +1486,13 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .tb-actions .lbl { display: none; }
   .tb-actions .btn { width: 40px; padding: 0; }
 }
+@media (max-width: 1180px) {
+  .duo { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+  .duo-col { gap: 18px; }
+  .duo-col, .duo-main { grid-row: auto; grid-template-rows: none; }
+  .duo-jump { display: flex; }
+  .duo-main .mini-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 @media (max-width: 1100px) {
   .grid-2, .grid-2.wide-left, .grid-2.wide-right { grid-template-columns: minmax(0, 1fr); }
   .geo-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1496,7 +1520,9 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
 @media (max-width: 760px) {
   .tb-sub { display: none; }
   .tb-sep { display: none; }
-  .mini-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mini-tiles, .duo-main .mini-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .duo-main .tank-visual { flex-direction: column; }
+  .duo-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .form-grid, .form-grid.three { grid-template-columns: minmax(0, 1fr); }
   .model-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
@@ -1535,13 +1561,12 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   .xl-sheet th, .xl-sheet td { padding: 5px 6px; }
   .xl-sheet .xl-num { width: 7.5em; }
   .xl-sheet td:last-child { width: 3.8em; }
-  /* Mã gồm 2 bồn: hai cột nhập hẹp lại, nút gạt nằm trên tên bồn để cột tên thông số còn đủ chỗ */
-  .xl-sheet.is-two .xl-num, .tank-dims .xl-sheet.is-two .xl-num { width: 5.6em; }
+  /* Form cấu hình mã gồm 2 bồn: hai cột nhập hẹp lại để cột tên thông số còn đủ chỗ */
+  .tank-dims .xl-sheet.is-two .xl-num { width: 5.6em; }
   .xl-sheet.is-two td:last-child { width: 3.2em; }
   .xl-sheet.is-two input { padding: 0 6px; }
   .xl-sheet.is-two tbody th { font-size: 12.5px; }
   .xl-sheet.is-two thead th:last-child { white-space: normal; }
-  .xl-sheet.is-two .xl-use { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 /* Điện thoại hẹp (360 px): nút trên thanh trên hẹp thêm để "Tổng quan" không bị cắt */
 @media (max-width: 374px) {
@@ -1581,7 +1606,6 @@ dialog::backdrop { background: rgba(21, 18, 19, .42); }
   body { background: #fff; color: #000; font-size: 12px; }
   .sidebar, .nav-scrim, .tb-actions, .nav-toggle, .skip-link, .toolbar-end, .ph-actions, .actions,
   .btn, .use-sw, .tk-hint, .toasts, .banners, .more-row button, .hmi-tools, .main::before, .main::after, .paint-fx { display: none !important; }
-  .use-part.is-off { text-decoration: line-through; } /* nút gạt không in → gạch tên bồn đang tắt */
   .app { display: block; }
   .topbar { position: static; border: 0; padding: 0 0 8px; box-shadow: none; backdrop-filter: none; background: none; }
   .view { padding: 0; max-width: none; }

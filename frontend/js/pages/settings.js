@@ -12,7 +12,7 @@
     return html`
       <dl class="kv cols-2">
         <div><dt>Nơi lưu</dt><dd>PostgreSQL trên máy chủ (Supabase) — mọi máy dùng chung, cập nhật tức thì</dd></div>
-        <div><dt>Số liệu</dt><dd>${st.tanks().length} bồn · ${fmt.n(st.txAll().length, 0)} giao dịch</dd></div>
+        <div><dt>Số liệu</dt><dd>${st.tanksSorted().length} bồn · ${fmt.n(st.txAll().length, 0)} giao dịch</dd></div>
         <div><dt>Sao lưu tự động</dt><dd>Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày</dd></div>
         <div><dt>Nhật ký thay đổi</dt><dd>Máy chủ ghi lại mọi lần thêm/sửa/xóa kèm người thực hiện</dd></div>
       </dl>
@@ -60,7 +60,7 @@
       ${list.length
         ? html`<div class="table-wrap">
             <table class="data">
-              <thead><tr><th scope="col">Sao lưu lúc</th><th scope="col" class="num">Bồn</th><th scope="col" class="num">Giao dịch</th><th scope="col" class="num">Dung lượng</th><th scope="col" class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
+              <thead><tr><th scope="col">Sao lưu lúc</th><th scope="col" class="num">Mã bồn</th><th scope="col" class="num">Giao dịch</th><th scope="col" class="num">Dung lượng</th><th scope="col" class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
               <tbody>${shown.map((b) => html`<tr>
                 <td>${fmt.dt(b.created_at)}</td>
                 <td class="num">${fmt.n(b.tanks, 0)}</td><td class="num">${fmt.n(b.tx, 0)}</td>
@@ -88,7 +88,7 @@
     }
     const ok = await confirmBox({
       title: 'Khôi phục dữ liệu?',
-      message: html`<p>${source} — sao lưu lúc ${obj.exportedAt ? fmt.dt(obj.exportedAt) : '—'}: ${parsed.tanks.length} bồn, ${fmt.n(parsed.tx.length, 0)} giao dịch${parsed.demo ? ` (bỏ ${fmt.n(parsed.demo, 0)} giao dịch mẫu của bản cũ)` : ''}.</p>
+      message: html`<p>${source} — sao lưu lúc ${obj.exportedAt ? fmt.dt(obj.exportedAt) : '—'}: ${parsed.tanks.length} mã bồn, ${fmt.n(parsed.tx.length, 0)} giao dịch${parsed.demo ? ` (bỏ ${fmt.n(parsed.demo, 0)} giao dịch mẫu của bản cũ)` : ''}.</p>
         <p>Toàn bộ dữ liệu hiện tại trên máy chủ sẽ bị <strong>thay thế</strong> — mọi máy đều thấy dữ liệu này. Dữ liệu hiện tại vẫn còn trong bản sao lưu tự động của hôm nay và nhật ký thay đổi.</p>`,
       confirmText: 'Khôi phục',
       danger: true,
@@ -96,7 +96,7 @@
     if (!ok) return;
     try {
       const r = await st.importData(obj);
-      toast('good', `Đã khôi phục ${r.tanks} bồn, ${fmt.n(r.tx, 0)} giao dịch${r.dropped ? ` (bỏ qua ${r.dropped} dòng lỗi)` : ''}.`, 6500);
+      toast('good', `Đã khôi phục ${r.tanks} mã bồn, ${fmt.n(r.tx, 0)} giao dịch${r.dropped ? ` (bỏ qua ${r.dropped} dòng lỗi)` : ''}.`, 6500);
     } catch (er) {
       toast('critical', 'Không khôi phục được: ' + er.message, 8000);
     }
@@ -236,7 +236,7 @@
         try {
           if (act === 'bk-now') {
             const r = await KN.api.backups.now();
-            toast('good', `Đã sao lưu trên máy chủ: ${r.backup.tanks} bồn, ${fmt.n(r.backup.tx, 0)} giao dịch.`);
+            toast('good', `Đã sao lưu trên máy chủ: ${r.backup.tanks} mã bồn, ${fmt.n(r.backup.tx, 0)} giao dịch.`);
             await load();
             return;
           }

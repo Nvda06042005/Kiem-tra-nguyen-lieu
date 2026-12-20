@@ -4,7 +4,7 @@
   const KN = window.KN;
   const C = window.KNCalc;
   const fmt = KN.fmt;
-  const { html, icon, badge, meter, empty, txChip, tankName, useSwitches } = KN.ui;
+  const { html, icon, badge, meter, empty, txChip, tankName, useSwitch } = KN.ui;
 
   /* ================================================================== *
    *  DANH SÁCH BỒN — mỗi cột có nút ▾ để lọc / sắp xếp kiểu Excel
@@ -58,9 +58,9 @@
     const what = on ? KN.ui.alertText(t.alert, KN.store.metrics(t.id)).toLowerCase() : 'đang tắt';
     return html`<div class="al-cell">
       <button type="button" class="al-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" data-alert-sw="${t.id}" ${edit ? '' : 'disabled'}
-        aria-label="Cảnh báo bồn ${t.code}" title="${on ? `Đang bật (${what}) — bấm để tắt` : 'Đang tắt — bấm để bật và đặt ngưỡng'}"><span class="al-knob" aria-hidden="true"></span></button>
+        aria-label="Cảnh báo bồn ${C.tankRef(t)}" title="${on ? `Đang bật (${what}) — bấm để tắt` : 'Đang tắt — bấm để bật và đặt ngưỡng'}"><span class="al-knob" aria-hidden="true"></span></button>
       ${on && edit
-        ? html`<button type="button" class="al-lim" data-alert-edit="${t.id}" aria-label="Sửa ngưỡng cảnh báo bồn ${t.code} (${what})" title="Sửa ngưỡng cảnh báo">${alertShortHtml(t)}</button>`
+        ? html`<button type="button" class="al-lim" data-alert-edit="${t.id}" aria-label="Sửa ngưỡng cảnh báo bồn ${C.tankRef(t)} (${what})" title="Sửa ngưỡng cảnh báo">${alertShortHtml(t)}</button>`
         : html`<span class="al-lim${on ? '' : ' is-off'}">${alertShortHtml(t)}</span>`}
     </div>`;
   }
@@ -157,9 +157,10 @@
           <tbody>${rows.length ? rows.map((m) => {
             const t = m.tank;
             const label = C.tankLabel(t);
+            const name = C.tankRef(t);
             return html`<tr class="${m.active ? (m.status === 'critical' || m.status === 'empty' || m.status === 'over' ? 'row-alert' : '') : 'row-off'}">
               <td><a class="strong-link" href="#/tank/${encodeURIComponent(t.id)}">${t.code}</a>${label ? html` <span class="muted">${label}</span>` : ''}</td>
-              <td><div class="use-cell">${useSwitches(t)}${badge(m.status)}</div></td>
+              <td><div class="use-cell">${useSwitch(t)}${badge(m.status)}</div></td>
               <td class="num"><div class="meter-cell">${meter(m.pct, m.status)}<span>${has(m) ? fmt.pct(m.pct) : '—'}</span></div></td>
               <td class="num">${has(m) ? fmt.n(m.heightMm, 0) : '—'}</td>
               <td class="num strong">${has(m) ? fmt.n(m.balanceKg, 1) : '—'}</td>
@@ -169,9 +170,9 @@
               <td>${m.lastRefill ? fmt.dtShort(m.lastRefill.tx.ts) : html`<span class="muted">—</span>`}</td>
               <td>${alertCell(t)}</td>
               <td class="actions"><div class="row-acts">
-                <button type="button" class="btn btn-sm btn-ghost" data-action="refill" data-tank="${t.id}" title="Nạp vào bồn ${t.code}">${icon('refill')}<span class="sr-only">Nạp vào bồn ${t.code}</span></button>
-                <button type="button" class="btn btn-sm btn-ghost" data-action="usage" data-tank="${t.id}" title="Xuất dùng từ bồn ${t.code}">${icon('usage')}<span class="sr-only">Xuất dùng từ bồn ${t.code}</span></button>
-                <button type="button" class="btn btn-sm btn-ghost" data-action="measure" data-tank="${t.id}" title="Đo mức bồn ${t.code}">${icon('measure')}<span class="sr-only">Đo mức bồn ${t.code}</span></button>
+                <button type="button" class="btn btn-sm btn-ghost" data-action="refill" data-tank="${t.id}" title="Nạp vào bồn ${name}">${icon('refill')}<span class="sr-only">Nạp vào bồn ${name}</span></button>
+                <button type="button" class="btn btn-sm btn-ghost" data-action="usage" data-tank="${t.id}" title="Xuất dùng từ bồn ${name}">${icon('usage')}<span class="sr-only">Xuất dùng từ bồn ${name}</span></button>
+                <button type="button" class="btn btn-sm btn-ghost" data-action="measure" data-tank="${t.id}" title="Đo mức bồn ${name}">${icon('measure')}<span class="sr-only">Đo mức bồn ${name}</span></button>
               </div></td>
             </tr>`;
           }) : html`<tr><td colspan="${COLS.length + 1}" class="empty-row">${anyFilter ? 'Không có bồn phù hợp — bỏ bớt bộ lọc hoặc từ khóa tìm kiếm.' : 'Chưa có bồn nào.'}</td></tr>`}</tbody>
@@ -353,12 +354,6 @@
     (first || q('[data-cf="asc"]')).focus();
   }
 
-  /** Trạng thái viết bằng chữ; mã gồm 2 bồn còn dùng một bồn → kèm bồn đang dùng, VD "Bình thường (dùng 20m3)". */
-  function statusText(m) {
-    const on = C.tankParts(m.tank).filter((p) => p.on);
-    return m.info.label + (on.length === 1 ? ` (dùng ${on[0].name})` : '');
-  }
-
   /** Excel: đúng các cột của bảng trên web (Bồn … Cảnh báo), cùng thứ tự sắp xếp / bộ lọc đang xem, dòng tổng như chân bảng. */
   function exportTanks() {
     const rows = filtered();
@@ -381,7 +376,7 @@
       note: 'Mức: % dung tích bồn. Còn nạp: còn nạp được tới mức nạp tối đa an toàn. Cảnh báo: ngưỡng báo “Dưới ngưỡng” (≤ 5% là “Gần hết”).',
       columns: [
         { header: 'Bồn', width: 11, type: 'text' },
-        { header: 'Trạng thái', width: rows.some((m) => statusText(m) !== m.info.label) ? 26 : 16, type: 'text' },
+        { header: 'Trạng thái', width: 16, type: 'text' },
         { header: 'Mức (%)', width: 9, type: 'number', decimals: 1, pct: true },
         { header: 'Cao (mm)', width: 10, type: 'number', decimals: 0 },
         { header: 'Tồn (kg)', width: 12, type: 'number', decimals: 1 },
@@ -392,7 +387,7 @@
         { header: 'Cảnh báo', width: 13, type: 'text' },
       ],
       rows: rows.map((m) => [
-        [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), statusText(m),
+        [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), m.info.label,
         has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null, has(m) ? m.volL : null,
         m.capL, canFill(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
       ]),
@@ -502,7 +497,7 @@
     const m = (mm) => fmt.n(mm / 1000, 3);
     if (p.kind === 'vcyl') {
       const b = p.bottom && p.bottom !== 'flat' ? ` · ${((C.BOTTOM_TYPES[p.bottom] || {}).label || '').toLowerCase()}` : '';
-      return `Trụ đứng · đường kính ${m(p.D)} m · cao ${m(geo.maxH)} m${b}`;
+      return C.heightKnown(t) ? `Trụ đứng · đường kính ${m(p.D)} m · cao ${m(geo.maxH)} m${b}` : `Trụ đứng${b}`;
     }
     if (p.kind === 'hcyl') return `Trụ nằm ngang · đường kính ${m(p.D)} m · dài ${m(p.L)} m`;
     if (p.kind === 'rect') return `Hộp chữ nhật ${m(p.L)} × ${m(p.W)} × ${m(p.H)} m`;
@@ -513,7 +508,6 @@
   /** Số lô, nhà cung cấp, chứng từ, số mẻ, sản phẩm, lý do điều chỉnh, ghi chú: phiếu mới không còn ô nhập — chỉ giao dịch cũ có. */
   function txDetail(x, r) {
     const bits = [];
-    if (x.use) bits.push('Bồn ' + x.use); // mã gồm 2 bồn: lúc ghi phiếu đang dùng bồn nào
     if (x.type === 'refill') {
       if (x.lot) bits.push('Lô ' + x.lot);
       if (x.supplier) bits.push(x.supplier);
@@ -524,13 +518,12 @@
     } else if (x.type === 'adjust') {
       if (x.reason) bits.push(x.reason);
     } else if (x.type === 'measure') {
-      const parts = x.input && Array.isArray(x.input.parts) ? x.input.parts : []; // mã gồm 2 bồn: đo (các) bồn nào
-      if (parts.length) bits.push('Đo bồn ' + parts.map((p) => p.name).join(' + '));
       if (x.heightMm != null) bits.push('Cao ' + fmt.mm(x.heightMm));
       if (r && r.opening) bits.push('Tồn đầu kỳ');
       else if (r && r.before > 0) bits.push(`Chênh lệch ${fmt.signed((r.variance / r.before) * 100, '%', 2)}`);
     }
     if (x.note) bits.push(x.note);
+    if (x.shared) bits.push('Phiếu cũ ghi chung cho cả mã'); // mã gồm 2 bồn: ghi trước khi tách riêng từng bồn
     return bits.join(' · ');
   }
   KN.txDetail = txDetail;
@@ -539,8 +532,10 @@
   const txQty = (r) => (r.tx.type === 'measure' ? (r.opening ? r.after : r.variance) : r.delta);
   KN.txQty = txQty;
 
-  function detailCharts(root, t, m) {
+  /** Hai biểu đồ của một bồn; root: khối data-unit của bồn đó. */
+  function detailCharts(root, m) {
     const st = KN.store;
+    const t = m.tank;
     const now = Date.now();
     const kf = st.keyOf();
     const todayKey = kf(now);
@@ -559,7 +554,7 @@
       x0, x1: now,
       yMax: m.capKg,
       refLines: refs,
-      ariaLabel: `Tồn kho bồn ${t.code} trong ${detail.days} ngày`,
+      ariaLabel: `Tồn kho bồn ${C.tankRef(t)} trong ${detail.days} ngày`,
       emptyText: 'Chưa có giao dịch trong khoảng này',
       points: rows.map((r) => ({
         t: Date.parse(r.tx.ts),
@@ -573,7 +568,7 @@
     KN.charts.barChart(root.querySelector('[data-slot="cons"]'), {
       height: 220,
       unit: 'kg',
-      ariaLabel: `Tiêu thụ theo ngày của bồn ${t.code}`,
+      ariaLabel: `Tiêu thụ theo ngày của bồn ${C.tankRef(t)}`,
       data: L.map((d) => ({
         label: fmt.dayShort(d.key),
         value: d.usage,
@@ -591,67 +586,61 @@
       : '';
   }
 
-  function detailBody(t, m) {
-    const st = KN.store;
-    const geo = m.geo;
-    const rows = st.replayOf(t.id).rows;
-    const lots = C.fifoLots(rows).reverse();
-    const recent = rows.slice(-40).reverse();
-    const s = st.settings;
-    const kv = (label, value, sub) => html`<div><dt>${label}</dt><dd>${value}${sub ? html` <span class="muted">${sub}</span>` : ''}</dd></div>`;
-    const hit = m.status === 'low' || m.status === 'critical';
-    // Mã gồm 2 bồn đã có kích thước riêng: mỗi bồn một dòng thay cho dòng "Hình dạng" chung
-    const parts = Array.isArray(t.parts) ? C.tankParts(t) : [];
-    const used = C.partsInUse(t);
-    const partText = (p) => `${fmt.n(C.partCapL(p) / 1000, 3)} m³${p.D > 0 ? ` · đường kính ${fmt.n(p.D / 1000, 4)} m` : ''}`;
-    const partSub = (p) => (p.on ? 'đang dùng' : 'không dùng') + (p.D > 0 ? '' : ', chưa nhập đường kính');
-    return html`
-      <div class="detail-top">
-        <section class="card tank-visual">
-          <h2 class="sr-only">Hình bồn và mức hiện tại</h2>
-          ${KN.charts.tankSvg(m, { size: 'lg', w: 340, h: 280 })}
+  /* ---------------- Các phần của trang, mỗi phần là số liệu của MỘT bồn ---------------- */
+  const kv = (label, value, sub) => html`<div><dt>${label}</dt><dd>${value}${sub ? html` <span class="muted">${sub}</span>` : ''}</dd></div>`;
+
+  /** Hình bồn + mức hiện tại. */
+  const visual = (m, w, h) => html`
+          ${KN.charts.tankSvg(m, { size: 'lg', w, h })}
           <div class="tv-figs">
             <div class="tv-pct">${m.hasData ? fmt.pct(m.pct) : '—'}</div>
             <div class="muted">${m.hasData ? html`${fmt.L(m.volL)}${m.heightMm == null ? '' : ` · cao ${fmt.mm(m.heightMm)}`}` : 'Chưa có dữ liệu — hãy đo mức để ghi tồn đầu kỳ'}</div>
-          </div>
-        </section>
-        <section class="card">
-          <h2 class="card-title">Số liệu hiện tại</h2>
-          <div class="mini-tiles">
-            <div class="mini"><span>Tồn hiện tại</span><strong>${m.hasData ? fmt.kg(m.balanceKg) : '—'}</strong><em>${m.hasData ? fmt.L(m.volL) : ''}</em></div>
+          </div>`;
+
+  /** 4 ô: tồn, còn nạp được, hôm nay, cảnh báo. */
+  function miniTiles(m) {
+    const hit = m.status === 'low' || m.status === 'critical';
+    return html`<div class="mini-tiles">
+            <div class="mini"><span>Tồn hiện tại</span><strong>${m.hasData ? fmt.kg(m.balanceKg) : '—'}</strong><em>${m.hasData ? fmt.L(m.volL) : 'chưa có số liệu'}</em></div>
             <div class="mini"><span>Còn nạp được</span><strong>${canFill(m) ? fmt.kg(m.ullageKg, 0) : '—'}</strong><em>${m.active ? `tới mức an toàn ${fmt.n(m.maxFillPct, 0)}% · ${fmt.L(m.ullageL, 0)}` : 'bồn đang tắt'}</em></div>
             <div class="mini"><span>Hôm nay</span><strong>${fmt.kg(m.todayUsage, 0)}</strong><em>đã xuất dùng · nạp ${fmt.kg(m.todayRefill, 0)}</em></div>
-            <div class="mini${hit ? ' is-hit' : ''}"><span>${icon('bell')} Cảnh báo</span><strong>${!m.active ? 'Tạm ngưng' : m.alert ? 'Đang bật' : 'Đang tắt'}</strong><em>${!m.active ? 'bồn không dùng nên không báo' : m.alert ? KN.ui.alertText(m.alert, m) : 'bật ở phiếu Đo mức hoặc Sửa cấu hình'}</em></div>
-          </div>
-          <dl class="kv cols-2">
-            ${kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
-            ${kv('Loại', C.TANK_KINDS[C.tankKind(t)].label, t.kind ? '' : 'tự theo hình bồn / nhóm — đổi trong Sửa cấu hình')}
-            ${parts.length ? parts.map((p) => kv(`Bồn ${p.name}`, partText(p), partSub(p))) : kv('Hình dạng', geoText(t, geo))}
-            ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ', parts.length && used ? `bồn đang dùng: ${used}` : '')}
-            ${kv('Tỉ trọng', fmt.n(m.density, 3), m.lastMeasure ? 'theo lần đo mức gần nhất' : 'chưa đo — tạm tính 1')}
-            ${kv('Hình bồn', C.tankModelText(t) || 'Vẽ theo hình dạng')}
-            ${kv('Lần đo gần nhất', m.lastMeasure ? fmt.dt(m.lastMeasure.tx.ts) : '—', m.lastMeasure && !m.lastMeasure.opening && m.lastMeasure.before > 0 ? `chênh lệch ${fmt.signed((m.lastMeasure.variance / m.lastMeasure.before) * 100, '%', 2)}` : '')}
-            ${kv('Lần nạp gần nhất', m.lastRefill ? fmt.dt(m.lastRefill.tx.ts) : '—', m.lastRefill ? fmt.kg(m.lastRefill.delta, 0) : '')}
-          </dl>
-        </section>
-      </div>
+            <div class="mini${hit ? ' is-hit' : ''}"><span>${icon('bell')} Cảnh báo</span><strong>${!m.active ? 'Tạm ngưng' : m.alert ? 'Đang bật' : 'Đang tắt'}</strong><em>${!m.active ? 'bồn không dùng nên không báo' : m.alert ? KN.ui.alertText(m.alert, m).replace('≤ ', '≤\u00a0') : 'bật ở phiếu Đo mức hoặc Sửa cấu hình'}</em></div>
+          </div>`;
+  }
 
-      <section class="card">
-        <header class="card-head wrap">
+  /** Thông tin bồn. Bồn của mã gồm 2 bồn: nhóm và tên gọi đã có ở đầu trang, nút Barem nằm ở đây cho gọn hàng nút. */
+  function facts(t, m) {
+    const geo = m.geo;
+    const last = m.lastMeasure;
+    return html`<dl class="kv${t.part ? '' : ' cols-2'}">
+            ${t.part ? '' : kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
+            ${kv('Loại', C.TANK_KINDS[C.tankKind(t)].label, t.kind || t.part ? '' : 'tự theo hình bồn / nhóm — đổi trong Sửa cấu hình')}
+            ${kv('Hình dạng', geoText(t, geo), C.heightKnown(t) ? '' : 'chưa có đường kính — nhập ở phiếu Đo mức')}
+            ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ')}
+            ${kv('Tỉ trọng', fmt.n(m.density, 3), last ? 'theo lần đo mức gần nhất' : 'chưa đo — tạm tính 1')}
+            ${t.part ? '' : kv('Hình bồn', C.tankModelText(t) || 'Vẽ theo hình dạng')}
+            ${t.part && C.heightKnown(t) ? kv('Barem', html`<button type="button" class="link-btn" data-action="barem" data-tank="${t.id}" aria-label="Barem bồn ${C.tankRef(t)}">Xem bảng chiều cao → thể tích</button>`) : ''}
+            ${kv('Lần đo gần nhất', last ? fmt.dt(last.tx.ts) : '—', last && !last.opening && last.before > 0 ? `chênh lệch ${fmt.signed((last.variance / last.before) * 100, '%', 2)}` : '')}
+            ${kv('Lần nạp gần nhất', m.lastRefill ? fmt.dt(m.lastRefill.tx.ts) : '—', m.lastRefill ? fmt.kg(m.lastRefill.delta, 0) : '')}
+          </dl>`;
+  }
+
+  const stockCard = (daysId) => html`<section class="card">
+        <header class="card-head wrap stock-head">
           <div><h2>Tồn kho theo thời gian</h2><p class="card-sub">kg · bậc thang theo từng giao dịch; đường nét đứt là mức nạp tối đa và ngưỡng cảnh báo</p></div>
-          <div class="field field-inline"><label for="td-days">Khoảng</label>
-            <select id="td-days">${[7, 14, 30, 60, 90].map((d) => html`<option value="${d}" ${detail.days === d ? 'selected' : ''}>${d} ngày</option>`)}</select></div>
+          <div class="field field-inline"><label for="${daysId}">Khoảng</label>
+            <select id="${daysId}" data-days>${[7, 14, 30, 60, 90].map((d) => html`<option value="${d}" ${detail.days === d ? 'selected' : ''}>${d} ngày</option>`)}</select></div>
         </header>
         <div class="chart" data-slot="stock"></div>
-      </section>
-
-      <section class="card">
+      </section>`;
+  const consCard = () => html`<section class="card">
         <header class="card-head wrap"><div><h2>Tiêu thụ theo ngày</h2><p class="card-sub">kg/ngày · tổng các phiếu xuất dùng · cột nhạt là hôm nay (chưa hết ngày)</p></div><span class="muted small" data-slot="cons-sum"></span></header>
         <div class="chart" data-slot="cons"></div>
-      </section>
+      </section>`;
 
-      <div class="grid-2 wide-right">
-        <section class="card">
+  function lotsCard(rows) {
+    const lots = C.fifoLots(rows).reverse();
+    return html`<section class="card">
           <header class="card-head"><div><h2>Lần nạp còn trong bồn</h2><p class="card-sub">Ước tính theo nguyên tắc nhập trước – xuất trước (FIFO)</p></div></header>
           ${lots.length
             ? html`<div class="table-wrap"><table class="data">
@@ -660,65 +649,154 @@
               </table></div>
               <p class="muted small">Chất lỏng trong bồn trộn lẫn nhau; bảng này chỉ ước tính lượng còn lại của từng lần nạp theo quy ước FIFO, không phản ánh vị trí vật lý.</p>`
             : empty('Chưa có lần nạp nào', 'Ghi phiếu nạp hoặc đo mức để theo dõi lượng còn trong bồn.')}
-        </section>
-        <section class="card">
+        </section>`;
+  }
+
+  /** Bồn của mã gồm 2 bồn: cột chỉ rộng nửa trang nên chi tiết nằm ngay dưới loại giao dịch, không có cột riêng. */
+  function recentCard(t, rows) {
+    const recent = rows.slice(-40).reverse();
+    const under = (d) => (t.part && d ? html`<div class="tx-sub">${d}</div>` : '');
+    return html`<section class="card">
           <header class="card-head"><h2>Giao dịch gần đây</h2><a class="link" href="#/log?tank=${encodeURIComponent(t.id)}">Xem tất cả ${icon('chevronRight')}</a></header>
           ${recent.length
             ? html`<div class="table-wrap tall"><table class="data compact">
-                <thead><tr><th>Thời gian</th><th>Loại</th><th class="num">Số lượng (kg)</th><th class="num">Tồn sau (kg)</th><th>Chi tiết</th><th class="actions"><span class="sr-only">Xóa</span></th></tr></thead>
+                <thead><tr><th>Thời gian</th><th>Loại</th><th class="num">Số lượng (kg)</th><th class="num">Tồn sau (kg)</th>${t.part ? '' : html`<th>Chi tiết</th>`}<th class="actions"><span class="sr-only">Xóa</span></th></tr></thead>
                 <tbody>${recent.map((r) => html`<tr>
-                  <td class="nowrap">${fmt.dtShort(r.tx.ts)}</td><td>${txChip(r.tx.type, r.tx.qtyKg)}</td>
+                  <td class="nowrap">${fmt.dtShort(r.tx.ts)}</td><td>${txChip(r.tx.type, r.tx.qtyKg)}${under(txDetail(r.tx, r))}</td>
                   <td class="num">${fmt.signed(txQty(r), '', 1)}</td><td class="num">${fmt.n(r.after, 1)}</td>
-                  <td class="clip" title="${txDetail(r.tx, r)}">${txDetail(r.tx, r)}</td>
+                  ${t.part ? '' : html`<td class="clip" title="${txDetail(r.tx, r)}">${txDetail(r.tx, r)}</td>`}
                   <td class="actions"><button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${r.tx.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch ${fmt.dt(r.tx.ts)}</span></button></td>
                 </tr>`)}</tbody></table></div>`
             : empty('Chưa có giao dịch', 'Bắt đầu bằng "Đo mức" để ghi tồn đầu kỳ của bồn.', html`<button type="button" class="btn btn-primary" data-action="measure" data-tank="${t.id}">${icon('measure')}Đo mức</button>`)}
-        </section>
-      </div>
-      <p class="muted small">Phiếu đo mức báo khi chênh lệch so với sổ vượt ${fmt.n(s.varianceTolPct, 1)}%.</p>`;
+        </section>`;
+  }
+
+  /** Các nút ghi phiếu của một bồn (mã gồm 2 bồn: nút Barem nằm ở phần thông tin bồn). */
+  function actions(t, valid) {
+    const btn = (act, ic, text, cls) => html`<button type="button" class="btn${cls}" data-action="${act}" data-tank="${t.id}"${t.part ? html` aria-label="${text} — bồn ${C.tankRef(t)}"` : ''} ${valid ? '' : 'disabled'}>${icon(ic)}${text}</button>`;
+    return html`${btn('refill', 'refill', 'Nạp', ' btn-primary')}${btn('usage', 'usage', 'Xuất dùng', '')}${btn('measure', 'measure', 'Đo mức', '')}${btn('adjust', 'adjust', 'Điều chỉnh', '')}${t.part ? '' : btn('barem', 'table', 'Barem', ' btn-ghost')}`;
+  }
+  const editBtn = (code) => html`<button type="button" class="btn btn-ghost" data-action="tank-edit" data-tank="${code.id}">${icon('pencil')}Sửa cấu hình</button>`;
+  const backLink = () => html`<a class="back" href="#/tanks">${icon('arrowLeft')}Bồn chứa</a>`;
+  const tolNote = () => html`<p class="muted small">Phiếu đo mức báo khi chênh lệch so với sổ vượt ${fmt.n(KN.store.settings.varianceTolPct, 1)}%.</p>`;
+
+  /** Trang của mã một bồn. */
+  function onePage(t) {
+    const m = KN.store.metrics(t.id);
+    const rows = KN.store.replayOf(t.id).rows;
+    const valid = m.geo.valid;
+    return html`
+        <div class="page-head">
+          ${backLink()}
+          <div class="ph-main">
+            <h2 class="ph-title">Bồn ${tankName(t)}</h2>
+            <div class="use-cell">${useSwitch(t)}${badge(m.status)}</div>
+            <span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label} · ${C.TANK_KINDS[C.tankKind(t)].label}</span>
+          </div>
+          <div class="ph-actions">${actions(t, valid)}${editBtn(t)}</div>
+        </div>
+        ${valid ? '' : html`<div class="banner tone-warning">${icon('alert')}<div>Bồn chưa có kích thước hợp lệ nên chưa tính được thể tích. Bấm <strong>Sửa cấu hình</strong> để nhập kích thước hoặc barem.</div></div>`}
+        <div class="page-stack" data-unit="${t.id}">
+          <div class="detail-top">
+            <section class="card tank-visual"><h2 class="sr-only">Hình bồn và mức hiện tại</h2>${visual(m, 340, 280)}</section>
+            <section class="card"><h2 class="card-title">Số liệu hiện tại</h2>${miniTiles(m)}${facts(t, m)}</section>
+          </div>
+          ${stockCard('td-days')}
+          ${consCard()}
+          <div class="grid-2 wide-right">${lotsCard(rows)}${recentCard(t, rows)}</div>
+          ${tolNote()}
+        </div>`;
+  }
+
+  /**
+   * Trang của mã gồm 2 bồn (VD 117: 6m3 và 20m3): hai cột, mỗi cột là một bồn riêng — nút gạt, nút ghi phiếu, số liệu, biểu đồ
+   * và giao dịch của bồn đó. Màn hình hẹp: hai bồn xếp dọc, có nút nhảy tới từng bồn.
+   */
+  function pairPage(code, units) {
+    const st = KN.store;
+    const ms = units.map((u) => st.metrics(u.id));
+    const withData = ms.filter(has);
+    const total = withData.reduce((a, m) => a + m.balanceKg, 0);
+    return html`
+        <div class="page-head">
+          ${backLink()}
+          <div class="ph-main">
+            <h2 class="ph-title">Bồn ${code.code}</h2>
+            <span class="muted">Gồm 2 bồn: ${units.map((u) => u.partName).join(' và ')} · ${C.TANK_GROUPS[C.tankGroup(code)].label}${withData.length ? html` · tồn cả 2 bồn <strong>${fmt.kg(total)}</strong>` : ''}</span>
+          </div>
+          <div class="ph-actions">${editBtn(code)}</div>
+        </div>
+        <nav class="duo-jump" aria-label="Xem nhanh từng bồn">${units.map((u, i) => html`<button type="button" class="btn" data-jump="${u.id}">${u.partName}<span class="muted">${has(ms[i]) ? fmt.pct(ms[i].pct) : ms[i].info.label}</span></button>`)}</nav>
+        <div class="duo">${units.map((u, i) => {
+          const m = ms[i];
+          const rows = st.replayOf(u.id).rows;
+          return html`
+          <section class="duo-col" data-unit="${u.id}" aria-labelledby="unit-${i + 1}">
+            <header class="card duo-head">
+              <div class="ph-main">
+                <h2 class="ph-title" id="unit-${i + 1}" tabindex="-1">Bồn ${tankName(u)}</h2>
+                <div class="use-cell">${useSwitch(u)}${badge(m.status)}</div>
+              </div>
+              <div class="duo-acts">${actions(u, m.geo.valid)}</div>
+            </header>
+            <section class="card duo-main">
+              <h2 class="sr-only">Số liệu hiện tại</h2>
+              <div class="tank-visual">${visual(m, 264, 230)}</div>
+              ${miniTiles(m)}
+              ${facts(u, m)}
+            </section>
+            ${stockCard(`td-days-${i + 1}`)}
+            ${consCard()}
+            ${recentCard(u, rows)}
+            ${lotsCard(rows)}
+          </section>`;
+        })}</div>
+        ${tolNote()}`;
+  }
+
+  /** Các bồn hiện trên trang #/tank/<id> (id của bồn hoặc của mã); bồn thứ hai vừa bị bỏ khỏi mã thì về trang của mã. */
+  function shown(param) {
+    const st = KN.store;
+    const code = st.tank(param) || st.codeOf(param) ? st.codeOf(param) : null;
+    return { code, units: st.unitsOf(code) };
+  }
+  /** Đưa một bồn của mã gồm 2 bồn lên đầu màn hình (khi hai bồn xếp dọc). */
+  function jumpTo(root, id, focus) {
+    const el = root.querySelector(`[data-unit="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'start' });
+    if (focus) el.querySelector('.ph-title').focus({ preventScroll: true });
   }
 
   KN.pages.tank = {
     title: 'Chi tiết bồn',
     titleFor(param) {
-      const t = KN.store.tank(param);
-      return t ? `Bồn ${t.code}` : 'Không tìm thấy bồn';
+      const { code } = shown(param);
+      return code ? `Bồn ${code.code}` : 'Không tìm thấy bồn';
     },
     render(param) {
-      const st = KN.store;
-      const t = st.tank(param);
-      if (!t) return html`<section class="card">${empty('Không tìm thấy bồn', 'Bồn có thể đã bị xóa.', html`<a class="btn" href="#/tanks">${icon('arrowLeft')}Về danh sách bồn</a>`)}</section>`;
-      const m = st.metrics(t.id);
-      const valid = m.geo.valid;
-      return html`
-        <div class="page-head">
-          <a class="back" href="#/tanks">${icon('arrowLeft')}Bồn chứa</a>
-          <div class="ph-main">
-            <h2 class="ph-title">Bồn ${tankName(t)}</h2>
-            <div class="use-cell">${useSwitches(t)}${badge(m.status)}</div>
-            <span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label} · ${C.TANK_KINDS[C.tankKind(t)].label}</span>
-          </div>
-          <div class="ph-actions">
-            <button type="button" class="btn btn-primary" data-action="refill" data-tank="${t.id}" ${valid ? '' : 'disabled'}>${icon('refill')}Nạp</button>
-            <button type="button" class="btn" data-action="usage" data-tank="${t.id}" ${valid ? '' : 'disabled'}>${icon('usage')}Xuất dùng</button>
-            <button type="button" class="btn" data-action="measure" data-tank="${t.id}" ${valid ? '' : 'disabled'}>${icon('measure')}Đo mức</button>
-            <button type="button" class="btn" data-action="adjust" data-tank="${t.id}" ${valid ? '' : 'disabled'}>${icon('adjust')}Điều chỉnh</button>
-            <button type="button" class="btn btn-ghost" data-action="barem" data-tank="${t.id}" ${valid ? '' : 'disabled'}>${icon('table')}Barem</button>
-            <button type="button" class="btn btn-ghost" data-action="tank-edit" data-tank="${t.id}">${icon('pencil')}Sửa cấu hình</button>
-          </div>
-        </div>
-        ${valid ? '' : html`<div class="banner tone-warning">${icon('alert')}<div>Bồn chưa có kích thước hợp lệ nên chưa tính được thể tích. Bấm <strong>Sửa cấu hình</strong> để nhập kích thước hoặc barem.</div></div>`}
-        <div data-slot="body">${detailBody(t, m)}</div>`;
+      const { code, units } = shown(param);
+      if (!code) return html`<section class="card">${empty('Không tìm thấy bồn', 'Bồn có thể đã bị xóa.', html`<a class="btn" href="#/tanks">${icon('arrowLeft')}Về danh sách bồn</a>`)}</section>`;
+      return units.length > 1 ? pairPage(code, units) : onePage(units[0]);
     },
-    mount(root, param) {
-      const t = KN.store.tank(param);
-      if (!t) return;
+    mount(root) {
+      const draw = () => root.querySelectorAll('[data-unit]').forEach((el) => detailCharts(el, KN.store.metrics(el.dataset.unit)));
       root.addEventListener('change', (e) => {
-        if (e.target.id !== 'td-days') return;
+        if (!e.target.matches('[data-days]')) return;
         detail.days = +e.target.value;
-        detailCharts(root, KN.store.tank(param), KN.store.metrics(param));
+        root.querySelectorAll('[data-days]').forEach((el) => { el.value = e.target.value; }); // hai bồn luôn cùng khoảng ngày để so được
+        draw();
       });
-      detailCharts(root, t, KN.store.metrics(t.id));
+      root.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-jump]');
+        if (b) jumpTo(root, b.dataset.jump, true);
+      });
+      draw();
+    },
+    /** Mở từ bồn thứ hai của mã (VD bấm dòng "117 20m3"): cuộn tới bồn đó nếu hai bồn đang xếp dọc. */
+    arrive(root, param) {
+      const cols = root.querySelectorAll('.duo-col');
+      if (cols.length > 1 && param === cols[1].dataset.unit && cols[1].offsetTop > cols[0].offsetTop) jumpTo(root, param);
     },
     // Thay đổi dữ liệu → vẽ lại toàn trang (đơn giản, nhanh với vài nghìn giao dịch)
   };

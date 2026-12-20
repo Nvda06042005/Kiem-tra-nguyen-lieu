@@ -68,7 +68,7 @@
       <li>${icon('cloud')}<span>Cập nhật tức thì</span><span class="badge tone-${rt[0]}">${icon(rt[1])}<span>${rt[2]}</span></span></li>
       <li>${icon('cloudUp')}<span>Ghi dữ liệu</span><span>${cs.saving ? html`<span class="badge tone-info">${icon('clock')}<span>Đang lưu…</span></span>` : 'Không có thay đổi đang chờ'}</span></li>
       <li>${icon('clock')}<span>Nhận dữ liệu gần nhất</span><span>${cs.lastSync ? fmt.dt(cs.lastSync) : '—'}</span></li>
-      <li>${icon('tank')}<span>Dữ liệu trên máy chủ</span><span>${st.tanks().length} bồn · ${fmt.n(st.txAll().length, 0)} giao dịch</span></li>`;
+      <li>${icon('tank')}<span>Dữ liệu trên máy chủ</span><span>${st.tanksSorted().length} bồn · ${fmt.n(st.txAll().length, 0)} giao dịch</span></li>`;
   }
 
   function serverCard() {

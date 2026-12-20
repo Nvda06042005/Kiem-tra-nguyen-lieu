@@ -67,7 +67,8 @@
    * Loại bồn của xưởng — tên đúng như mã lưu trong cơ sở dữ liệu (extra.models): hình bồn hiện trên màn hình giám sát
    * (img: ảnh trong assets/tanks) và thể tích danh định m3 (m³) — chọn hình ở form bồn thì tự điền thể tích bồn (sửa được).
    * Thể tích vẫn tính theo hình dạng và kích thước bồn đã lưu.
-   * Một mã bồn có thể gồm 2 bồn đặt cạnh nhau (VD bồn 117: 6m3 và 20m3) → models có 2 phần tử.
+   * Một mã bồn có thể gồm 2 bồn đặt cạnh nhau (VD bồn 117: 6m3 và 20m3) → models có 2 phần tử, mỗi bồn là một bồn riêng
+   * (xem tankUnits).
    */
   const TANK_MODELS = {
     '2m3': { label: '2m3', m3: 2, img: 'bon-2m3.webp' },
@@ -117,10 +118,15 @@
     const own = tankGroup(t);
     return g === 'liquid' ? own !== 'solid' : own === g;
   }
-  /** Tên gọi ngắn của bồn (VD bồn 208 là "P5"); không có thì chuỗi rỗng. */
+  /**
+   * Tên riêng hiện cạnh mã bồn: tên gọi của bồn pasti (VD bồn 208 là "P5"), tên từng bồn của mã gồm 2 bồn (VD "6m3");
+   * không có thì chuỗi rỗng.
+   */
   function tankLabel(t) {
-    return PASTI_LABELS[codeKey(t)] || '';
+    return [PASTI_LABELS[codeKey(t)], t && t.partName].filter(Boolean).join(' · ');
   }
+  /** Tên bồn viết trong câu: "101"; bồn của mã gồm 2 bồn: "117 (6m3)". */
+  const tankRef = (t) => (t && t.partName ? `${t.code} (${t.partName})` : String((t && t.code) || ''));
 
   /**
    * Loại của bồn (ô "Loại"): Lỏng, Bột, Tote, Phuy — để biết bồn chứa gì / là bồn gì và lọc trên Màn hình giám sát.
@@ -153,13 +159,16 @@
     return !(t && t.active === false);
   }
 
+  /* ------------------------------------------------------------------ *
+   *  MÃ GỒM 2 BỒN (VD 117: 6m3 và 20m3 · 125: 20m3 và 14m3)
+   *  Mỗi bồn là một bồn riêng: sổ kho (đo mức, nạp, xuất, điều chỉnh), thể tích, đường kính, ngưỡng cảnh báo, nút bật / tắt.
+   *  Trong cơ sở dữ liệu cả mã vẫn là một dòng bồn; phần riêng của từng bồn ở trường parts (cột extra), đúng thứ tự hình:
+   *  [{ off: true, capL (L), D (mm), alert }, …]. Giao dịch ghi part = 1 | 2 (cột extra) cho biết là của bồn nào.
+   * ------------------------------------------------------------------ */
   /**
-   * Hai bồn của một mã (VD 117: 6m3 và 20m3), đúng thứ tự hình; mã chỉ có một bồn → []. Mỗi bồn bật / tắt riêng và có
-   * thể tích, đường kính riêng; dung tích, % và phiếu Đo mức của mã tính theo (các) bồn đang bật.
-   * → [{ i, key, name, m3 (danh định), on, capL (L), D (mm) }], capL / D = null khi chưa nhập lần nào.
-   * Lưu ở trường parts (cột extra): [{ off: true, capL, D }, …]; cả hai cùng tắt thì mã có active = false.
-   * Mã chưa có parts (chưa bật / tắt, chưa đo riêng từng bồn): kích thước chung đang lưu được coi là của bồn có thể tích
-   * danh định gần nhất (lệch tới 20%, VD 6,65 m³ là bồn 6m3); gần với tổng hai bồn hoặc không gần bồn nào thì coi như chưa nhập.
+   * Phần riêng của hai bồn → [{ i, key, name, m3 (danh định), on, capL (L), D (mm), alert }]; mã chỉ có một bồn → [].
+   * capL / D = null khi chưa nhập lần nào. Mã chưa có parts: kích thước chung đang lưu là của một bồn (sizeOwner), ngưỡng
+   * cảnh báo chung dùng cho cả hai bồn.
    */
   function tankParts(t) {
     const keys = tankModels(t);
@@ -170,52 +179,111 @@
     const pos = (v) => (num(v) > 0 ? num(v) : null);
     const parts = keys.map((k, i) => ({
       i, key: k, m3: TANK_MODELS[k].m3,
-      name: TANK_MODELS[k].label + (keys[0] === keys[1] ? ` (${i + 1})` : ''),
+      name: TANK_MODELS[k].label + (keys[0] === keys[1] ? ` số ${i + 1}` : ''),
       on: tankActive(t) && (both || saved[i].off !== true),
-      capL: pos(saved[i].capL), D: pos(saved[i].D),
+      capL: pos(saved[i].capL), D: pos(saved[i].D), alert: saved[i].alert || t.alert || null,
     }));
-    if (!own && t.shape === 'vcyl') {
-      const geo = geometry(t);
-      const off = [...parts.map((p) => p.m3), parts[0].m3 + parts[1].m3].map((m3) => Math.abs(geo.capacityL / 1000 - m3) / m3);
-      const k = off.indexOf(Math.min(...off));
-      if (geo.valid && k < 2 && off[k] <= 0.2) Object.assign(parts[k], { capL: Math.round(geo.capacityL * 10) / 10, D: num(t.D) });
-    }
+    const k = own ? -1 : sizeOwner(t);
+    if (k >= 0) Object.assign(parts[k], { capL: Math.round(geometry(t).capacityL * 10) / 10, D: num(t.D) });
     return parts;
   }
-  /** Tên (các) bồn đang bật của mã gồm 2 bồn, VD "20m3" hoặc "6m3 + 20m3"; cả hai tắt hoặc mã một bồn → ''. */
-  function partsInUse(t) {
-    return tankParts(t).filter((p) => p.on).map((p) => p.name).join(' + ');
-  }
-  /** Thể tích một bồn trong mã gồm 2 bồn (L): số đã nhập, chưa nhập thì theo loại bồn. */
-  const partCapL = (p) => p.capL || p.m3 * 1000;
   /**
-   * Kích thước chung của (các) bồn đang bật: tổng thể tích, đường kính quy đổi theo tổng tiết diện — một bồn thì đúng kích
-   * thước bồn đó. Có bồn chưa nhập đường kính thì tạm giữ đường kính đang lưu của mã. null: thể tích không hợp kiểu đáy bồn.
+   * Kích thước chung đang lưu của mã gồm 2 bồn là của bồn nào (0 | 1): bồn có thể tích danh định gần nhất, lệch tới 20%
+   * (VD 6,65 m³ là bồn 6m3); gần với tổng hai bồn hoặc không gần bồn nào → −1.
    */
-  function fitParts(t, parts) {
-    const on = parts.filter((p) => p.on);
-    if (!on.length) return null;
-    const D = on.every((p) => p.D > 0) ? Math.sqrt(on.reduce((a, p) => a + p.D * p.D, 0)) : num(t.D);
-    return fitVcyl(t, Math.round(D * 1000) / 1000, on.reduce((a, p) => a + partCapL(p), 0));
+  function sizeOwner(t) {
+    const geo = t.shape === 'vcyl' ? geometry(t) : null;
+    if (!geo || !geo.valid) return -1;
+    const m3 = tankModels(t).map((k) => TANK_MODELS[k].m3);
+    const off = [...m3, m3[0] + m3[1]].map((v) => Math.abs(geo.capacityL / 1000 - v) / v);
+    const k = off.indexOf(Math.min(...off));
+    return k < 2 && off[k] <= 0.2 ? k : -1;
   }
-  /** Cấu hình bồn t với trạng thái dùng và kích thước riêng của hai bồn: parts, active và kích thước chung (cả hai tắt thì giữ nguyên). */
+  /**
+   * Phiếu ghi từ khi cả mã còn chung một sổ mà không cho biết bồn nào thì tính cho bồn này (1 | 2): đã chốt trong cấu hình
+   * (basePart, cột extra) hoặc bồn mang kích thước chung của mã, không rõ thì bồn thứ nhất.
+   */
+  const basePart = (t) => (t.basePart === 1 || t.basePart === 2 ? t.basePart : sizeOwner(t) + 1 || 1);
+  /** Cấu hình của mã với phần riêng của hai bồn (parts: kết quả tankParts đã sửa). Cả hai bồn tắt thì mã có active = false. */
   function withParts(t, parts) {
-    const out = { ...t, parts: parts.map((p) => ({ ...(p.on ? {} : { off: true }), ...(p.capL > 0 ? { capL: p.capL } : {}), ...(p.D > 0 ? { D: p.D } : {}) })) };
+    const out = { ...t, basePart: basePart(t) };
+    out.parts = parts.map((p) => ({
+      ...(p.on ? {} : { off: true }), ...(p.capL > 0 ? { capL: p.capL } : {}), ...(p.D > 0 ? { D: p.D } : {}), ...(p.alert ? { alert: p.alert } : {}),
+    }));
+    delete out.alert; // ngưỡng cảnh báo đã nằm ở từng bồn
     if (parts.some((p) => p.on)) delete out.active;
     else out.active = false;
-    const fit = t.shape === 'vcyl' ? fitParts(t, parts) : null;
-    return fit ? { ...out, D: fit.D, H: fit.H } : out;
+    return out;
+  }
+  /** id của từng bồn trong mã gồm 2 bồn, VD "t117~2" = bồn thứ hai của mã t117. */
+  const unitId = (codeId, part) => `${codeId}~${part}`;
+  /** id bồn → [id của mã, 1 | 2]; id của mã → [id, 0]. */
+  function parseUnitId(id) {
+    const m = /^(.+)~([12])$/.exec(String(id == null ? '' : id));
+    return m ? [m[1], +m[2]] : [id, 0];
   }
   /**
-   * Chiều cao mức (mm) của mã có nghĩa hay không. Mã gồm 2 bồn đã tách riêng: chỉ khi đang dùng đúng một bồn và đã biết
-   * đường kính bồn đó (dùng cả hai thì mỗi bồn một mức khác nhau).
+   * Các bồn của một mã. Mã một bồn → [chính nó]. Mã gồm 2 bồn → 2 đối tượng có đủ trường như một bồn bình thường (dùng được ở
+   * mọi chỗ cần một bồn), thêm: codeId (id của mã), part (1 | 2), partName ("6m3"), capL (thể tích, L — chưa nhập thì theo loại
+   * bồn), noD = true khi chưa nhập đường kính (D chỉ là số tạm để có dung tích, không hiển thị, không tính chiều cao mức).
    */
-  function heightKnown(t) {
-    if (!t || !Array.isArray(t.parts)) return true;
+  function tankUnits(t) {
     const parts = tankParts(t);
-    const on = parts.filter((p) => p.on);
-    return !parts.length || (on.length === 1 && on[0].D > 0);
+    if (!parts.length) return [t];
+    return parts.map((p) => {
+      const capL = p.capL || p.m3 * 1000;
+      const u = { ...t, id: unitId(t.id, p.i + 1), codeId: t.id, part: p.i + 1, partName: p.name, models: [p.key], alert: p.alert, active: false, noD: true };
+      ['parts', 'basePart', ...(p.alert ? [] : ['alert']), ...(p.on ? ['active'] : [])].forEach((k) => { delete u[k]; });
+      const sized = p.D ? resizeTank(u, p.D, capL) : null;
+      return sized || { ...u, ...resizeTank(u, Math.round(1000 * Math.cbrt(capL / 1000)), capL), noD: true };
+    });
   }
+  /** Bồn t (trụ đứng) với đường kính Dmm (mm) và thể tích capL (L) mới; null nếu thể tích không đủ cho kiểu đáy bồn. */
+  function resizeTank(t, Dmm, capL) {
+    if (!t.part) return fitVcyl(t, Dmm, capL);
+    const fit = fitVcyl(t, Dmm, capL) || fitVcyl({ ...t, bottom: 'flat' }, Dmm, capL);
+    if (!fit) return null;
+    const out = { ...fit, capL };
+    delete out.noD;
+    return out;
+  }
+  /** Ghép một bồn đã sửa (u: phần tử của tankUnits) vào cấu hình của mã — chỉ ghi thể tích, đường kính khi thật sự đổi. */
+  function withUnit(t, u) {
+    const cur = tankUnits(t)[u.part - 1];
+    return withParts(t, tankParts(t).map((p) => (p.i !== u.part - 1 ? p : {
+      ...p, on: tankActive(u), alert: u.alert || null,
+      capL: u.capL === cur.capL ? p.capL : u.capL,
+      D: u.noD || (!cur.noD && u.D === cur.D) ? p.D : u.D,
+    })));
+  }
+  /**
+   * Chia giao dịch của mã gồm 2 bồn cho từng bồn: trả về hàm x → [phiếu của từng bồn], mỗi phiếu có part = 1 | 2 (mã một
+   * bồn → null). Phiếu mới đã ghi sẵn part. Phiếu cũ ghi chung cho cả mã: theo tên bồn ghi trong phiếu — input.parts (đo riêng từng
+   * bồn; đo cả hai thì tách thành hai phiếu), use (lúc đó đang dùng bồn nào); không ghi bồn nào thì là của bồn basePart và
+   * có shared = true. Không đổi gì trong cơ sở dữ liệu.
+   */
+  function txSplitter(t) {
+    const parts = tankParts(t);
+    if (!parts.length) return null;
+    const base = basePart(t);
+    const at = (name) => parts.findIndex((p) => p.name === name) + 1; // 0: không có bồn tên này
+    return (x) => {
+      if (x.part === 1 || x.part === 2) return [x];
+      const measured = (x.input && Array.isArray(x.input.parts) ? x.input.parts : []).filter((p) => p && at(p.name));
+      if (x.type === 'measure' && measured.length) {
+        return measured.map((p) => {
+          const one = { ...x, part: at(p.name), input: { mode: 'sheet', V: p.V, D: p.D, hCm: p.hCm, density: x.density } };
+          if (measured.length === 1) return one;
+          delete one.heightMm;
+          return { ...one, measuredKg: num(p.kg), volumeL: num(p.kg) / (num(x.density) > 0 ? num(x.density) : 1) };
+        });
+      }
+      const part = at(x.use);
+      return [part ? { ...x, part } : { ...x, part: base, shared: true }];
+    };
+  }
+  /** Chiều cao mức (mm) của bồn có nghĩa hay không: bồn của mã gồm 2 bồn chưa nhập đường kính thì chưa tính được. */
+  const heightKnown = (t) => !(t && t.noD);
 
   /**
    * Ngưỡng cảnh báo của 1 bồn — bật bằng nút gạt "Đặt ngưỡng cảnh báo" ở phiếu Đo mức hoặc cấu hình bồn.
@@ -838,8 +906,8 @@
   return {
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
-    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
-    tankParts, partsInUse, partCapL, fitParts, withParts, heightKnown,
+    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
+    tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, txSplitter, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
     SHEET_PI, sheetMass, fitVcyl,
     pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,
