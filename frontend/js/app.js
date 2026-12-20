@@ -36,7 +36,7 @@
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['guide']);
   /** Nút thao tác cần quyền ghi dữ liệu (tài khoản "Chỉ xem" không dùng được). */
-  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-edit|tank-use|tx-delete)$/;
+  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-add|tank-edit|tank-delete|tank-use|tx-delete)$/;
   /** Dòng bản quyền ở chân trang (cả màn hình đăng nhập). */
   const COPYRIGHT = `© ${window.KNCalc.vnParts(Date.now()).y} · Bản quyền thuộc quản lý KovaNanoPro`;
 
@@ -568,7 +568,7 @@
     if (!el || el.disabled) return;
     const a = el.dataset.action;
     const F = KN.forms;
-    if (!ready() && (WRITE_ACTIONS.test(a) || a === 'barem' || a === 'backup')) return;
+    if (!ready() && (WRITE_ACTIONS.test(a) || a === 'backup')) return;
     if (WRITE_ACTIONS.test(a) && !KN.api.can.write()) {
       toast('info', 'Tài khoản chỉ xem: không ghi được dữ liệu. Nhờ quản trị viên đổi vai trò nếu cần.');
       return;
@@ -578,9 +578,10 @@
         F.openTx(a, el.dataset.tank || (cur && cur.route.name === 'tank' ? cur.route.param : ''));
         break;
       case 'tank-new': F.openTank(); break;
+      case 'tank-add': F.openTank(el.dataset.tank, { add: true }); break;
       case 'tank-edit': F.openTank(el.dataset.tank); break;
+      case 'tank-delete': F.deleteTank(el.dataset.tank); break;
       case 'tank-use': switchUse(el); break;
-      case 'barem': F.openBarem(el.dataset.tank); break;
       case 'tx-delete': deleteTx(el.dataset.id); break;
       case 'backup': backup(); break;
       case 'theme': applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true); break;

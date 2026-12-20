@@ -60,15 +60,14 @@
     vcyl: { label: 'Trụ đứng', hint: 'Bồn trụ đứng: đáy phẳng, đáy côn hoặc đáy elip/bán cầu.' },
     hcyl: { label: 'Trụ nằm ngang', hint: 'Bồn trụ nằm ngang: đầu phẳng, elip 2:1, bán cầu hoặc chỏm cầu.' },
     rect: { label: 'Hộp chữ nhật / IBC', hint: 'Bồn, thùng hình hộp; tank IBC 1000 L.' },
-    table: { label: 'Theo barem (bảng hiệu chuẩn)', hint: 'Nhập bảng chiều cao → thể tích từ biên bản kiểm định/hiệu chuẩn bồn.' },
+    table: { label: 'Theo bảng hiệu chuẩn', hint: 'Nhập bảng chiều cao → thể tích từ biên bản kiểm định/hiệu chuẩn bồn.' },
   };
 
   /**
    * Loại bồn của xưởng — tên đúng như mã lưu trong cơ sở dữ liệu (extra.models): hình bồn hiện trên màn hình giám sát
    * (img: ảnh trong assets/tanks) và thể tích danh định m3 (m³) — chọn hình ở form bồn thì tự điền thể tích bồn (sửa được).
+   * Cỡ không có trong danh sách thì mã là số m³ tự nhập, VD "10m3", "2.5m3" (xem modelInfo).
    * Thể tích vẫn tính theo hình dạng và kích thước bồn đã lưu.
-   * Một mã bồn có thể gồm 2 bồn đặt cạnh nhau (VD bồn 117: 6m3 và 20m3) → models có 2 phần tử, mỗi bồn là một bồn riêng
-   * (xem tankUnits).
    */
   const TANK_MODELS = {
     '2m3': { label: '2m3', m3: 2, img: 'bon-2m3.webp' },
@@ -79,17 +78,46 @@
     tote: { label: 'Tote', m3: 1, img: 'tote.webp' },
     phuy: { label: 'Phuy', m3: 0.2, img: 'phuy.webp' },
   };
-  const MAX_TANK_MODELS = 2;
+  const SIZE_KEY = /^(\d{1,4}(?:\.\d{1,2})?)m3$/;
 
-  /** Các loại bồn hợp lệ của một bồn (bỏ giá trị lạ, tối đa 2). */
-  function tankModels(t) {
-    const list = t && Array.isArray(t.models) ? t.models : [];
-    return list.filter((k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(TANK_MODELS, k)).slice(0, MAX_TANK_MODELS);
+  /** Loại bồn theo mã: loại có sẵn, hoặc cỡ tự nhập ("10m3" → { label: '10m3', m3: 10, custom: true }); mã lạ → null. */
+  function modelInfo(key) {
+    if (typeof key !== 'string') return null;
+    if (Object.prototype.hasOwnProperty.call(TANK_MODELS, key)) return TANK_MODELS[key];
+    const m = SIZE_KEY.exec(key);
+    return m && +m[1] > 0 ? { label: `${m[1].replace('.', ',')}m3`, m3: +m[1], custom: true } : null;
   }
 
-  /** Tên loại bồn để hiển thị, VD "6m3 + 20m3"; chưa chọn thì chuỗi rỗng. */
+  /** Mã loại bồn theo thể tích V (m³), làm tròn 1 số lẻ (dưới 1 m³: 2 số lẻ): 10 → "10m3", 9,87 → "9.9m3"; V sai → "". */
+  function sizeModel(V) {
+    const k = V < 1 ? 100 : 10;
+    const key = `${Math.round(num(V) * k) / k}m3`;
+    return modelInfo(key) ? key : '';
+  }
+
+  /**
+   * Loại bồn sau khi sửa thể tích của bồn loại key thành V (m³):
+   *   V là số tròn khác cỡ đang có (7m3 → 10) là đổi sang cỡ đó ("10m3"; trùng cỡ có sẵn thì thành loại có sẵn);
+   *   V là số lẻ lệch không quá 15% (6m3 → 6,65) là thể tích đo thật của chính bồn đó nên giữ loại; lệch hơn thì theo V.
+   * Tote và phuy giữ loại dù sửa thể tích.
+   */
+  function modelForVolume(key, V) {
+    const cur = modelInfo(key);
+    if (!(V > 0)) return cur ? key : '';
+    if (!cur) return sizeModel(V);
+    if (key === 'tote' || key === 'phuy' || V === cur.m3) return key;
+    const whole = Math.abs(V - Math.round(V)) < 1e-9;
+    return !whole && Math.abs(V - cur.m3) <= cur.m3 * 0.15 ? key : sizeModel(V);
+  }
+
+  /** Các loại bồn hợp lệ ghi trong cấu hình (bỏ giá trị lạ). Một bồn có một loại; mã gồm nhiều bồn: xem tankUnits. */
+  function tankModels(t) {
+    return (t && Array.isArray(t.models) ? t.models : []).filter((k) => modelInfo(k));
+  }
+
+  /** Tên loại bồn để hiển thị, VD "10m3", "6m3 + 20m3"; chưa chọn thì chuỗi rỗng. */
   function tankModelText(t) {
-    return tankModels(t).map((k) => TANK_MODELS[k].label).join(' + ');
+    return tankModels(t).map((k) => modelInfo(k).label).join(' + ');
   }
 
   /**
@@ -119,13 +147,13 @@
     return g === 'liquid' ? own !== 'solid' : own === g;
   }
   /**
-   * Tên riêng hiện cạnh mã bồn: tên gọi của bồn pasti (VD bồn 208 là "P5"), tên từng bồn của mã gồm 2 bồn (VD "6m3");
+   * Tên riêng hiện cạnh mã bồn: tên gọi của bồn pasti (VD bồn 208 là "P5"), tên từng bồn của mã gồm nhiều bồn (VD "6m3");
    * không có thì chuỗi rỗng.
    */
   function tankLabel(t) {
     return [PASTI_LABELS[codeKey(t)], t && t.partName].filter(Boolean).join(' · ');
   }
-  /** Tên bồn viết trong câu: "101"; bồn của mã gồm 2 bồn: "117 (6m3)". */
+  /** Tên bồn viết trong câu: "101"; bồn của mã gồm nhiều bồn: "117 (6m3)". */
   const tankRef = (t) => (t && t.partName ? `${t.code} (${t.partName})` : String((t && t.code) || ''));
 
   /**
@@ -160,115 +188,220 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  MÃ GỒM 2 BỒN (VD 117: 6m3 và 20m3 · 125: 20m3 và 14m3)
-   *  Mỗi bồn là một bồn riêng: sổ kho (đo mức, nạp, xuất, điều chỉnh), thể tích, đường kính, ngưỡng cảnh báo, nút bật / tắt.
-   *  Trong cơ sở dữ liệu cả mã vẫn là một dòng bồn; phần riêng của từng bồn ở trường parts (cột extra), đúng thứ tự hình:
-   *  [{ off: true, capL (L), D (mm), alert }, …]. Giao dịch ghi part = 1 | 2 (cột extra) cho biết là của bồn nào.
+   *  MỘT MÃ GỒM NHIỀU BỒN (VD 117: 6m3 và 20m3 · 101: 2m3, 10m3 và Tote)
+   *  Mỗi bồn là một bồn riêng: sổ kho (đo mức, nạp, xuất, điều chỉnh), hình, loại, thể tích, đường kính, ngưỡng cảnh báo, nút
+   *  bật / tắt. Trong cơ sở dữ liệu cả mã vẫn là một dòng bồn; cột extra có models (hình của từng bồn, '' = chưa chọn) và parts
+   *  (phần riêng của từng bồn), cùng thứ tự: [{ n, no, kind, off: true, capL (L), D (mm), alert, geo }, …].
+   *    n   số của bồn trong mã, không đổi khi thêm / xóa bồn khác — giao dịch ghi part = n (cột extra) là của bồn nào
+   *    no  số thứ tự trong tên khi có nhiều bồn cùng tên ("Tote số 2") · geo: hình dạng đầy đủ của bồn không phải trụ đáy phẳng
+   *  Mã chỉ có một bồn thì lưu như bồn thường, không có parts.
    * ------------------------------------------------------------------ */
+  const GEO_FIELDS = ['shape', 'D', 'H', 'L', 'W', 'bottom', 'coneH', 'coneD', 'dishZ', 'heads', 'headZ', 'table'];
+  const isFlat = (t) => t.shape === 'vcyl' && (!t.bottom || t.bottom === 'flat');
+  const kindOf = (k) => (Object.prototype.hasOwnProperty.call(TANK_KINDS, k) ? k : '');
+  const pos = (v) => (num(v) > 0 ? num(v) : null);
+  const intPos = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
   /**
-   * Phần riêng của hai bồn → [{ i, key, name, m3 (danh định), on, capL (L), D (mm), alert }]; mã chỉ có một bồn → [].
-   * capL / D = null khi chưa nhập lần nào. Mã chưa có parts: kích thước chung đang lưu là của một bồn (sizeOwner), ngưỡng
-   * cảnh báo chung dùng cho cả hai bồn.
+   * Thể tích (L) của bồn theo kích thước đã lưu. Chiều cao thân bồn lưu tới 0,01 mm nên dung tích tính lại lệch một chút so với
+   * số đã nhập: trong khoảng lệch đó có số tròn 0,1 L thì lấy số tròn (10000,01 → 10000), không thì giữ đúng (1696,46).
+   */
+  function litres(geo) {
+    if (!geo.valid) return null;
+    const V = geo.capacityL, tidy = Math.round(V * 10) / 10;
+    return Math.abs(tidy - V) <= (0.006 * V) / geo.maxH ? tidy : Math.round(V * 1e3) / 1e3;
+  }
+
+  /** Tên theo cỡ của một bồn: tên loại ("10m3", "Tote"); chưa chọn loại thì theo thể tích ("1,7m3"). */
+  function sizeName(key, capL) {
+    const info = modelInfo(key) || modelInfo(sizeModel(num(capL) / 1000));
+    return info ? info.label : 'Bồn';
+  }
+
+  /**
+   * Phần riêng của từng bồn → [{ n, no, name, key (loại, '' = chưa chọn), kind, on, capL (L), D (mm), alert, geo }]; mã chỉ có
+   * một bồn → []. capL / D = null khi chưa nhập lần nào. Mã 2 bồn chưa có parts (117, 125 trước khi tách riêng từng bồn): kích
+   * thước chung đang lưu là của một bồn (sizeOwner), ngưỡng cảnh báo và loại chung dùng cho mọi bồn.
    */
   function tankParts(t) {
-    const keys = tankModels(t);
+    const own = !!t && Array.isArray(t.parts) && t.parts.length > 1;
+    const ms = t && Array.isArray(t.models) ? t.models : [];
+    const keys = own ? t.parts.map((p, i) => (modelInfo(ms[i]) ? ms[i] : '')) : tankModels(t);
     if (keys.length < 2) return [];
-    const own = Array.isArray(t.parts);
     const saved = keys.map((k, i) => (own && t.parts[i] && typeof t.parts[i] === 'object' ? t.parts[i] : {}));
-    const both = saved.every((p) => p.off === true); // mã đang bật mà cả hai bồn ghi là tắt (dữ liệu lệch) → coi như dùng cả hai
-    const pos = (v) => (num(v) > 0 ? num(v) : null);
-    const parts = keys.map((k, i) => ({
-      i, key: k, m3: TANK_MODELS[k].m3,
-      name: TANK_MODELS[k].label + (keys[0] === keys[1] ? ` số ${i + 1}` : ''),
-      on: tankActive(t) && (both || saved[i].off !== true),
-      capL: pos(saved[i].capL), D: pos(saved[i].D), alert: saved[i].alert || t.alert || null,
-    }));
+    const allOff = saved.every((p) => p.off === true); // mã đang bật mà bồn nào cũng ghi là tắt (dữ liệu lệch) → coi như dùng hết
+    const parts = keys.map((key, i) => {
+      const p = saved[i];
+      const geo = p.geo && typeof p.geo === 'object' ? p.geo : null;
+      return {
+        n: intPos(p.n) || i + 1, no: intPos(p.no), key, kind: kindOf(p.kind) || kindOf(t.kind),
+        on: tankActive(t) && (allOff || p.off !== true),
+        capL: geo ? litres(geometry(geo)) : pos(p.capL), D: geo ? null : pos(p.D), alert: p.alert || t.alert || null, geo,
+      };
+    });
     const k = own ? -1 : sizeOwner(t);
-    if (k >= 0) Object.assign(parts[k], { capL: Math.round(geometry(t).capacityL * 10) / 10, D: num(t.D) });
+    if (k >= 0) Object.assign(parts[k], { capL: litres(geometry(t)), D: num(t.D) });
+    return nameParts(parts);
+  }
+  /**
+   * Đặt tên cho từng bồn trong mã: tên theo cỡ; nhiều bồn cùng tên thì thêm "số 1", "số 2"… — số đã đặt giữ nguyên khi bồn
+   * khác bị xóa, bồn mới lấy số tiếp theo. Sửa thẳng vào các phần tử của parts.
+   */
+  function nameParts(parts) {
+    const groups = new Map();
+    for (const p of parts) {
+      const name = sizeName(p.key, p.capL);
+      groups.set(name, [...(groups.get(name) || []), p]);
+    }
+    for (const [name, same] of groups) {
+      if (same.length === 1) { Object.assign(same[0], { name, no: 0 }); continue; }
+      const used = new Set();
+      for (const p of same) { if (used.has(p.no)) p.no = 0; else if (p.no) used.add(p.no); }
+      for (const p of same) {
+        if (!p.no) { p.no = Math.max(0, ...used) + 1; used.add(p.no); }
+        p.name = `${name} số ${p.no}`;
+      }
+    }
     return parts;
   }
   /**
-   * Kích thước chung đang lưu của mã gồm 2 bồn là của bồn nào (0 | 1): bồn có thể tích danh định gần nhất, lệch tới 20%
-   * (VD 6,65 m³ là bồn 6m3); gần với tổng hai bồn hoặc không gần bồn nào → −1.
+   * Kích thước chung đang lưu của mã 2 bồn (chưa có parts) là của bồn nào (thứ tự 0, 1…): bồn có thể tích danh định gần nhất,
+   * lệch tới 20% (VD 6,65 m³ là bồn 6m3); gần với tổng các bồn hoặc không gần bồn nào → −1.
    */
   function sizeOwner(t) {
     const geo = t.shape === 'vcyl' ? geometry(t) : null;
     if (!geo || !geo.valid) return -1;
-    const m3 = tankModels(t).map((k) => TANK_MODELS[k].m3);
-    const off = [...m3, m3[0] + m3[1]].map((v) => Math.abs(geo.capacityL / 1000 - v) / v);
+    const m3 = tankModels(t).map((k) => modelInfo(k).m3);
+    const off = [...m3, m3.reduce((a, v) => a + v, 0)].map((v) => Math.abs(geo.capacityL / 1000 - v) / v);
     const k = off.indexOf(Math.min(...off));
-    return k < 2 && off[k] <= 0.2 ? k : -1;
+    return k < m3.length && off[k] <= 0.2 ? k : -1;
   }
   /**
-   * Phiếu ghi từ khi cả mã còn chung một sổ mà không cho biết bồn nào thì tính cho bồn này (1 | 2): đã chốt trong cấu hình
-   * (basePart, cột extra) hoặc bồn mang kích thước chung của mã, không rõ thì bồn thứ nhất.
+   * Giao dịch không ghi là của bồn nào thì tính cho bồn này (số n): bồn đã chốt trong cấu hình (basePart, cột extra) — bồn có
+   * sẵn trước khi mã được thêm bồn; mã 2 bồn chưa chốt thì là bồn mang kích thước chung của mã, không rõ thì bồn đầu tiên.
    */
-  const basePart = (t) => (t.basePart === 1 || t.basePart === 2 ? t.basePart : sizeOwner(t) + 1 || 1);
-  /** Cấu hình của mã với phần riêng của hai bồn (parts: kết quả tankParts đã sửa). Cả hai bồn tắt thì mã có active = false. */
+  function basePart(t, parts = tankParts(t)) {
+    const has = (n) => parts.some((p) => p.n === n);
+    const owner = Array.isArray(t.parts) ? 0 : sizeOwner(t) + 1;
+    return has(t.basePart) ? t.basePart : has(owner) ? owner : parts[0].n;
+  }
+  /**
+   * Phiếu cũ của mã 117, 125 (ghi khi cả mã còn chung một sổ) cho biết bồn nào bằng TÊN bồn: { tên bồn → số bồn }, chốt lại
+   * trong cấu hình (oldNames, cột extra) ở lần lưu đầu tiên để sau này đổi cỡ bồn (6m3 → 10m3) phiếu cũ vẫn về đúng bồn.
+   * Mã không có phiếu kiểu này → null.
+   */
+  function slipNames(t, parts) {
+    if (t.oldNames && typeof t.oldNames === 'object') return t.oldNames;
+    if (!parts.length || (Array.isArray(t.parts) && t.parts.some((p) => p && p.n))) return null;
+    return Object.fromEntries(parts.map((p) => [p.name, p.n]));
+  }
+  /** Cấu hình của mã t với các bồn parts (từ 2 bồn trở lên; dạng của tankParts). Mọi bồn đều tắt thì mã có active = false. */
   function withParts(t, parts) {
-    const out = { ...t, basePart: basePart(t) };
-    out.parts = parts.map((p) => ({
-      ...(p.on ? {} : { off: true }), ...(p.capL > 0 ? { capL: p.capL } : {}), ...(p.D > 0 ? { D: p.D } : {}), ...(p.alert ? { alert: p.alert } : {}),
+    const names = slipNames(t, tankParts(t));
+    const list = nameParts(parts.map((p) => ({ ...p })));
+    const out = { ...t, models: list.map((p) => p.key), basePart: basePart(t, list) };
+    out.parts = list.map((p) => ({
+      n: p.n, ...(p.no ? { no: p.no } : {}), ...(p.kind ? { kind: p.kind } : {}), ...(p.on ? {} : { off: true }),
+      ...(p.geo ? { geo: p.geo } : { ...(p.capL > 0 ? { capL: p.capL } : {}), ...(p.D > 0 ? { D: p.D } : {}) }),
+      ...(p.alert ? { alert: p.alert } : {}),
     }));
-    delete out.alert; // ngưỡng cảnh báo đã nằm ở từng bồn
-    if (parts.some((p) => p.on)) delete out.active;
-    else out.active = false;
+    if (names) out.oldNames = names;
+    ['alert', 'kind', 'noD', 'partNo', 'active'].forEach((k) => { delete out[k]; }); // đã nằm ở từng bồn
+    if (!parts.some((p) => p.on)) out.active = false;
     return out;
   }
-  /** id của từng bồn trong mã gồm 2 bồn, VD "t117~2" = bồn thứ hai của mã t117. */
+  /** id của từng bồn trong mã gồm nhiều bồn, VD "t117~2" = bồn số 2 của mã t117. */
   const unitId = (codeId, part) => `${codeId}~${part}`;
-  /** id bồn → [id của mã, 1 | 2]; id của mã → [id, 0]. */
+  /** id bồn → [id của mã, số của bồn]; id của mã → [id, 0]. */
   function parseUnitId(id) {
-    const m = /^(.+)~([12])$/.exec(String(id == null ? '' : id));
+    const m = /^(.+)~(\d+)$/.exec(String(id == null ? '' : id));
     return m ? [m[1], +m[2]] : [id, 0];
   }
   /**
-   * Các bồn của một mã. Mã một bồn → [chính nó]. Mã gồm 2 bồn → 2 đối tượng có đủ trường như một bồn bình thường (dùng được ở
-   * mọi chỗ cần một bồn), thêm: codeId (id của mã), part (1 | 2), partName ("6m3"), capL (thể tích, L — chưa nhập thì theo loại
-   * bồn), noD = true khi chưa nhập đường kính (D chỉ là số tạm để có dung tích, không hiển thị, không tính chiều cao mức).
+   * Các bồn của một mã. Mã một bồn → [chính nó]. Mã gồm nhiều bồn → mỗi bồn một đối tượng có đủ trường như một bồn bình thường
+   * (dùng được ở mọi chỗ cần một bồn), thêm: codeId (id của mã), part (số n của bồn), partName ("6m3"), capL (thể tích, L — chưa
+   * nhập thì theo loại bồn).
    */
   function tankUnits(t) {
     const parts = tankParts(t);
     if (!parts.length) return [t];
     return parts.map((p) => {
-      const capL = p.capL || p.m3 * 1000;
-      const u = { ...t, id: unitId(t.id, p.i + 1), codeId: t.id, part: p.i + 1, partName: p.name, models: [p.key], alert: p.alert, active: false, noD: true };
-      ['parts', 'basePart', ...(p.alert ? [] : ['alert']), ...(p.on ? ['active'] : [])].forEach((k) => { delete u[k]; });
-      const sized = p.D ? resizeTank(u, p.D, capL) : null;
-      return sized || { ...u, ...resizeTank(u, Math.round(1000 * Math.cbrt(capL / 1000)), capL), noD: true };
+      const u = { ...t, id: unitId(t.id, p.n), codeId: t.id, part: p.n, partName: p.name };
+      ['parts', 'basePart', 'oldNames', 'active'].forEach((k) => { delete u[k]; });
+      for (const [k, v] of [['models', p.key && [p.key]], ['kind', p.kind], ['alert', p.alert]]) { if (v) u[k] = v; else delete u[k]; }
+      if (!p.on) u.active = false;
+      const capL = p.capL || (p.key ? modelInfo(p.key).m3 * 1000 : 0);
+      if (p.geo) return { ...u, ...p.geo, capL };
+      return resizeTank(u, p.D, capL) || resizeTank(u, 0, capL) || { ...u, D: 0, H: 0, capL: 0, noD: true };
     });
   }
-  /** Bồn t (trụ đứng) với đường kính Dmm (mm) và thể tích capL (L) mới; null nếu thể tích không đủ cho kiểu đáy bồn. */
+  /**
+   * Bồn trụ đứng t với đường kính Dmm (mm) và thể tích capL (L) mới; null nếu thể tích không đủ cho kiểu đáy bồn. Dmm = 0: chưa
+   * biết đường kính → noD = true, D chỉ là số tạm để có dung tích (không hiển thị, không tính chiều cao mức).
+   */
   function resizeTank(t, Dmm, capL) {
-    if (!t.part) return fitVcyl(t, Dmm, capL);
-    const fit = fitVcyl(t, Dmm, capL) || fitVcyl({ ...t, bottom: 'flat' }, Dmm, capL);
+    const known = num(Dmm) > 0;
+    const D = known ? num(Dmm) : Math.round(1000 * Math.cbrt(num(capL) / 1000));
+    const fit = fitVcyl(t, D, capL) || (t.part || !known ? fitVcyl({ ...t, bottom: 'flat' }, D, capL) : null);
     if (!fit) return null;
-    const out = { ...fit, capL };
-    delete out.noD;
+    const out = { ...fit, ...(t.part ? { capL } : {}) };
+    if (known) delete out.noD;
+    else out.noD = true;
     return out;
   }
-  /** Ghép một bồn đã sửa (u: phần tử của tankUnits) vào cấu hình của mã — chỉ ghi thể tích, đường kính khi thật sự đổi. */
+  /** Phần riêng (dạng của tankParts) của bồn u, số n trong mã. */
+  function asPart(u, n) {
+    const flat = isFlat(u);
+    return {
+      n, no: 0, key: tankModels(u)[0] || '', kind: kindOf(u.kind), on: tankActive(u), alert: u.alert || null,
+      capL: (flat && u.capL) || litres(geometry(u)), D: u.noD ? null : pos(u.D),
+      geo: flat ? null : Object.fromEntries(GEO_FIELDS.filter((k) => u[k] !== undefined).map((k) => [k, u[k]])),
+    };
+  }
+  /** Ghép một bồn đã sửa (u: phần tử của tankUnits) vào cấu hình của mã — thể tích chỉ ghi khi thật sự đổi. Mã bồn, nhóm: chung cho cả mã. */
   function withUnit(t, u) {
-    const cur = tankUnits(t)[u.part - 1];
-    return withParts(t, tankParts(t).map((p) => (p.i !== u.part - 1 ? p : {
-      ...p, on: tankActive(u), alert: u.alert || null,
-      capL: u.capL === cur.capL ? p.capL : u.capL,
-      D: u.noD || (!cur.noD && u.D === cur.D) ? p.D : u.D,
-    })));
+    const cur = tankUnits(t).find((x) => x.part === u.part);
+    return withParts({ ...t, code: u.code, group: u.group }, tankParts(t).map((p) => {
+      if (p.n !== u.part) return p;
+      const q = asPart(u, p.n);
+      const same = q.key === p.key;
+      return { ...q, no: same ? p.no : 0, capL: same && u.capL === cur.capL ? p.capL : q.capL };
+    }));
+  }
+  /** Cấu hình của mã t sau khi thêm bồn u (một bồn đủ trường như bồn thường), số n. Mã đang có một bồn: bồn đó giữ nguyên số liệu. */
+  function addUnit(t, u, n) {
+    const parts = tankParts(t);
+    if (parts.length) return withParts(t, [...parts, asPart(u, n)]);
+    const first = asPart(t, intPos(t.partNo) || 1);
+    return withParts({ ...t, shape: 'vcyl', bottom: 'flat', basePart: first.n }, [first, asPart(u, n)]);
+  }
+  /** Cấu hình của mã t sau khi bỏ bồn số n. Còn một bồn thì mã lại lưu như bồn thường, partNo = số của bồn còn lại. */
+  function removeUnit(t, n) {
+    const rest = tankParts(t).filter((p) => p.n !== n);
+    if (rest.length > 1) return withParts(t, rest);
+    const u = tankUnits(t).find((x) => x.part === rest[0].n);
+    const out = { ...u, id: t.id, partNo: u.part };
+    ['codeId', 'part', 'partName', 'capL'].forEach((k) => { delete out[k]; });
+    return out;
   }
   /**
-   * Chia giao dịch của mã gồm 2 bồn cho từng bồn: trả về hàm x → [phiếu của từng bồn], mỗi phiếu có part = 1 | 2 (mã một
-   * bồn → null). Phiếu mới đã ghi sẵn part. Phiếu cũ ghi chung cho cả mã: theo tên bồn ghi trong phiếu — input.parts (đo riêng từng
-   * bồn; đo cả hai thì tách thành hai phiếu), use (lúc đó đang dùng bồn nào); không ghi bồn nào thì là của bồn basePart và
-   * có shared = true. Không đổi gì trong cơ sở dữ liệu.
+   * Chia giao dịch của mã gồm nhiều bồn cho từng bồn: trả về hàm x → [phiếu của từng bồn], mỗi phiếu có part = số của bồn.
+   * Phiếu mới đã ghi sẵn part (bồn không còn trong mã → [], không tính cho bồn khác). Phiếu không ghi part: của bồn basePart.
+   * Phiếu cũ của mã 117, 125 ghi chung cho cả mã (slipNames): theo tên bồn trong phiếu — input.parts (đo riêng từng bồn; đo cả
+   * hai thì tách thành hai phiếu), use (lúc đó đang dùng bồn nào); không có tên bồn thì của bồn basePart và có shared = true.
+   * Mã một bồn → null (mã từng có nhiều bồn: chỉ bỏ phiếu của bồn đã xóa). Không đổi gì trong cơ sở dữ liệu.
    */
   function txSplitter(t) {
     const parts = tankParts(t);
-    if (!parts.length) return null;
-    const base = basePart(t);
-    const at = (name) => parts.findIndex((p) => p.name === name) + 1; // 0: không có bồn tên này
+    if (!parts.length) {
+      const own = t && intPos(t.partNo);
+      return own ? (x) => (!x.part || x.part === own ? [x] : []) : null;
+    }
+    const base = basePart(t, parts);
+    const names = slipNames(t, parts);
+    const here = new Set(parts.map((p) => p.n));
+    const at = (name) => (names && typeof name === 'string' && Object.prototype.hasOwnProperty.call(names, name) ? names[name] : 0);
     return (x) => {
-      if (x.part === 1 || x.part === 2) return [x];
+      if (x.part) return here.has(x.part) ? [x] : [];
       const measured = (x.input && Array.isArray(x.input.parts) ? x.input.parts : []).filter((p) => p && at(p.name));
       if (x.type === 'measure' && measured.length) {
         return measured.map((p) => {
@@ -276,13 +409,26 @@
           if (measured.length === 1) return one;
           delete one.heightMm;
           return { ...one, measuredKg: num(p.kg), volumeL: num(p.kg) / (num(x.density) > 0 ? num(x.density) : 1) };
-        });
+        }).filter((y) => here.has(y.part));
       }
       const part = at(x.use);
-      return [part ? { ...x, part } : { ...x, part: base, shared: true }];
+      if (part) return here.has(part) ? [{ ...x, part }] : [];
+      return [names ? { ...x, part: base, shared: true } : { ...x, part: base }];
     };
   }
-  /** Chiều cao mức (mm) của bồn có nghĩa hay không: bồn của mã gồm 2 bồn chưa nhập đường kính thì chưa tính được. */
+  /**
+   * Xóa bồn số n khỏi mã t: trả về hàm x → giao dịch còn giữ lại — chính x nếu không liên quan, null nếu là của bồn bị xóa; phiếu
+   * cũ đo cả hai bồn thì còn lại phần của bồn kia.
+   */
+  function slipKeeper(t, n) {
+    const split = txSplitter(t);
+    return (x) => {
+      const all = split(x);
+      const rest = all.filter((y) => y.part !== n);
+      return all.length && rest.length === all.length ? x : rest[0] || null;
+    };
+  }
+  /** Chiều cao mức (mm) của bồn có nghĩa hay không: chưa nhập đường kính bồn thì chưa tính được. */
   const heightKnown = (t) => !(t && t.noD);
 
   /**
@@ -310,17 +456,17 @@
     }
   }
 
-  /** Chuẩn hoá & kiểm tra bảng barem: [[h_mm, V_L], ...] → {hs, vs, errors}. */
+  /** Chuẩn hoá & kiểm tra bảng hiệu chuẩn bồn: [[h_mm, V_L], ...] → {hs, vs, errors}. */
   function normalizeTable(rows) {
     const errors = [];
     const pts = (Array.isArray(rows) ? rows : [])
       .map((r) => [num(r[0], NaN), num(r[1], NaN)])
       .filter((r) => Number.isFinite(r[0]) && Number.isFinite(r[1]));
     pts.sort((a, b) => a[0] - b[0]);
-    if (pts.length < 2) errors.push('Barem cần ít nhất 2 dòng (chiều cao; thể tích).');
+    if (pts.length < 2) errors.push('Bảng hiệu chuẩn cần ít nhất 2 dòng (chiều cao; thể tích).');
     for (let i = 0; i < pts.length; i++) {
-      if (pts[i][0] < 0 || pts[i][1] < 0) { errors.push('Barem không được có giá trị âm.'); break; }
-      if (i > 0 && pts[i][0] === pts[i - 1][0]) { errors.push(`Barem trùng chiều cao ${pts[i][0]} mm.`); break; }
+      if (pts[i][0] < 0 || pts[i][1] < 0) { errors.push('Bảng hiệu chuẩn không được có giá trị âm.'); break; }
+      if (i > 0 && pts[i][0] === pts[i - 1][0]) { errors.push(`Bảng hiệu chuẩn trùng chiều cao ${pts[i][0]} mm.`); break; }
       if (i > 0 && pts[i][1] < pts[i - 1][1]) { errors.push(`Thể tích phải tăng dần theo chiều cao (dòng ${pts[i][0]} mm).`); break; }
     }
     // Nếu dòng đầu không bắt đầu từ 0 mm, giả định V(0) = 0 và nội suy tuyến tính từ đó.
@@ -508,26 +654,6 @@
     if (!(H > 0)) return null;
     const out = { ...base, H };
     return geometry(out).valid ? out : null;
-  }
-
-  /**
-   * Lập barem (bảng chiều cao → thể tích) từ mô hình hình học.
-   * Mỗi dòng: { h (mm), v (L), perMm (L trên 1 mm tại mức đó), pct (% dung tích) }.
-   */
-  function barem(geo, stepMm) {
-    if (!geo || !geo.valid) return [];
-    const step = Math.max(1, num(stepMm, 10));
-    const rows = [];
-    const row = (h) => {
-      const v = geo.volumeAt(h);
-      const h2 = Math.min(h + 1, geo.maxH);
-      const h1 = h2 - 1 >= 0 ? h2 - 1 : 0;
-      const perMm = h2 > h1 ? geo.volumeAt(h2) - geo.volumeAt(h1) : 0;
-      return { h, v, perMm, pct: geo.capacityL > 0 ? (v / geo.capacityL) * 100 : 0 };
-    };
-    for (let i = 0; i * step < geo.maxH - EPS && rows.length < 20000; i++) rows.push(row(i * step));
-    rows.push(row(geo.maxH));
-    return rows;
   }
 
   /* ------------------------------------------------------------------ *
@@ -869,7 +995,7 @@
     return Number.isFinite(n) ? n : NaN;
   }
 
-  /** Đọc barem dán từ Excel/văn bản: mỗi dòng "chiều cao [tab|;] thể tích". */
+  /** Đọc bảng hiệu chuẩn dán từ Excel/văn bản: mỗi dòng "chiều cao [tab|;] thể tích". */
   function parseTableText(text) {
     const rows = [];
     const bad = [];
@@ -905,10 +1031,10 @@
 
   return {
     PI, MM3_PER_L, num, clamp,
-    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
+    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, modelInfo, sizeModel, modelForVolume, tankModels, tankModelText,
     TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
-    tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, txSplitter, heightKnown,
-    segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
+    sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper, heightKnown,
+    segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,
     SHEET_PI, sheetMass, fitVcyl,
     pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,
     txCompare, replay, balanceAt, dailyLedger, periodSummary, sumLedgers, averageDaily, fifoLots, tankMetrics,

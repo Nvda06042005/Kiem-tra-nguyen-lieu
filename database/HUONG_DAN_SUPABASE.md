@@ -47,7 +47,7 @@ Supabase Dashboard → dự án KovaNano → **SQL Editor** → **New query**. C
 ### Xem nhanh
 
 ```sql
-select * from public.kovanano_tank_stock order by code;               -- tồn kho từng mã (117, 125 gồm 2 bồn: xem trên trang)
+select * from public.kovanano_tank_stock order by code;               -- tồn kho từng mã (mã gồm nhiều bồn như 117, 125: xem trên trang)
 select username, full_name, role, is_active, last_login_at
   from public.kovanano_users order by role, username;                 -- tài khoản
 select at, table_name, op, row_id, actor

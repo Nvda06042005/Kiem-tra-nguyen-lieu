@@ -384,12 +384,14 @@
       aria-label="Sử dụng bồn ${name}" title="${on ? `Bồn ${name} đang dùng — bấm để tắt` : `Bồn ${name} không dùng — bấm để dùng lại`}">${useKnob()}</button>`;
   }
 
-  /** Tên hiện trong ô chọn bồn: mã bồn, kèm tên gọi của bồn pasti ("208 — P5") hoặc tên từng bồn của mã gồm 2 bồn ("117 — 6m3"). */
+  /** Tên hiện trong ô chọn bồn: mã bồn, kèm tên gọi của bồn pasti ("208 — P5") hoặc tên từng bồn của mã gồm nhiều bồn ("117 — 6m3"). */
   function tankName(t) {
     const label = C.tankLabel(t);
     return label ? `${t.code} — ${label}` : String(t.code);
   }
-  /** Tên bồn trong tên file Excel: "101", bồn của mã gồm 2 bồn: "117-6m3". */
+  /** Liệt kê trong câu: "2m3", "2m3 và Tote", "2m3, 10m3 và Tote". */
+  const listText = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} và ${names[names.length - 1]}`);
+  /** Tên bồn trong tên file Excel: "101", bồn của mã gồm nhiều bồn: "117-6m3". */
   const tankFile = (t) => [t.code, t.partName].filter(Boolean).join('-').replace(/\s+/g, '-');
   /**
    * Ngưỡng cảnh báo của bồn viết gọn, luôn theo kg (VD "Báo dưới 500 kg (≈ 29%) · gần hết ≤ 5%"). a: tank.alert hoặc
@@ -658,7 +660,7 @@
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, BRAND, plantName,
     toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText,
-    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useKnob, tankName, tankFile, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
+    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useKnob, tankName, listText, tankFile, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };
 })();

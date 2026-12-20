@@ -219,7 +219,12 @@
       });
       draw();
     },
-    update() { if (this._draw && KN.store.tank(S.tank)) this._draw(); },
+    update() {
+      const t = KN.store.unit(S.tank); // mã vừa được thêm / xóa bồn ở máy khác thì id của bồn đổi theo
+      if (!this._draw || !t) return;
+      S.tank = t.id;
+      this._draw();
+    },
     unmount() { this._draw = null; },
   };
 })();

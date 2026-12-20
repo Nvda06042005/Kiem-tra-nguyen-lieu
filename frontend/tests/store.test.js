@@ -275,16 +275,17 @@ test('thay đổi ngoài API (sửa bằng SQL) → máy chủ báo tải lại;
   await assert.rejects(A.store.saveTank({ code: 'X1', shape: 'vcyl', D: 1000, H: 1000 }), /Chưa kết nối máy chủ/);
 });
 
-test('loại bồn lưu trong cột extra: chọn 2 bồn, máy khác thấy đúng; bỏ chọn hoặc giá trị lạ thì xóa trường', async () => {
+test('loại bồn lưu trong cột extra: kể cả cỡ tự nhập (10m3), máy khác thấy đúng; bỏ chọn hoặc giá trị lạ thì xóa trường', async () => {
   const srv = server();
   const { store } = device();
   await store.open(srv.adapter());
-  await store.saveTank({ ...store.tank('t117'), models: ['6m3', '20m3', 'phuy'] });
-  assert.deepEqual(srv.db.tanks.get('t117').extra.models, ['6m3', '20m3']);
-  assert.deepEqual(store.tank('t117').models, ['6m3', '20m3']);
+  await store.saveTank({ ...store.tank('t117'), models: ['10m3'] });
+  assert.deepEqual(srv.db.tanks.get('t117').extra.models, ['10m3']);
   const other = device();
   await other.store.open(srv.adapter());
-  assert.deepEqual(other.store.tank('t117').models, ['6m3', '20m3']);
+  assert.deepEqual(clone(other.store.tank('t117').models), ['10m3']);
+  await store.saveTank({ ...store.tank('t117'), models: ['6m3', '20m3'] });
+  assert.deepEqual(srv.db.tanks.get('t117').extra.models, ['6m3'], 'một bồn chỉ có một loại; thêm bồn thì dùng addTank');
   await store.saveTank({ ...store.tank('t117'), models: ['khong-co'] });
   assert.ok(!('models' in srv.db.tanks.get('t117').extra));
   assert.ok(!('models' in store.tank('t117')));
@@ -490,10 +491,22 @@ test('mã gồm 2 bồn: mỗi bồn một sổ riêng — đo mức, nạp, xu�
   assert.equal(a.store.unit('t117').id, 't117~1');
   assert.equal(a.store.codeOf('t117~2'), a.store.tank('t117'));
   assert.deepEqual([a.store.tank('t117~3'), a.store.tank('t118~2'), a.store.metrics('khong-co')], [null, null, null]);
-  // Xóa mã → cả hai bồn và mọi giao dịch
+  // Xóa theo mã khi mã có nhiều bồn: không rõ là bồn nào → từ chối. Xóa từng bồn: bồn còn lại giữ nguyên; bồn cuối cùng thì xóa mã
+  await assert.rejects(a.store.deleteTank('t117'), /Mã 117 vừa được thêm hoặc xóa bồn/);
+  const k = applies();
+  await a.store.deleteTank('t117~1');
+  assert.equal(applies(), k + 1, 'một lần ghi');
+  await tick(20);
+  for (const { store } of [a, b]) {
+    assert.equal(store.tanksSorted().length, 26);
+    assert.deepEqual([store.metrics('t117').balanceKg, store.tank('t117').models[0], store.tank('t117').partNo], [9000, '20m3', 2]);
+    assert.equal(store.unit('t117~2').id, 't117', 'liên kết cũ của bồn còn lại vẫn mở đúng');
+    assert.equal(store.unit('t117~1'), null);
+  }
   await a.store.deleteTank('t117');
   assert.equal(a.store.tanksSorted().length, 25);
   assert.ok([...srv.db.tx.values()].every((r) => r.tank_id === 't118'));
+  await assert.rejects(a.store.deleteTank('t117'), /Không tìm thấy bồn/);
 });
 
 test('mã gồm 2 bồn: bật / tắt, ngưỡng cảnh báo, kích thước lưu riêng từng bồn; kích thước ghi cùng kết quả đo trong một lần', async () => {
@@ -546,7 +559,7 @@ test('mã gồm 2 bồn: bật / tắt, ngưỡng cảnh báo, kích thước l�
   n = applies();
   await store.addMeasure(tx, sized);
   assert.equal(applies(), n + 1, 'một lần ghi');
-  assert.deepEqual(extra().parts, [{ alert: { on: true, kg: 300, unit: 'kg' } }, { capL: 20500, D: 2400, alert: { on: true, kg: 5000, unit: 'kg' } }]);
+  assert.deepEqual(extra().parts, [{ n: 1, alert: { on: true, kg: 300, unit: 'kg' } }, { n: 2, capL: 20500, D: 2400, alert: { on: true, kg: 5000, unit: 'kg' } }]);
   const m = store.metrics('t117~2');
   near(m.capL, 20500, 0.1);
   near(m.balanceKg, s.kg);
@@ -567,7 +580,7 @@ test('mã gồm 2 bồn: bật / tắt, ngưỡng cảnh báo, kích thước l�
   assert.deepEqual(extra().parts, parts);
   assert.deepEqual(status(), ['nodata', 'low']);
   // Máy khác vừa đổi mã thành một bồn → báo rõ, không ghi nhầm
-  await assert.rejects(store.saveTank({ ...store.tank('t117~1'), codeId: 't118', code: '118' }), /không còn gồm 2 bồn/);
+  await assert.rejects(store.saveTank({ ...store.tank('t117~1'), codeId: 't118', code: '118' }), /Mã 118 vừa được thêm hoặc xóa bồn/);
   await assert.rejects(store.setTankActive('t118~2', false), /Không tìm thấy bồn/);
 });
 
@@ -593,34 +606,100 @@ test('mã gồm 2 bồn: phiếu cũ ghi chung cho cả mã về đúng bồn m�
   assert.match(store.checkDelete(['o1']), /bị âm/);
 });
 
-test('thêm bồn thứ hai vào một mã: giao dịch cũ là của bồn cũ; bồn thứ hai đã có giao dịch thì không bỏ được', async () => {
+test('thêm / sửa / xóa từng bồn trong một mã: mỗi việc một lần ghi, bồn khác giữ nguyên, máy khác thấy ngay', async () => {
   const srv = server();
-  const { store } = device();
-  await store.open(srv.adapter());
-  const extra = (id) => clone(srv.db.tanks.get(id).extra);
-  await store.saveTank({ ...store.tank('t103'), models: ['6m3'], alert: { on: true, kg: 90, unit: 'kg' } });
-  await store.addTx({ type: 'measure', tankId: 't103', ts: ago(9), measuredKg: 900, density: 1 });
-  await store.saveTank({ ...store.tank('t103'), models: ['6m3', '20m3'], alert: undefined, parts: [{ capL: 1696, D: 1200, alert: { on: true, kg: 90, unit: 'kg' } }, {}] });
-  assert.deepEqual(extra('t103').parts, [{ capL: 1696, D: 1200, alert: { on: true, kg: 90, unit: 'kg' } }, {}]);
-  assert.deepEqual([store.metrics('t103~1').balanceKg, store.metrics('t103~2').hasData], [900, false]);
-  assert.deepEqual([store.metrics('t103~1').alert.kg, store.metrics('t103~2').alert], [90, null]);
-  // Bỏ bồn thứ hai chưa có giao dịch: được, số liệu bồn cũ còn nguyên
-  await store.saveTank({ ...store.tank('t103'), models: ['6m3'] });
-  assert.ok(!('parts' in extra('t103')) && !('basePart' in extra('t103')));
-  assert.equal(store.metrics('t103').balanceKg, 900);
-  // Hình cũ thành bồn thứ hai trong mã → giao dịch cũ theo bồn đó
-  await store.saveTank({ ...store.tank('t103'), models: ['20m3', '6m3'] });
-  assert.equal(extra('t103').basePart, 2);
-  assert.deepEqual([store.metrics('t103~1').hasData, store.metrics('t103~2').balanceKg], [false, 900]);
-  const n = srv.calls.filter((c) => c === 'apply').length;
-  await assert.rejects(store.saveTank({ ...store.tank('t103'), models: ['20m3'] }), /Bồn 103 \(6m3\) đã có 1 giao dịch/);
-  assert.equal(srv.calls.filter((c) => c === 'apply').length, n, 'không ghi gì');
-  // Mã mới gồm 2 bồn: ghi phiếu cho từng bồn ngay được
-  const made = await store.saveTank({ ...store.tank('t103'), id: undefined, code: 'B9', models: ['tote', 'phuy'], basePart: undefined, parts: [{ capL: 1000 }, { capL: 200, off: true }] });
-  assert.deepEqual(clone(store.unitsOf(store.tank(made.id)).map((t) => [t.partName, t.capL])), [['Tote', 1000], ['Phuy', 200]]);
-  await store.addTx({ type: 'refill', tankId: `${made.id}~1`, ts: ago(1), qtyKg: 250 });
-  near(store.metrics(`${made.id}~1`).pct, 25, 0.01);
-  assert.equal(store.metrics(`${made.id}~2`).status, 'off');
+  const a = device();
+  const b = device();
+  let refuse = null;
+  await a.store.open(srv.adapter({ reject: () => refuse }));
+  await b.store.open(srv.adapter());
+  const { store } = a;
+  const C = require('../js/calc.js');
+  const extra = () => clone(srv.db.tanks.get('t103').extra);
+  const applies = () => srv.calls.filter((c) => c === 'apply').length;
+  const made = (V, D, o) => ({ ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, D, V * 1000), models: [C.sizeModel(V)], ...o });
+  const brief = (st) => clone(st.unitsOf(st.codeOf('t103')).map((t) => [t.id, t.partName, st.metrics(t.id).hasData ? st.metrics(t.id).balanceKg : null]));
+  await store.saveTank({ ...store.tank('t103'), models: ['2m3'], alert: { on: true, kg: 90, unit: 'kg' } });
+  await store.addTx({ type: 'measure', tankId: 't103', ts: ago(90), measuredKg: 900, density: 1 });
+  await store.addTx({ type: 'usage', tankId: 't103', ts: ago(80), qtyKg: 100 });
+  await tick(20);
+  const before = clone([...srv.db.tx.values()]);
+  const open = b.store.tank('t103'); // máy B đang mở hộp thoại của bồn 103 lúc mã còn một bồn
+
+  // Thêm bồn 10m3: chỉ ghi dòng bồn; phiếu cũ trong cơ sở dữ liệu không đổi và vẫn là của bồn cũ
+  let n = applies();
+  const id = await store.addTank('t103', made(10, 0, { alert: { on: true, kg: 500, unit: 'kg' }, active: true }));
+  assert.equal(id, 't103~2');
+  assert.equal(applies(), n + 1);
+  const sent = srv.bodies.at(-1);
+  assert.deepEqual(sent.tanks.update.map((r) => r.id), ['t103']);
+  assert.ok(!sent.tx && !sent.materials && !sent.settings);
+  assert.deepEqual(clone([...srv.db.tx.values()]), before);
+  assert.deepEqual(extra().parts.map((p) => [p.n, p.alert.kg]), [[1, 90], [2, 500]]);
+  await tick(20);
+  for (const st of [store, b.store]) assert.deepEqual(brief(st), [['t103~1', '2m3', 800], ['t103~2', '10m3', null]]);
+
+  // Máy B ghi phiếu, lưu cấu hình, xóa theo hộp thoại cũ → báo rõ, không ghi nhầm vào bồn nào
+  n = applies();
+  const stale = { type: 'usage', tankId: 't103', ts: ago(5), qtyKg: 10 };
+  assert.match(b.store.checkTx(stale).errors.join(), /Mã 103 vừa có thêm bồn/);
+  await assert.rejects(b.store.addTx(stale), /Mã 103 vừa có thêm bồn/);
+  await assert.rejects(b.store.saveTank({ ...open, models: ['7m3'] }), /Mã 103 vừa được thêm hoặc xóa bồn/);
+  await assert.rejects(b.store.deleteTank('t103'), /Mã 103 vừa được thêm hoặc xóa bồn/);
+  assert.equal(applies(), n);
+
+  // Mỗi bồn một sổ; thêm tiếp tote (đưa id của một bồn trong mã cũng được)
+  await store.addTx({ type: 'refill', tankId: 't103~2', ts: ago(60), qtyKg: 4000 });
+  assert.equal(await store.addTank('t103~2', made(1, 0, { models: ['tote'] })), 't103~3');
+  await store.addTx({ type: 'refill', tankId: 't103~3', ts: ago(50), qtyKg: 300 });
+  assert.deepEqual(brief(store), [['t103~1', '2m3', 800], ['t103~2', '10m3', 4000], ['t103~3', 'Tote', 300]]);
+  assert.equal(store.tanksSorted().length, 28);
+
+  // Sửa 10m3 thành 14m3: tồn (kg) giữ nguyên, chỉ % đổi; bồn khác không đổi
+  near(store.metrics('t103~2').pct, 40, 1e-3);
+  const u = store.tank('t103~2');
+  await store.saveTank({ ...C.resizeTank(u, 2200, 14000), models: ['14m3'] });
+  near(store.metrics('t103~2').pct, (4000 / 14000) * 100, 1e-3);
+  assert.deepEqual(brief(store), [['t103~1', '2m3', 800], ['t103~2', '14m3', 4000], ['t103~3', 'Tote', 300]]);
+  assert.deepEqual(extra().parts.map((p) => [p.capL, p.D]), [[1696.46, 1200], [14000, 2200], [1000, undefined]]);
+  // Đổi mã bồn ở form của một bồn: đổi cho cả mã; trùng mã khác thì từ chối
+  await assert.rejects(store.saveTank({ ...store.tank('t103~2'), code: '104' }), /Mã bồn "104" đã tồn tại/);
+  await assert.rejects(store.saveTank({ ...store.tank('t103~2'), shape: 'vcyl', D: 0, H: 0, capL: 0, models: [] }), /Bồn 103/);
+
+  // Máy chủ từ chối xóa → mọi thứ như cũ
+  refuse = Object.assign(new Error('Tài khoản chỉ xem'), { status: 403 });
+  await assert.rejects(store.deleteTank('t103~2'), /chỉ xem/);
+  refuse = null;
+  assert.deepEqual(brief(store), [['t103~1', '2m3', 800], ['t103~2', '14m3', 4000], ['t103~3', 'Tote', 300]]);
+
+  // Xóa bồn giữa cùng phiếu của nó, trong một lần ghi; bồn khác và phiếu của chúng giữ nguyên
+  n = applies();
+  await store.deleteTank('t103~2');
+  assert.equal(applies(), n + 1);
+  assert.deepEqual(srv.bodies.at(-1).tx.delete.length, 1);
+  await tick(20);
+  for (const st of [store, b.store]) assert.deepEqual(brief(st), [['t103~1', '2m3', 800], ['t103~3', 'Tote', 300]]);
+  assert.deepEqual(clone(before.map((r) => srv.db.tx.get(r.id))), before);
+  // Bồn thêm sau không nhận số của bồn còn phiếu; file sao lưu giữ đủ các bồn
+  assert.equal(await store.addTank('t103', made(0.2, 0, { models: ['phuy'] })), 't103~4');
+  const file = clone(store.exportData());
+  const parts = extra().parts;
+  await store.deleteTank('t103~4');
+  await store.importData(file);
+  assert.deepEqual(extra().parts, parts);
+  assert.deepEqual(brief(store), [['t103~1', '2m3', 800], ['t103~3', 'Tote', 300], ['t103~4', 'Phuy', null]]);
+
+  // Xóa dần tới bồn cuối: mã lại như bồn thường, cảnh báo của bồn còn lại giữ nguyên; xóa nốt thì hết mã
+  await store.deleteTank('t103~4');
+  await store.deleteTank('t103~3');
+  assert.ok(['parts', 'basePart', 'oldNames'].every((k) => !(k in extra())));
+  assert.deepEqual([extra().alert.kg, store.metrics('t103').balanceKg, store.tanksSorted().length], [90, 800, 26]);
+  await store.addTx({ type: 'usage', tankId: 't103', ts: ago(1), qtyKg: 50 });
+  assert.equal(store.metrics('t103').balanceKg, 750);
+  await store.deleteTank('t103');
+  assert.equal(store.codeOf('t103'), null);
+  assert.equal(srv.db.tx.size, 0);
+  await assert.rejects(store.addTank('t103', made(6)), /Không tìm thấy mã bồn/);
 });
 
 test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {

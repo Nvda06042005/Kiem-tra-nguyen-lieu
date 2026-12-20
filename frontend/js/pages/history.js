@@ -243,7 +243,12 @@
       root.addEventListener('click', (e) => { if (e.target.closest('[data-act="more"]')) { R.limit += PAGE; draw(); } });
       draw();
     },
-    update() { if (this._draw && KN.store.tank(R.tank)) this._draw(); },
+    update() {
+      const t = KN.store.unit(R.tank); // mã vừa được thêm / xóa bồn ở máy khác thì id của bồn đổi theo
+      if (!this._draw || !t) return;
+      R.tank = t.id;
+      this._draw();
+    },
     unmount() { this._draw = null; },
   };
 
@@ -397,7 +402,13 @@
       root.addEventListener('click', (e) => { if (e.target.closest('[data-act="more"]')) { Lg.limit += PAGE; draw(); } });
       draw();
     },
-    update() { if (this._draw) this._draw(); },
+    update(root) {
+      if (!this._draw) return;
+      const t = Lg.tank ? KN.store.unit(Lg.tank) : null; // bồn đang lọc vừa bị xóa → xem tất cả
+      Lg.tank = t ? t.id : '';
+      KN.ui.keepFocus(root, () => { root.querySelector('#lg-tank').innerHTML = String(KN.ui.tankOptions(Lg.tank, { all: true })); });
+      this._draw();
+    },
   };
 
   KN.queryTx = query;

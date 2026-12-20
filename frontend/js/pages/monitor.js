@@ -53,8 +53,8 @@
       ${ms.length
         ? html`<div class="hmi-grid">${ms.map((m) => KN.charts.station(m, { size: 'lg' }))}</div>`
         : state.kind
-          ? KN.ui.empty('Không có bồn phù hợp', `Nhóm này không có bồn loại ${kindLabel(state.kind)}. Chọn "Tất cả loại", hoặc đổi Loại trong Sửa cấu hình của bồn.`)
-          : KN.ui.empty('Nhóm này chưa có bồn', 'Chọn "Nhóm giám sát" trong cấu hình bồn để đưa bồn vào nhóm.')}`;
+          ? KN.ui.empty('Không có bồn phù hợp', `Nhóm này không có bồn loại ${kindLabel(state.kind)}. Chọn "Tất cả loại", hoặc đổi ô Loại ở nút Sửa của bồn.`)
+          : KN.ui.empty('Nhóm này chưa có bồn', 'Mở một bồn, bấm Sửa rồi chọn "Nhóm giám sát" để đưa bồn vào nhóm.')}`;
   }
 
   function legend(ms) {

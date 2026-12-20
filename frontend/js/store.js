@@ -6,8 +6,9 @@
  * chỉ hiện kết quả khi máy chủ xác nhận. Thay đổi từ máy khác đến qua kênh cập nhật tức thì.
  * Không lưu dữ liệu trên trình duyệt: chưa kết nối máy chủ thì không xem và không ghi được.
  *
- * Mã gồm 2 bồn (117, 125) là một dòng trong cơ sở dữ liệu nhưng là hai bồn riêng trên trang: tanksSorted() trả về từng bồn
- * (id "t117~1", "t117~2"), mỗi bồn một sổ kho; giao dịch của bồn nào thì có part = 1 | 2 (xem C.tankUnits, C.txSplitter).
+ * Mã gồm nhiều bồn (VD 117: 6m3 và 20m3) là một dòng trong cơ sở dữ liệu nhưng trên trang mỗi bồn là một bồn riêng:
+ * tanksSorted() trả về từng bồn (id "t117~1", "t117~2", …), mỗi bồn một sổ kho; giao dịch của bồn nào thì có part = số của bồn
+ * đó (xem C.tankUnits, C.txSplitter). Thêm / xóa một bồn trong mã: addTank, deleteTank.
  * tanks() là danh sách mã đúng như trong cơ sở dữ liệu — chỉ dùng cho cấu hình và sao lưu.
  *
  * adapter: { load() → {version, settings, materials, tanks, tx},
@@ -232,12 +233,11 @@
   function reindex() {
     byTank.clear();
     slips = [];
-    const splitters = new Map();
-    for (const t of S.tanks) { const f = C.txSplitter(t); if (f) splitters.set(t.id, f); }
+    const codes = new Map(S.tanks.map((t) => [t.id, { split: C.txSplitter(t), many: unitsOf(t).length > 1 }]));
     for (const raw of S.tx) {
-      const split = splitters.get(raw.tankId);
+      const { split, many } = codes.get(raw.tankId) || {};
       for (const x of split ? split(raw) : [raw]) {
-        const id = split ? C.unitId(x.tankId, x.part) : x.tankId;
+        const id = many ? C.unitId(x.tankId, x.part) : x.tankId;
         if (!byTank.has(id)) byTank.set(id, []);
         byTank.get(id).push(x);
         slips.push(x);
@@ -270,24 +270,29 @@
   /* ------------------------------------------------------------------ *
    *  Truy vấn
    * ------------------------------------------------------------------ */
-  /** Các mã bồn đúng như trong cơ sở dữ liệu (mã gồm 2 bồn là một mục). */
+  /** Các mã bồn đúng như trong cơ sở dữ liệu (mã gồm nhiều bồn là một mục). */
   const tanks = () => S.tanks;
-  /** Các bồn của một mã: mã gồm 2 bồn → hai bồn riêng, mã một bồn → chính nó. */
+  /** Các bồn của một mã: mã gồm nhiều bồn → từng bồn riêng, mã một bồn → chính nó. */
   function unitsOf(code) {
     if (!code) return [];
     let u = unitCache.get(code);
     if (!u) { u = C.tankUnits(code); unitCache.set(code, u); }
     return u;
   }
-  /** Tìm theo id: id của một bồn ("t101", "t117~2") → bồn đó; id của mã gồm 2 bồn ("t117") → cấu hình của mã. */
+  /** Tìm theo id: id của một bồn ("t101", "t117~2") → bồn đó; id của mã gồm nhiều bồn ("t117") → cấu hình của mã. */
   function tank(id) {
     const [codeId, part] = C.parseUnitId(id);
     const code = S.tanks.find((t) => t.id === codeId) || null;
-    return part ? unitsOf(code)[part - 1] || null : code;
+    return part ? unitsOf(code).find((u) => u.part === part) || null : code;
   }
-  /** Luôn trả về một bồn (để xem số liệu, ghi phiếu): id của mã gồm 2 bồn → bồn đang dùng đầu tiên của mã. */
+  /**
+   * Luôn trả về một bồn (để xem số liệu): id của mã gồm nhiều bồn → bồn đang dùng đầu tiên của mã; id của một bồn mà nay mã chỉ
+   * còn đúng bồn đó ("t101~2") → chính nó.
+   */
   function unit(id) {
-    const t = tank(id);
+    const [, part] = C.parseUnitId(id);
+    const code = codeOf(id);
+    const t = tank(id) || (part && code && code.partNo === part ? code : null);
     const us = t && !t.part ? unitsOf(t) : [t];
     return us.length < 2 ? us[0] : us.find(C.tankActive) || us[0];
   }
@@ -300,7 +305,7 @@
   /** Mọi giao dịch, mỗi giao dịch thuộc đúng một bồn (tankOf). */
   const txAll = () => slips;
   const txOfTank = (id) => byTank.get(id) || [];
-  /** Mọi bồn theo thứ tự mã; mã gồm 2 bồn thành hai bồn liền nhau, đúng thứ tự hình. */
+  /** Mọi bồn theo thứ tự mã; các bồn của một mã đứng liền nhau, theo thứ tự thêm vào. */
   const tanksSorted = () => [...S.tanks].sort((a, b) => String(a.code).localeCompare(String(b.code), 'vi', { numeric: true })).flatMap(unitsOf);
 
   function geoOf(t) {
@@ -386,10 +391,15 @@
   /* ------------------------------------------------------------------ *
    *  Giao dịch
    * ------------------------------------------------------------------ */
+  /** Phiếu mở lúc mã còn một bồn, máy khác vừa thêm bồn vào mã → câu báo lỗi (không đoán là của bồn nào); bình thường → ''. */
+  function unclear(tx) {
+    const code = tx.part ? null : tank(tx.tankId);
+    return unitsOf(code).length > 1 ? `Mã ${code.code} vừa có thêm bồn. Đóng phiếu rồi mở lại để chọn đúng bồn.` : '';
+  }
   /**
    * Kiểm tra 1 giao dịch trước khi lưu: mô phỏng chèn vào sổ & phát lại.
    * Trả về { errors[], warnings[], row (dòng sổ của giao dịch), metricsAfter }.
-   * tx.tankId: id của bồn (bồn của mã gồm 2 bồn: "t117~2", hoặc id của mã kèm part).
+   * tx.tankId: id của bồn (bồn của mã gồm nhiều bồn: "t117~2", hoặc id của mã kèm part).
    * over.tank: kích thước bồn dùng thay cấu hình đang lưu (xem trước khi lưu kết quả đo cùng kích thước bồn mới).
    */
   function checkTx(tx, over) {
@@ -398,6 +408,7 @@
     const saved = tankOf(tx);
     const t = saved && over && over.tank ? { ...saved, ...over.tank, id: saved.id } : saved;
     if (!t) return { errors: ['Chưa chọn bồn.'], warnings };
+    if (unclear(tx)) return { errors: [unclear(tx)], warnings };
     const ms = Date.parse(tx.ts);
     if (!Number.isFinite(ms)) errors.push('Thời gian không hợp lệ.');
     else if (ms > Date.now() + 5 * 60e3) errors.push('Thời gian không được ở tương lai.');
@@ -461,7 +472,7 @@
     const t = tankOf(tx);
     const mat = t ? material(t.materialId) : null;
     const out = { ...tx };
-    // Mã gồm 2 bồn: phiếu ghi theo mã (tankId) kèm bồn thứ mấy (part)
+    // Mã gồm nhiều bồn: phiếu ghi theo mã (tankId) kèm số của bồn (part)
     if (t) out.tankId = t.part ? t.codeId : t.id;
     if (t && t.part) out.part = t.part;
     else delete out.part;
@@ -479,6 +490,7 @@
   }
 
   function addTx(tx) {
+    if (unclear(tx)) throw new Error(unclear(tx));
     const x = normalizeTx(tx);
     const chk = checkTx(x);
     if (chk.errors.length) throw new Error(chk.errors.join('\n'));
@@ -517,62 +529,77 @@
     return { on: a.on === true, kg: kg > 0 ? Math.round(kg * 1000) / 1000 : null, unit: a.unit === 't' ? 't' : 'kg' };
   }
 
+  const CHANGED = (code) => `Mã ${code} vừa được thêm hoặc xóa bồn ở máy khác. Đóng hộp thoại rồi mở lại để xem đúng bồn.`;
   /**
-   * Thêm / sửa cấu hình. input: cấu hình của một mã (như trong tanks()), hoặc một bồn của mã gồm 2 bồn đã sửa (như trong
-   * tanksSorted(), có part) — khi đó chỉ phần riêng của bồn ấy (thể tích, đường kính, ngưỡng cảnh báo, bật / tắt) được ghi.
+   * Thêm mã bồn mới hoặc sửa cấu hình. input: một bồn đã sửa, đủ trường như trong tanksSorted(). Bồn của mã gồm nhiều bồn (có
+   * part): phần riêng của bồn ấy (hình, loại, thể tích, đường kính, ngưỡng cảnh báo, bật / tắt) ghi cho riêng nó, mã bồn và
+   * nhóm giám sát là của cả mã. Cũng nhận cấu hình cả mã như trong tanks(): chỉ ghi phần dùng chung, các bồn giữ nguyên.
    */
   function saveTank(input) {
-    if (input.part) return saveTank(C.withUnit(pairOf(input), input));
-    const code = String(input.code || '').trim();
+    const id = input.codeId || input.id;
+    const old = id ? S.tanks.find((t) => t.id === id) || null : null;
+    const many = unitsOf(old).length > 1;
+    if (input.part) {
+      if (!many || !tank(input.id)) throw new Error(CHANGED(input.code));
+      return putTank(C.withUnit(old, { ...input, alert: normAlert(input.alert) }), old);
+    }
+    if (many) {
+      if (C.tankParts(input).length < 2) throw new Error(CHANGED(old.code));
+      const { models, parts, basePart, oldNames } = old;
+      return putTank({ ...old, ...input, models, parts, basePart, oldNames }, old);
+    }
+    const t = { ...TANK_DEFAULTS, ...(old || {}), ...input };
+    // Loại bồn (hình hiển thị), loại, ngưỡng cảnh báo… lưu trong cột extra; chưa chọn / giá trị lạ thì bỏ hẳn trường
+    const [model] = C.tankModels(t);
+    if (model) t.models = [model];
+    else delete t.models;
+    if (!Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind)) delete t.kind;
+    t.alert = normAlert(t.alert);
+    if (!t.alert) delete t.alert;
+    if (C.tankActive(t)) delete t.active; // đang dùng thì không lưu cờ
+    if (!t.noD) delete t.noD;
+    ['parts', 'basePart', 'oldNames'].forEach((k) => { delete t[k]; });
+    return putTank(t, old);
+  }
+  /** Kiểm tra cấu hình t của một mã rồi đưa vào danh sách: thay old, hoặc thêm mã mới khi old = null. */
+  function putTank(t, old) {
+    const code = String(t.code || '').trim();
     if (!code) throw new Error('Mã bồn không được để trống.');
-    const dup = S.tanks.find((t) => t.id !== input.id && String(t.code).toLowerCase() === code.toLowerCase());
+    const dup = S.tanks.find((x) => x.id !== t.id && String(x.code).toLowerCase() === code.toLowerCase());
     if (dup) throw new Error(`Mã bồn "${code}" đã tồn tại.`);
-    const lo = +input.lowPct, cr = +input.critPct, mx = +input.maxFillPct;
+    const lo = +t.lowPct, cr = +t.critPct, mx = +t.maxFillPct;
     if (!(mx > 0 && mx <= 100)) throw new Error('Mức nạp tối đa phải trong khoảng 1–100%.');
     if (!(cr >= 0 && lo >= cr && lo < mx)) throw new Error('Ngưỡng phải thỏa: 0 ≤ rất thấp ≤ thấp < mức nạp tối đa.');
     const now = Date.now();
-    const old = input.id ? S.tanks.find((t) => t.id === input.id) || null : null;
-    let t = { ...TANK_DEFAULTS, ...(old || {}), ...input, code, updatedAt: now };
-    t.name = String(t.name || '').trim() || `Bồn ${code}`;
-    // Loại bồn (hình hiển thị) — lưu trong cột extra; chưa chọn thì bỏ hẳn trường này
-    const models = C.tankModels(t);
-    if (models.length) t.models = models;
-    else delete t.models;
-    if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, t.group)) delete t.group;
-    if (!Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind)) delete t.kind;
-    const had = unitsOf(old);
-    if (models.length > 1) {
-      // Mã đang có một bồn, nay thêm bồn thứ hai: giao dịch đã ghi vẫn là của bồn cũ
-      if (had.length === 1) t.basePart = Math.max(0, models.indexOf(C.tankModels(old)[0])) + 1;
-      t = C.withParts(t, C.tankParts(t).map((p) => ({ ...p, alert: normAlert(p.alert) })));
-    } else {
-      const n = had.length > 1 ? txOfTank(had[1].id).length : 0;
-      if (n) throw new Error(`Bồn ${C.tankRef(had[1])} đã có ${n} giao dịch nên không bỏ khỏi mã ${code} được. Không dùng nữa thì tắt nút gạt của bồn đó.`);
-      delete t.parts;
-      delete t.basePart;
-      t.alert = normAlert(t.alert);
-      if (!t.alert) delete t.alert;
-      if (C.tankActive(t)) delete t.active; // đang dùng thì không lưu cờ
-    }
-    for (const u of C.tankUnits(t)) {
+    const out = { ...t, code, updatedAt: now, name: String(t.name || '').trim() || `Bồn ${code}` };
+    if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, out.group)) delete out.group;
+    for (const u of C.tankUnits(out)) {
       const geo = C.geometry(u);
-      if (!geo.valid) throw new Error(geo.errors.join('\n') || 'Kích thước bồn không hợp lệ.');
+      if (!geo.valid) throw new Error(`${u.part ? `Bồn ${C.tankRef(u)}: ` : ''}${geo.errors.join('\n') || 'Kích thước bồn không hợp lệ.'}`);
     }
-    if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
-    else S.tanks = S.tanks.map((x) => (x === old ? t : x));
-    emit({ type: 'tank', tankId: t.id });
-    return t;
+    if (!old) { out.id = t.id || uid('t'); out.createdAt = now; S.tanks = S.tanks.concat([out]); }
+    else S.tanks = S.tanks.map((x) => (x === old ? out : x));
+    emit({ type: 'tank', tankId: out.id });
+    return out;
   }
-  /** Cấu hình hiện có của mã chứa bồn u (một bồn của mã gồm 2 bồn). */
-  function pairOf(u) {
-    const code = codeOf(u.codeId);
-    if (unitsOf(code).length < 2) throw new Error(`Mã ${u.code} không còn gồm 2 bồn — có thể máy khác vừa sửa cấu hình.`);
-    return code;
+
+  /**
+   * Thêm một bồn (bồn, tote, phuy) vào mã đã có. id: id của mã hoặc của một bồn trong mã; input: bồn mới, đủ trường như một bồn
+   * thường (models, kích thước, kind, alert, active). Bồn đang có của mã giữ nguyên số liệu. Trả về id của bồn vừa thêm.
+   */
+  function addTank(id, input) {
+    const old = codeOf(id);
+    if (!old) throw new Error('Không tìm thấy mã bồn — có thể máy khác vừa xóa.');
+    // Số của bồn: lớn hơn mọi số đã dùng trong mã (kể cả số còn ghi trên phiếu) nên không bao giờ nhận nhầm phiếu của bồn khác
+    const used = [old.partNo || 1, ...C.tankParts(old).map((p) => p.n), ...S.tx.filter((x) => x.tankId === old.id && x.part > 0).map((x) => x.part)];
+    const n = used.reduce((a, v) => Math.max(a, v), 0) + 1;
+    putTank(C.addUnit(old, { ...TANK_DEFAULTS, ...input, alert: normAlert(input.alert) }, n), old);
+    return C.unitId(old.id, n);
   }
 
   /**
    * Bật / tắt dùng một bồn (bồn, tote, phuy) — chỉ đổi cờ bật / tắt, nên bồn chưa có kích thước hợp lệ vẫn tắt được.
-   * id của một bồn trong mã gồm 2 bồn: chỉ bồn đó; id của mã: cả hai bồn.
+   * id của một bồn trong mã gồm nhiều bồn: chỉ bồn đó; id của mã: mọi bồn của mã.
    */
   function setTankActive(id, on) {
     const u = tank(id);
@@ -581,7 +608,7 @@
     const parts = C.tankParts(old);
     let t;
     if (parts.length) {
-      const next = parts.map((p) => (!u.part || p.i === u.part - 1 ? { ...p, on: !!on } : p));
+      const next = parts.map((p) => (!u.part || p.n === u.part ? { ...p, on: !!on } : p));
       if (next.every((p, i) => p.on === parts[i].on)) return old;
       t = C.withParts(old, next);
     } else {
@@ -596,10 +623,24 @@
     return t;
   }
 
-  /** Xóa một mã bồn (mã gồm 2 bồn: cả hai bồn) cùng mọi giao dịch. */
+  /**
+   * Xóa một bồn cùng giao dịch của bồn đó. Mã còn bồn khác: các bồn kia và số liệu của chúng giữ nguyên; bồn cuối cùng của mã
+   * thì xóa luôn mã. Ghi trong một lần.
+   */
   function deleteTank(id) {
-    S.tanks = S.tanks.filter((t) => t.id !== id);
-    S.tx = S.tx.filter((x) => x.tankId !== id);
+    const u = tank(id);
+    const old = u && codeOf(id);
+    if (!old) throw new Error('Không tìm thấy bồn — có thể máy khác vừa xóa.');
+    if (u.part) {
+      const keep = C.slipKeeper(old, u.part);
+      const t = { ...C.removeUnit(old, u.part), updatedAt: Date.now() };
+      S.tx = S.tx.map((x) => (x.tankId === old.id ? keep(x) : x)).filter(Boolean);
+      S.tanks = S.tanks.map((x) => (x === old ? t : x));
+    } else {
+      if (unitsOf(old).length > 1) throw new Error(CHANGED(old.code)); // hộp thoại mở lúc mã còn một bồn
+      S.tanks = S.tanks.filter((t) => t !== old);
+      S.tx = S.tx.filter((x) => x.tankId !== old.id);
+    }
     reindex();
     emit({ type: 'tank-delete', tankId: id });
   }
@@ -701,7 +742,7 @@
     geoOf, replayOf, densityOf, metrics, rowIndex, ledgers, firstKey,
     checkTx, normalizeTx, checkDelete, parseBackup,
     addTx: mutate(addTx), addMeasure: mutate(addMeasure), deleteTx: mutate(deleteTx),
-    saveTank: mutate(saveTank), setTankActive: mutate(setTankActive), deleteTank: mutate(deleteTank),
+    saveTank: mutate(saveTank), addTank: mutate(addTank), setTankActive: mutate(setTankActive), deleteTank: mutate(deleteTank),
     saveMaterial: mutate(saveMaterial), deleteMaterial: mutate(deleteMaterial), saveSettings: mutate(saveSettings),
     exportData, importData: mutate(importData),
     idle: () => writes,

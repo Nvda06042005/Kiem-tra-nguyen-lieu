@@ -278,20 +278,28 @@
   /*
    * Hình bồn theo loại bồn của xưởng (C.TANK_MODELS): thân bồn là ảnh trong assets/tanks (ống thước mức
    * trong ảnh để trống), cột chất lỏng và vạch chia vẽ đè bằng SVG theo % dung tích thật — tô màu theo trạng thái,
-   * vạch mỗi 10% (vạch dài ở 50%; xám trên phần kính, trắng trong chất lỏng). Bồn đang tắt: hình mờ, có ✕ đỏ. Mã gồm
-   * 2 bồn: mỗi bồn một hình riêng. Tọa độ theo px của ảnh gốc đã cắt (mọi ảnh cao PIC_H);
+   * vạch mỗi 10% (vạch dài ở 50%; xám trên phần kính, trắng trong chất lỏng). Bồn đang tắt: hình mờ, có ✕ đỏ.
+   * Tọa độ theo px của ảnh gốc đã cắt (mọi ảnh cao PIC_H);
    * liquid = [x, y, rộng, cao] của cột chất lỏng từ 100% (y) xuống 0% (y + cao).
+   * blank: ảnh cùng hình nhưng để trống chữ số, dùng cho cỡ tự nhập (VD 10m3); num = [x giữa, y chân chữ, cỡ chữ] của số m³.
    */
   const PIC_H = 1388;
   const PICS = {
-    '2m3': { src: 'bon-2m3.webp', w: 1278, liquid: [750.5, 183, 161, 844] },
-    '6m3': { src: 'bon-6m3.webp', w: 1052, liquid: [616.5, 183.5, 133, 843.5] },
+    '2m3': { src: 'bon-2m3.webp', w: 1278, liquid: [750.5, 183, 161, 844], blank: 'bon-2m3-trong.webp', num: [391, 447, 190] },
+    '6m3': { src: 'bon-6m3.webp', w: 1052, liquid: [616.5, 183.5, 133, 843.5], blank: 'bon-6m3-trong.webp', num: [322, 438, 158] },
     '7m3': { src: 'bon-7m3.webp', w: 1052, liquid: [616.5, 183.5, 133, 843.5] },
-    '14m3': { src: 'bon-14m3.webp', w: 640, liquid: [376.5, 138, 95, 943] },
-    '20m3': { src: 'bon-20m3.webp', w: 738, liquid: [434.5, 138, 111, 943] },
+    '14m3': { src: 'bon-14m3.webp', w: 640, liquid: [376.5, 138, 95, 943], blank: 'bon-14m3-trong.webp', num: [196, 300, 94] },
+    '20m3': { src: 'bon-20m3.webp', w: 738, liquid: [434.5, 138, 111, 943], blank: 'bon-20m3-trong.webp', num: [225, 305, 110] },
     tote: { src: 'tote.webp', w: 1294, liquid: [826.5, 223.5, 133, 931.5] },
     phuy: { src: 'phuy.webp', w: 986, liquid: [697.5, 122.5, 130, 1135.5] },
   };
+  /** Hình của loại bồn: ảnh có sẵn, hoặc cỡ tự nhập → ảnh để trống của cỡ gần nhất kèm số m³ để in lên thân bồn. */
+  function picOf(model) {
+    if (PICS[model]) return PICS[model];
+    const { m3 } = C.modelInfo(model);
+    const pic = PICS[m3 < 3.5 ? '2m3' : m3 < 10 ? '6m3' : m3 < 17 ? '14m3' : '20m3'];
+    return { ...pic, src: pic.blank, text: `${fmt.n(m3, 2)} m³` };
+  }
   // Bóng trụ của cột chất lỏng: tối dần về mép trái, sáng ở giữa, hơi tối bên phải (như ảnh gốc)
   const LIQ_SHADE = [[0, '#000', 0.34], [0.28, '#000', 0], [0.55, '#fff', 0.06], [0.58, '#000', 0.05], [0.84, '#000', 0.12], [1, '#000', 0.14]];
 
@@ -317,7 +325,7 @@
     const marksOn = lg && o.marks !== false;
     const pad = lg ? { t: 8, b: 4, l: 8, r: marksOn ? 118 : m.hasData ? 100 : 8 } : { t: 1, b: 1, l: 1, r: 1 };
     const id = 'tk' + ++seq;
-    const pic = PICS[model];
+    const pic = picOf(model);
     const aw = W - pad.l - pad.r, ah = Hh - pad.t - pad.b;
     const sc = Math.min(aw / pic.w, ah / PIC_H);
     const fw = pic.w * sc, fh = PIC_H * sc;
@@ -329,6 +337,11 @@
     const yAt = (v) => tb.y + tb.h * (1 - Math.max(0, Math.min(100, v)) / 100);
 
     let body = `<image href="assets/tanks/${pic.src}" x="${r1(ox)}" y="${r1(oy)}" width="${r1(fw)}" height="${r1(fh)}" preserveAspectRatio="none"/>`;
+    if (pic.text) {
+      const [cx, base, size] = pic.num;
+      const fs = (size * Math.min(1, 5 / pic.text.length)) * sc; // số dài (VD "12,5 m³") thì chữ nhỏ lại cho vừa thân bồn
+      body += `<text class="pic-num" x="${r1(ox + cx * sc)}" y="${r1(oy + base * sc)}" font-size="${Math.round(fs * 100) / 100}" text-anchor="middle">${esc(pic.text)}</text>`;
+    }
     let yL = null;
     if (pct > 0) {
       // mức rất nhỏ vẫn thấy được một vệt
@@ -560,7 +573,7 @@
 
   /**
    * Thẻ bồn: số bồn, nút gạt bật / tắt dùng bồn + nhãn trạng thái, tên gọi bồn pasti (P5, PC…) hoặc tên từng bồn của mã
-   * gồm 2 bồn (6m3, 20m3 — mỗi bồn một thẻ), hình bồn, số liệu
+   * gồm nhiều bồn (6m3, 20m3 — mỗi bồn một thẻ), hình bồn, số liệu
    * (% dung tích lớn, tồn kg, thể tích), ngưỡng cảnh báo đang bật và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
    * Bồn không dùng: hình mờ có dấu ✕ đỏ, nhãn "Không dùng", không có ngưỡng cảnh báo và nút nạp.
    * o: { size: 'md' | 'lg' }
@@ -593,7 +606,7 @@
         <header class="st-head">
           <div class="st-id">
             <a class="st-code" href="${href}" aria-label="Bồn ${t.code}${label ? ` (${label})` : ''}, loại ${kind}: xem chi tiết">${t.code}</a>
-            <div class="st-mat">${label ? `${label} · ${kind}` : kind}</div>
+            <div class="st-mat">${[label, label.includes(kind) ? '' : kind].filter(Boolean).join(' · ')}</div>
           </div>
           <div class="st-state">${KN.ui.useSwitch(t)}<span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span></div>
         </header>

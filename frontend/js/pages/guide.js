@@ -10,9 +10,6 @@
     ['NBS Circular 416 (NIST) — Bảng thể tích bồn trụ nằm ngang chứa một phần', 'https://nvlpubs.nist.gov/nistpubs/Legacy/circ/nbscircular416.pdf'],
     ['P. Lutus — Storage Container Mathematics (công thức & kiểm chứng số)', 'https://arachnoid.com/storage_container_mathematics/resources/storage_container_mathematics.pdf'],
     ['Omni Calculator — Tank volume (đối chiếu kết quả tính)', 'https://www.omnicalculator.com/construction/tank-volume'],
-    ['APG — What is a tank strapping chart (barem bồn)', 'https://apgsensors.com/what-is-a-tank-strapping-chart/'],
-    ['API — Danh mục tiêu chuẩn đo lường dầu khí (MPMS Chương 2: hiệu chuẩn bồn)', 'https://API.org/-/media/Files/Publications/2024-Catalog/2024-Petroleum-Measurement.pdf'],
-    ['BoA — Phạm vi công nhận có ĐLVN 130:2004 (bể trụ đứng) và ĐLVN 29-1:2004 (bể trụ ngang)', 'https://www.boa.gov.vn/sites/default/files/072l0922dt-hc.pdf'],
     ['HSA (Ireland) — Wetstock reconciliation (đối chiếu tồn chất lỏng hằng ngày)', 'https://hsa.ie/eng/your_industry/flammable_liquids_and_fuels_retail_stores_-_new/information_and_guidance/wetstock_reconcilliation.pdf'],
     ['Transport Engineer — Introduction to fuel stock reconciliation', 'https://www.transportengineer.org.uk/content/features/cameron-forecourts-introduction-to-fuel-stock-reconciliation'],
     ['MyTankInfo — Các chức năng phần mềm quản lý bồn (ullage, cảnh báo mức bồn)', 'https://www.mytankinfo.com/modules'],
@@ -30,7 +27,7 @@
     ['g-status', 'Trạng thái bồn'],
     ['g-views', 'Tổng quan, giám sát & bộ lọc'],
     ['g-lots', 'Truy xuất theo lần nạp'],
-    ['g-barem', 'Barem & kiểm định bồn'],
+    ['g-tank', 'Thêm, sửa, xóa bồn'],
     ['g-data', 'Lưu trữ & sao lưu'],
     ['g-src', 'Nguồn tham khảo'],
   ];
@@ -48,7 +45,7 @@
             <section class="card" id="g-flow">
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
-                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng bồn</em> — bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy): thể tích bồn V tự điền theo loại (sửa được), chỉ cần nhập đường kính (m); bồn không có hình chọn “Khác” rồi nhập thể tích V (m³) và đường kính (m) giống bảng đo mức. Thể tích và % luôn tính theo kích thước bồn. Bồn, tote, phuy nào không dùng thì gạt tắt (xem mục 7). Mã gồm 2 bồn (117, 125): mỗi bồn là một bồn riêng — đo, nạp, xuất, điều chỉnh, cảnh báo riêng.</li>
+                <li><strong>Khai báo bồn</strong> (chỉ làm một lần): trang Bồn chứa → <strong>Thêm bồn</strong>, hoặc mở bồn có sẵn → <strong>Sửa</strong>. Bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy) thì thể tích tự điền, cỡ khác thì gõ số m³; đường kính (m) chưa biết thì để trống. Chọn thêm <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti) và <em>loại</em> (lỏng, bột, tote, phuy). Thể tích và % luôn tính theo kích thước bồn. Một mã có thêm bồn, đổi cỡ bồn, xóa bồn: xem mục 10.</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
@@ -67,7 +64,7 @@
                 <li>Đáy côn cao h<sub>c</sub>, cửa xả bán kính r₀ (côn nhọn r₀ = 0), khi h ≤ h<sub>c</sub>: <code>V = π·[r₀²·h + r₀·k·h² + k²·h³/3]</code>, với <code>k = (R − r₀)/h<sub>c</sub></code>. Phần trên côn cộng thêm <code>π·R²·(h − h<sub>c</sub>)</code>.</li>
                 <li>Đáy elip/bán cầu sâu z (elip 2:1: z = D/4; bán cầu: z = D/2), khi h ≤ z: <code>V = π·R²·h²·(3z − h)/(3z²)</code>; phần trên cộng <code>π·R²·(h − z)</code>.</li>
               </ul>
-              <p class="muted small">Ví dụ kiểm tra: bồn D 1.500 mm, thân 2.000 mm, đáy côn nhọn cao 800 mm → 3.534,3 L (thân) + 471,2 L (côn) = <strong>4.005,5 L</strong>. Một số trang tính trực tuyến cho ra ~3.979 L do làm tròn/giả thiết khác — luôn đối chiếu với barem thực tế khi có.</p>
+              <p class="muted small">Ví dụ kiểm tra: bồn D 1.500 mm, thân 2.000 mm, đáy côn nhọn cao 800 mm → 3.534,3 L (thân) + 471,2 L (côn) = <strong>4.005,5 L</strong>. Một số trang tính trực tuyến cho ra ~3.979 L do làm tròn/giả thiết khác.</p>
               <h3>Bồn trụ nằm ngang</h3>
               <ul class="formula-list">
                 <li>Thân trụ dài L (giữa hai đường hàn đầu bồn): <code>V = L·[R²·arccos((R − h)/R) − (R − h)·√(2Rh − h²)]</code> (diện tích hình viên phân × chiều dài).</li>
@@ -76,9 +73,7 @@
               </ul>
               <h3>Bồn hộp chữ nhật / IBC</h3>
               <ul class="formula-list"><li><code>V(h) = L·W·h</code></li></ul>
-              <h3>Theo barem (bảng hiệu chuẩn)</h3>
-              <ul class="formula-list"><li>Giữa hai dòng (h₁, V₁) và (h₂, V₂): <code>V = V₁ + (V₂ − V₁)·(h − h₁)/(h₂ − h₁)</code>. Quy đổi ngược thể tích → chiều cao cũng nội suy trên cùng bảng.</li></ul>
-              <p>Quy đổi ngược (thể tích → chiều cao) với bồn có công thức: giải bằng phương pháp chia đôi (bisection) vì V(h) tăng đơn điệu, sai số dưới 0,001 mm. Barem của từng bồn: nút “Barem” ở trang chi tiết bồn.</p>
+              <p>Quy đổi ngược (thể tích → chiều cao): giải bằng phương pháp chia đôi (bisection) vì V(h) tăng đơn điệu, sai số dưới 0,001 mm.</p>
             </section>
 
             <section class="card" id="g-measure">
@@ -88,13 +83,13 @@
                 <li><code>Khối lượng trong bồn (tấn) = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</code> — trong Excel: <code>=B3*B7-(3.14*B5*B5*(B6/100)*B7)</code>.</li>
                 <li>V: thể tích bồn (m³) · r = đường kính ÷ 2 (m) · h: chiều cao phần đo được (cm), đo từ miệng bồn xuống bề mặt trong bồn (phần trống) · Tỉ trọng: g/cm³ (= tấn/m³ = kg/L). Dùng đúng 3,14 như bảng Excel. Bảng này nằm ngay trong phiếu <strong>Đo mức</strong>.</li>
                 <li>Ví dụ: V 6,65 m³, đường kính 1,9 m (r 0,95 m), h 0,5 cm, tỉ trọng 1,3 → 6,65 × 1,3 − 3,14 × 0,95 × 0,95 × 0,005 × 1,3 = <strong>8,63 tấn</strong> (8.626,6 kg).</li>
-                <li>V và đường kính lấy theo cấu hình bồn; sửa trong bảng thì hệ thống hỏi lưu luôn vào cấu hình bồn (giữ kiểu đáy, tính lại chiều cao thân để dung tích đúng bằng V). Tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít của bồn (chưa đo lần nào thì tạm tính 1).</li>
-                <li>Mã gồm 2 bồn (117, 125): đo riêng từng bồn — ô Bồn có “117 — 6m3” và “117 — 20m3”. Thể tích điền sẵn theo loại bồn, đường kính của mỗi bồn chỉ phải nhập ở lần đo đầu.</li>
+                <li>V và đường kính lấy theo bồn đã khai báo; sửa trong bảng thì hệ thống hỏi lưu luôn vào bồn (giữ kiểu đáy, tính lại chiều cao thân để dung tích đúng bằng V). Tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít của bồn (chưa đo lần nào thì tạm tính 1).</li>
+                <li>Mã gồm nhiều bồn (VD 117, 125): đo riêng từng bồn — ô Bồn có “117 — 6m3” và “117 — 20m3”. Thể tích điền sẵn theo loại bồn, đường kính của mỗi bồn chỉ phải nhập ở lần đo đầu.</li>
               </ul>
-              <h3>Các cách nhập khác (bồn nằm ngang, hộp, barem)</h3>
+              <h3>Các cách nhập khác (bồn nằm ngang, bồn hộp)</h3>
               <ul>
                 <li><strong>Chiều cao</strong> h (thước nhúng, đầu đo mức) → V = V(h) → <strong>khối lượng = V × tỉ trọng</strong>.</li>
-                <li><strong>Khoảng trống</strong> (đo từ điểm tham chiếu trên miệng bồn xuống mặt chất lỏng): h = chiều cao tham chiếu − khoảng trống. Chiều cao tham chiếu khai báo trong cấu hình bồn (mặc định = chiều cao bồn).</li>
+                <li><strong>Khoảng trống</strong> (đo từ điểm tham chiếu trên miệng bồn xuống mặt chất lỏng): h = chiều cao tham chiếu − khoảng trống. Chiều cao tham chiếu thường bằng chiều cao bồn.</li>
                 <li><strong>Thể tích</strong> (lưu lượng kế) hoặc <strong>khối lượng</strong> (cân bồn/loadcell): hệ thống tính ngược ra chiều cao để hiển thị.</li>
                 <li>Tỉ trọng thay đổi theo nhiệt độ: dùng tỉ trọng ở nhiệt độ làm việc; khi cần độ chính xác cao nên cân hoặc hiệu chỉnh theo nhiệt độ.</li>
               </ul>
@@ -112,7 +107,7 @@
               <ul>
                 <li><strong>Khối lượng tồn</strong>: tồn sổ sách — lần đo gần nhất, cộng các lần nạp, trừ các lần xuất, cộng/trừ điều chỉnh.</li>
                 <li><strong>Tỉ trọng</strong>: tỉ trọng nhập ở lần đo mức gần nhất của bồn (chưa đo thì tạm tính 1). Tỉ trọng 1,2 g/cm³ = 1,2 kg/L.</li>
-                <li><strong>Dung tích bồn</strong>: thể tích khi bồn đầy, tính từ kích thước bên trong trong cấu hình bồn (công thức ở phần “Cách tính thể tích bồn”), hoặc dòng cuối của barem. Mã gồm 2 bồn: mỗi bồn một dung tích riêng.</li>
+                <li><strong>Dung tích bồn</strong>: thể tích khi bồn đầy, tính từ kích thước bên trong của bồn (công thức ở phần “Cách tính thể tích bồn”). Mã gồm nhiều bồn: mỗi bồn một dung tích riêng.</li>
               </ul>
               <h3>Cùng công thức ở các chỗ khác</h3>
               <ul class="formula-list">
@@ -122,7 +117,7 @@
                 <li><strong>Còn nạp được</strong> (ullage, tới mức an toàn) = dung tích × mức nạp tối đa (%) − thể tích hiện tại. Không nạp tới 100% để chừa khoảng giãn nở nhiệt.</li>
                 <li>“Gần hết” (khi bật cảnh báo: còn từ 5% trở xuống) và “Vượt mức nạp” (trên mức nạp tối đa 95%) so trên % này.</li>
               </ul>
-              <p class="muted small">% chỉ đúng khi kích thước bồn khai báo đúng với bồn thật. Kiểm tra ở Bồn chứa → Sửa cấu hình, hoặc khi đo bằng bảng thì sửa thể tích (V) và đường kính rồi để dấu tick lưu vào cấu hình bồn.</p>
+              <p class="muted small">% chỉ đúng khi kích thước bồn khai báo đúng với bồn thật. Kiểm tra ở nút Sửa của bồn, hoặc khi đo bằng bảng thì sửa thể tích (V) và đường kính rồi để dấu tick lưu vào bồn.</p>
             </section>
 
             <section class="card" id="g-ledger">
@@ -143,7 +138,7 @@
 
             <section class="card" id="g-alert">
               <h2>6. Đặt ngưỡng cảnh báo</h2>
-              <p>Mỗi bồn có nút gạt cảnh báo ở cột <strong>Cảnh báo</strong> của bảng <em>Bồn chứa</em> (gạt bật → hộp thoại đặt ngưỡng; gạt tắt → tắt ngay; bấm số ngưỡng dưới nút gạt để sửa), trong phiếu <em>Đo mức</em> và trong Sửa cấu hình bồn. Ngưỡng lưu theo bồn trên máy chủ, mọi máy cùng thấy.</p>
+              <p>Mỗi bồn có nút gạt cảnh báo ở cột <strong>Cảnh báo</strong> của bảng <em>Bồn chứa</em> (gạt bật → hộp thoại đặt ngưỡng; gạt tắt → tắt ngay; bấm số ngưỡng dưới nút gạt để sửa), trong phiếu <em>Đo mức</em> và ở nút <em>Sửa</em> của bồn. Ngưỡng lưu theo bồn trên máy chủ, mọi máy cùng thấy.</p>
               <ul>
                 <li><strong>Gạt bật</strong>: nhập “Báo khi tồn trong bồn còn dưới …” theo <strong>kg</strong> (để trống nếu không cần) — ngay dưới ô tự hiện số kg đó bằng bao nhiêu % thể tích bồn, VD <em>500 kg → bằng 29% thể tích bồn 101</em>. Ngoài ra bồn còn từ <strong>5%</strong> thể tích trở xuống thì luôn báo “Gần hết”.</li>
                 <li><strong>Gạt tắt</strong>: không báo “Dưới ngưỡng” và “Gần hết”; vẫn báo “Hết” và “Vượt mức nạp”.</li>
@@ -169,9 +164,9 @@
               <p class="muted small">Màu sắc luôn đi kèm biểu tượng và chữ để người mù màu vẫn phân biệt được.</p>
               <h3>Bật / tắt dùng bồn</h3>
               <ul>
-                <li>Mỗi bồn (bồn, tote, phuy) có một nút gạt: <span class="use-key is-on">${icon('tick')}</span> xanh = đang dùng, <span class="use-key">${icon('cross')}</span> đỏ = không dùng. Nút nằm ở cột <strong>Trạng thái</strong> của bảng <em>Bồn chứa</em>, trên thẻ bồn ở <em>Màn hình giám sát</em>, ở trang chi tiết và trong Sửa cấu hình bồn. Bấm là lưu ngay, mọi máy cùng thấy.</li>
+                <li>Mỗi bồn (bồn, tote, phuy) có một nút gạt: <span class="use-key is-on">${icon('tick')}</span> xanh = đang dùng, <span class="use-key">${icon('cross')}</span> đỏ = không dùng. Nút nằm ở cột <strong>Trạng thái</strong> của bảng <em>Bồn chứa</em>, trên thẻ bồn ở <em>Màn hình giám sát</em>, ở trang chi tiết và trong nút <em>Sửa</em> của bồn. Gạt là lưu ngay, mọi máy cùng thấy.</li>
                 <li>Bồn không dùng hiện mờ, có dấu ✕ đỏ; không cảnh báo, không tính “Còn nạp” và % tổng dung tích. Tồn kho, lịch sử nạp / xuất giữ nguyên, tồn vẫn cộng vào tổng.</li>
-                <li><strong>Mã gồm 2 bồn</strong> (117: 6m3 và 20m3 · 125: 20m3 và 14m3): hai bồn là hai bồn riêng, mỗi bồn một dòng / một thẻ ở mọi trang — có nút gạt, tồn kho, %, ngưỡng cảnh báo, phiếu Nạp / Xuất dùng / Đo mức / Điều chỉnh và lịch sử riêng. Bấm vào mã để xem hai bồn cạnh nhau.</li>
+                <li><strong>Mã gồm nhiều bồn</strong> (VD 117: 6m3 và 20m3 · 125: 20m3 và 14m3): mỗi bồn là một bồn riêng, một dòng / một thẻ ở mọi trang — có nút gạt, tồn kho, %, ngưỡng cảnh báo, phiếu Nạp / Xuất dùng / Đo mức / Điều chỉnh và lịch sử riêng. Bấm vào mã để xem các bồn của mã cạnh nhau.</li>
                 <li>Ghi phiếu Nạp hoặc Xuất dùng cho bồn không dùng thì phần mềm hỏi lại, tránh chọn nhầm bồn.</li>
               </ul>
             </section>
@@ -179,10 +174,10 @@
             <section class="card" id="g-views">
               <h2>8. Tổng quan, giám sát & bộ lọc</h2>
               <ul>
-                <li><strong>Tổng quan</strong>: chọn kỳ (7 ngày … 3 năm qua, toàn bộ, hoặc bấm lịch “Từ ngày” – “Đến ngày”) → khối <em>Tổng tồn kho trong kỳ</em> đọc như một phép tính: <code>Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ</code> (bấm ô Nạp / Xuất / Đo mức để xem chi tiết; dòng dưới cho biết cộng bao nhiêu bồn — bồn chưa có số liệu chưa tính), rồi bảng mọi bồn (mã gồm 2 bồn: mỗi bồn một dòng): tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ, mức %. Dòng tổng của bảng ra đúng các số của phép tính.</li>
-                <li><strong>Màn hình giám sát</strong>: mở ra là <em>Giám sát tổng</em> (mọi bồn). Ô “Nhóm giám sát” lọc <em>Kiểm soát chất lỏng</em> (mọi bồn trừ 214, 215), <em>Kiểm soát chất rắn</em> (214, 215) hoặc <em>Kiểm soát pasti</em> (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA); ô “Loại” lọc <em>Lỏng</em>, <em>Bột</em>, <em>Tote</em>, <em>Phuy</em>. Đổi nhóm hoặc loại của một bồn: Sửa cấu hình → Nhóm giám sát / Loại (chưa chọn loại thì tự theo hình bồn: tote, phuy; bồn chất rắn là bột; còn lại là lỏng).</li>
+                <li><strong>Tổng quan</strong>: chọn kỳ (7 ngày … 3 năm qua, toàn bộ, hoặc bấm lịch “Từ ngày” – “Đến ngày”) → khối <em>Tổng tồn kho trong kỳ</em> đọc như một phép tính: <code>Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ</code> (bấm ô Nạp / Xuất / Đo mức để xem chi tiết; dòng dưới cho biết cộng bao nhiêu bồn — bồn chưa có số liệu chưa tính), rồi bảng mọi bồn (mã gồm nhiều bồn: mỗi bồn một dòng): tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức, tồn cuối kỳ, mức %. Dòng tổng của bảng ra đúng các số của phép tính.</li>
+                <li><strong>Màn hình giám sát</strong>: mở ra là <em>Giám sát tổng</em> (mọi bồn). Ô “Nhóm giám sát” lọc <em>Kiểm soát chất lỏng</em> (mọi bồn trừ 214, 215), <em>Kiểm soát chất rắn</em> (214, 215) hoặc <em>Kiểm soát pasti</em> (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA); ô “Loại” lọc <em>Lỏng</em>, <em>Bột</em>, <em>Tote</em>, <em>Phuy</em>. Đổi nhóm hoặc loại của một bồn: mở bồn → Sửa → Nhóm giám sát / Loại (chưa chọn loại thì tự theo hình bồn: tote, phuy; bồn chất rắn là bột; còn lại là lỏng).</li>
                 <li><strong>Bồn chứa</strong>: bấm nút ▾ ở đầu mỗi cột để sắp xếp hoặc lọc như Excel (chọn bồn, chọn trạng thái, lọc mức/tồn theo khoảng số, lọc ngày nạp); bấm chip phía trên bảng để bỏ lọc.</li>
-                <li><strong>Tiêu thụ theo ngày</strong>, <strong>Lịch sử nạp</strong>: bấm nút của một bồn (101, 102, …; mã 2 bồn có nút cho từng bồn), rồi chọn ngày trên lịch — trang chỉ hiện bồn đó: đã dùng bao nhiêu mỗi ngày, hoặc các lần nạp, và tổng trong khoảng đã chọn.</li>
+                <li><strong>Tiêu thụ theo ngày</strong>, <strong>Lịch sử nạp</strong>: bấm nút của một bồn (101, 102, …; mã nhiều bồn có nút cho từng bồn), rồi chọn ngày trên lịch — trang chỉ hiện bồn đó: đã dùng bao nhiêu mỗi ngày, hoặc các lần nạp, và tổng trong khoảng đã chọn.</li>
                 <li><strong>Nhật ký</strong>: lọc theo bồn, loại giao dịch và ngày trên lịch. Ở các bảng, bấm tên cột để sắp xếp tăng dần (cũ → mới, A → Z, nhỏ → lớn), bấm lần nữa để giảm dần.</li>
               </ul>
             </section>
@@ -192,10 +187,14 @@
               <p>Trang chi tiết bồn ước tính lượng còn lại của từng lần nạp theo <strong>nhập trước – xuất trước (FIFO)</strong>. Lưu ý: chất lỏng trong bồn bị trộn lẫn nên FIFO chỉ là quy ước để truy xuất; khi có sự cố chất lượng nên coi mọi mẻ sản xuất trong khoảng thời gian lần nạp đó còn trong bồn đều có thể liên quan.</p>
             </section>
 
-            <section class="card" id="g-barem">
-              <h2>10. Barem & kiểm định bồn</h2>
-              <p>Barem (bảng dung tích, <em>strapping/calibration table</em>) cho biết thể tích tương ứng với từng chiều cao. Bồn thực tế có thể méo, nghiêng hoặc có ống/cánh khuấy bên trong nên barem do đơn vị kiểm định lập là chính xác nhất. Tiêu chuẩn quốc tế: API MPMS Chương 2, ISO 7507; tại Việt Nam có quy trình ĐLVN 130:2004 (bể trụ đứng) và ĐLVN 29-1:2004 (bể trụ nằm ngang).</p>
-              <p>Hệ thống tính thể tích theo kích thước bồn trụ đứng (thể tích V và đường kính, như bảng đo mức của xưởng); nút “Barem” ở trang chi tiết bồn xuất bảng chiều cao → thể tích, khối lượng để tham khảo hoặc đối chiếu với barem kiểm định. Bồn đã cấu hình theo barem hoặc hình dạng khác từ trước vẫn tính theo cấu hình đó.</p>
+            <section class="card" id="g-tank">
+              <h2>10. Thêm, sửa, xóa bồn</h2>
+              <ul>
+                <li><strong>Mã bồn mới</strong>: trang <em>Bồn chứa</em> → <strong>Thêm bồn</strong> → gõ mã, bấm hình bồn (hoặc gõ số m³).</li>
+                <li><strong>Mã đang có thêm một bồn, tote hoặc phuy nữa</strong> (VD bồn 101): mở bồn 101 → <strong>Thêm bồn</strong>. Bồn mới là một bồn riêng của mã 101: một dòng riêng ở mọi trang; nạp, xuất, đo mức, cảnh báo riêng. Số liệu của bồn đang có giữ nguyên. Một mã có bao nhiêu bồn cũng được.</li>
+                <li><strong>Đổi cỡ bồn</strong> (VD 7m3 thành 10m3): mở bồn → <strong>Sửa</strong> → gõ 10 vào ô thể tích, hoặc bấm hình khác → <strong>Lưu</strong>. Tồn kho (kg) và các phiếu đã ghi giữ nguyên, % tính lại theo cỡ mới.</li>
+                <li><strong>Xóa bồn</strong>: mở bồn → <strong>Xóa</strong>. Phần mềm hỏi lại, rồi xóa bồn đó cùng các phiếu của nó; các bồn khác của mã giữ nguyên. Bồn chỉ tạm không dùng thì gạt tắt (mục 7), đừng xóa.</li>
+              </ul>
             </section>
 
             <section class="card" id="g-data">
