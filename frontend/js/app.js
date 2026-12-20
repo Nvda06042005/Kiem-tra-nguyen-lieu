@@ -377,7 +377,7 @@
   /* ---------------- Phần chung: tên nhà máy, số bồn cần chú ý, người dùng, trạng thái kết nối ---------------- */
   function connBanner(cs) {
     if (cs.phase !== 'online' || cs.live !== 'down' || !downTimer || downTimer.at > Date.now() - 6000) return '';
-    return html`<div class="banner tone-warning" role="status">${icon('cloudOff')}<div><strong>Mất kênh cập nhật tức thì</strong> — thay đổi từ máy khác có thể chưa hiện. Đang tự kết nối lại…</div><button type="button" class="btn btn-sm" data-action="sync-refresh">${icon('refresh')}Tải lại số liệu</button></div>`;
+    return html`<div class="banner tone-warning" role="status">${icon('cloudOff')}<div><strong>Kênh cập nhật tức thì bị gián đoạn.</strong> Trang đang tự kết nối lại và kiểm tra số liệu mới.</div><button type="button" class="btn btn-sm" data-action="sync-refresh">${icon('refresh')}Tải lại số liệu</button></div>`;
   }
 
   function refreshSync() {

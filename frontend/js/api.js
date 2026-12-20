@@ -68,6 +68,7 @@
   const STARTUP_PAUSE = 2_500;
   const READY_FOR = 60_000;
   const KEEP_AWAKE_INTERVAL = 10 * 60_000;
+  const SYNC_CHECK_INTERVAL = 15_000;
 
   function statusMessage(status) {
     if (status === 401) return 'Phiên đăng nhập đã hết hạn — đăng nhập lại.';
@@ -302,6 +303,23 @@
     let timer = null;
     let watchdog = null;
     let failures = 0;
+    let checkingVersion = false;
+
+    // Nếu kênh sự kiện bị chặn, chỉ tải dữ liệu khi máy chủ có phiên bản mới.
+    async function checkVersion() {
+      if (stopped || checkingVersion || document.hidden || navigator.onLine === false ||
+          state.phase !== 'online' || state.live === 'live') return;
+      checkingVersion = true;
+      try {
+        const latest = await request('GET', '/api/data/version', undefined, { timeout: 8000 });
+        if (!stopped && Number.isSafeInteger(latest?.version) && latest.version !== currentVersion()) await onResync();
+      } catch {
+        /* API chưa phản hồi: thử lại ở lượt kế tiếp. */
+      } finally {
+        checkingVersion = false;
+      }
+    }
+    const checkTimer = setInterval(checkVersion, SYNC_CHECK_INTERVAL);
 
     const kick = () => {
       clearTimeout(watchdog);
@@ -394,6 +412,7 @@
     return () => {
       stopped = true;
       if (resumeEvents === resume) resumeEvents = null;
+      clearInterval(checkTimer);
       clearTimeout(timer);
       clearTimeout(watchdog);
       if (ctrl) ctrl.abort();

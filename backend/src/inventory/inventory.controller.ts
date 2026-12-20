@@ -14,6 +14,12 @@ export class InventoryController {
     return this.inventory.snapshot();
   }
 
+  /** Đối chiếu số thứ tự dữ liệu khi kênh cập nhật tức thì tạm gián đoạn. */
+  @Get('version')
+  async version() {
+    return { version: await this.inventory.currentVersion() };
+  }
+
   /** Ghi một kế hoạch thay đổi { materials|tanks|tx: { insert, update, delete }, settings } trong một giao dịch */
   @Post('apply')
   @HttpCode(200)

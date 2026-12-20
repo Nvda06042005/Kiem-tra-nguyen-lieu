@@ -136,7 +136,7 @@
   }
 
   function resync(ws) {
-    queueWrite(() => (ws === session ? reload(ws, { type: 'remote', full: true }) : false))
+    return queueWrite(() => (ws === session ? reload(ws, { type: 'remote', full: true }) : false))
       .catch((e) => console.warn('Không tải lại được dữ liệu:', e));
   }
 

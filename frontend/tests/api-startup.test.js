@@ -18,7 +18,8 @@ function browser(handle, savedToken) {
   const intervals = new Map();
   const context = vm.createContext({
     AbortController, Date, setTimeout, clearTimeout, console,
-    setInterval: (fn, ms) => intervals.set(ms, fn),
+    setInterval: (fn, ms) => { intervals.set(ms, fn); return ms; },
+    clearInterval: (id) => intervals.delete(id),
     navigator: { onLine: true },
     document: { hidden: false, addEventListener: (event, fn) => documentEvents.set(event, fn) },
     addEventListener: (event, fn) => windowEvents.set(event, fn),
@@ -130,4 +131,40 @@ test('Tab đang hiển thị giữ Render thức trong giờ Việt Nam đã ch�
   t.mock.timers.tick(20 * 60 * 60_000);
   heartbeat(); // 00:00 ngày hôm sau
   assert.deepEqual(calls, ['GET /api/auth/me', 'GET /api/health']);
+});
+
+test('Kênh sự kiện ngắt thì kiểm tra phiên bản và chỉ tải bù khi có dữ liệu mới', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  let serverVersion = 4;
+  let displayedVersion = serverVersion;
+  let reloads = 0;
+  const { api, calls, intervals, page } = browser((route) => {
+    if (route === '/api/auth/me') return json(200, { user: { username: 'operator' } });
+    if (route === '/api/data/version') return json(200, { version: serverVersion });
+    return response(503, 'Unavailable');
+  }, 'saved');
+  await api.init();
+  const stop = api.adapter.watch(() => {}, async () => {
+    reloads++;
+    displayedVersion = serverVersion;
+  }, () => displayedVersion);
+  try {
+    await flush();
+    const check = intervals.get(15_000);
+    await check();
+    assert.equal(reloads, 0);
+    serverVersion++;
+    page.hidden = true;
+    await check();
+    assert.equal(calls.filter((call) => call === 'GET /api/data/version').length, 1);
+    page.hidden = false;
+    await check();
+    assert.equal(reloads, 1);
+    assert.equal(displayedVersion, serverVersion);
+    await check();
+    assert.equal(reloads, 1);
+  } finally {
+    stop();
+  }
+  assert.equal(intervals.has(15_000), false);
 });

@@ -42,12 +42,14 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 2. **Tải số liệu**: `GET /api/data` trả toàn bộ bồn, giao dịch, nguyên liệu (dữ liệu cũ) và thông số dùng chung, kèm `version`
    (số thứ tự của lần thay đổi gần nhất trong nhật ký).
 3. **Theo dõi**: trang mở kênh `GET /api/events` (Server-Sent Events). Mỗi lần có máy ghi dữ liệu, máy chủ gửi sự kiện
-   `change` kèm các dòng vừa đổi → mọi máy đang mở cập nhật ngay, không cần tải lại.
+   `change` kèm các dòng vừa đổi → mọi máy đang mở cập nhật ngay, không cần tải lại. Khi kênh gián đoạn, tab đang hiển thị
+   kiểm tra `GET /api/data/version` mỗi 15 giây và tự tải bù nếu số liệu đã đổi.
 4. **Ghi**: trang tính sẵn thay đổi (thêm/sửa/xóa) rồi gửi `POST /api/data/apply`. Máy chủ ghi tất cả trong **một transaction**
    (lỗi một dòng thì không ghi dòng nào), ghi rõ người thực hiện, trả lại các dòng đã lưu. Cả transaction gửi tới cơ sở dữ
    liệu trong một lượt (xem mục Tốc độ).
 5. **Sửa ngoài API** (SQL Editor, quay dữ liệu về thời điểm trước): máy chủ kiểm tra nhật ký mỗi ~15 giây; thấy thay đổi
-   thì báo các máy tải lại toàn bộ (`resync`).
+   thì báo các máy tải lại toàn bộ (`resync`). Nếu API lưu trong lúc đã có thay đổi ngoài API chưa báo, máy chủ gửi
+   `resync` ngay sau lần lưu để các máy nhận đủ cả hai thay đổi.
 
 Hai máy cùng sửa: các thay đổi được áp theo thứ tự máy chủ nhận; một giao dịch đã lưu thì gửi lại lần nữa bị từ chối (409)
 và trang tự tải lại số liệu mới nhất.

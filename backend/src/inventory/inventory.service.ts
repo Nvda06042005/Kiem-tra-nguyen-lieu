@@ -140,10 +140,10 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
   async apply(user: UserRow, body: unknown): Promise<Change> {
     const plan = this.parse(user, body);
     return this.serial(async () => {
-      const change = await this.write(plan, user);
+      const { change, external } = await this.write(plan, user);
       this.knownVersion = Math.max(this.knownVersion, change.version);
       const size = KINDS.reduce((n, k) => n + change.rows[k].length + change.deleted[k].length, 0);
-      if (size > MAX_EVENT_ROWS) this.events.broadcast('resync', { version: change.version, by: change.by });
+      if (external || size > MAX_EVENT_ROWS) this.events.broadcast('resync', { version: change.version, by: change.by });
       else if (size || change.settings) this.events.broadcast('change', change);
       return change;
     });
@@ -153,7 +153,7 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
    * Thứ tự an toàn với khóa ngoại và mã không trùng: xóa trước (giao dịch → bồn → nguyên liệu), rồi thêm/sửa (nguyên liệu → bồn →
    * giao dịch). Tất cả trong một giao dịch; lần lưu thường ngày đi MỘT lượt tới cơ sở dữ liệu (xem DatabaseService.batch).
    */
-  private async write(plan: Plan, user: UserRow): Promise<Change> {
+  private async write(plan: Plan, user: UserRow): Promise<{ change: Change; external: boolean }> {
     const rows: Record<Kind, Row[]> = { materials: [], tanks: [], tx: [] };
     const deleted: Record<Kind, string[]> = { materials: [], tanks: [], tx: [] };
     const steps: Array<{ statement: Statement; take?: (result: Row[]) => void }> = [];
@@ -199,8 +199,15 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
     const settingsAt = plan.settings
       ? step({ sql: (v) => `INSERT INTO public.kovanano_settings (id, data) VALUES (1, ${v}) ON CONFLICT (id) DO UPDATE SET data = excluded.data RETURNING data`, value: plan.settings })
       : -1;
-    // số thứ tự mới: nhật ký do trigger ghi trong chính giao dịch này
-    const versionAt = step(VERSION_SQL);
+    // Nếu sửa ngoài API trước lượt kiểm tra định kỳ, phải báo tải lại cùng lần ghi này.
+    // xmin là mã giao dịch đã thêm dòng nhật ký. Bỏ các dòng do giao dịch hiện tại ghi.
+    const versionAt = step({
+      sql: (known) => `SELECT (${VERSION_SQL}) AS v, EXISTS (
+        SELECT 1 FROM public.kovanano_audit WHERE id > (${known})::bigint
+        AND xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+      ) AS external`,
+      value: this.knownVersion,
+    });
 
     const results = await this.db.batch(
       steps.map((s) => s.statement),
@@ -208,8 +215,9 @@ export class InventoryService implements OnApplicationBootstrap, OnModuleDestroy
     );
     steps.forEach((s, i) => s.take?.(results[i]));
     const settings = settingsAt >= 0 ? (results[settingsAt][0].data as Record<string, unknown>) : undefined;
-    const version = results[versionAt][0].v as number;
-    return { version, by: { id: user.id, name: user.full_name || user.username }, rows, deleted, ...(settings ? { settings } : {}) };
+    const { v, external } = results[versionAt][0];
+    const change = { version: v as number, by: { id: user.id, name: user.full_name || user.username }, rows, deleted, ...(settings ? { settings } : {}) };
+    return { change, external: external as boolean };
   }
 
   /** Thay đổi làm ngoài API (SQL Editor, quay dữ liệu về thời điểm trước): báo các máy đang mở tải lại toàn bộ */

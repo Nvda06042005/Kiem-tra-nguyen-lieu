@@ -1,4 +1,5 @@
 import { adminToken, call, describeDb, makeUser, openEvents, plan, rows, sql, startApp, Started } from './harness';
+import { InventoryService } from '../src/inventory/inventory.service';
 
 describeDb('kênh cập nhật tức thì (Server-Sent Events)', () => {
   let s: Started;
@@ -12,6 +13,7 @@ describeDb('kênh cập nhật tức thì (Server-Sent Events)', () => {
   it('cần đăng nhập', async () => {
     const r = await fetch(`${s.base}/api/events`);
     expect(r.status).toBe(401);
+    expect((await fetch(`${s.base}/api/data/version`)).status).toBe(401);
   });
 
   it('máy khác nhận ngay các dòng vừa ghi, kể cả giao dịch bị xóa theo bồn', async () => {
@@ -44,6 +46,27 @@ describeDb('kênh cập nhật tức thì (Server-Sent Events)', () => {
     const ext = await watcher.waitFor((e) => e.event === 'resync' && e.data.version > r.body.version, 6000);
     expect(ext.data.version).toBeGreaterThan(r.body.version);
     watcher.close();
+  });
+
+  it('ghi qua API sau khi sửa SQL vẫn báo các máy tải bù cả hai thay đổi', async () => {
+    const inventory = s.moduleRef.get(InventoryService);
+    inventory.onModuleDestroy(); // Kiểm tra tình huống giữa hai lượt dò thay đổi ngoài API.
+    const watcher = await openEvents(s.base, admin);
+    try {
+      await watcher.waitFor((e) => e.event === 'hello');
+      await sql(s.url, "update kovanano_tanks set name = 'Bồn sửa trong SQL' where id = 't104'");
+      const write = await call(s.base, 'POST', '/api/data/apply', plan({ tx: { insert: [rows.tx('mixed1', 't105')] } }), admin);
+      expect(write.status).toBe(200);
+      await watcher.waitFor((e) => e.event === 'resync' && e.data.version === write.body.version);
+      const check = await call(s.base, 'GET', '/api/data/version', undefined, admin);
+      expect(check.body).toEqual({ version: write.body.version });
+      const snapshot = await call(s.base, 'GET', '/api/data', undefined, admin);
+      expect(snapshot.body.tanks).toEqual(expect.arrayContaining([expect.objectContaining({ id: 't104', name: 'Bồn sửa trong SQL' })]));
+      expect(snapshot.body.tx).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'mixed1' })]));
+    } finally {
+      watcher.close();
+      inventory.onApplicationBootstrap();
+    }
   });
 
   it('khóa tài khoản thì kênh của tài khoản đó bị ngắt kèm lý do', async () => {

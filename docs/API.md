@@ -57,6 +57,7 @@ Không tự hạ quyền, tự khóa hay tự xóa tài khoản đang dùng; lu�
 | Lệnh | Quyền | Trả về |
 |---|---|---|
 | `GET /api/data` | mọi vai trò | `{ version, settings, materials: [...], tanks: [...], tx: [...] }` |
+| `GET /api/data/version` | mọi vai trò | `{ version }` để trang đối chiếu khi kênh cập nhật tức thì bị gián đoạn |
 | `POST /api/data/apply` | quản trị viên, vận hành | `{ version, by: { id, name }, rows, deleted, settings }` |
 
 Dòng dữ liệu dùng tên cột của cơ sở dữ liệu (`snake_case`); danh sách cột được ghi nằm ở `backend/src/inventory/tables.ts`.
