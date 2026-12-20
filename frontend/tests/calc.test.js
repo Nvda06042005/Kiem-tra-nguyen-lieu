@@ -2,6 +2,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const C = require('../js/calc.js');
 
 const PI = Math.PI;
@@ -17,8 +19,9 @@ test('loại bồn: chỉ giữ mã hợp lệ; tên hiển thị; cỡ tự nh�
   assert.deepEqual(C.tankModels(null), []);
   assert.equal(C.tankModelText({ models: ['6m3', '20m3'] }), '6m3 + 20m3');
   // tên như mã trong cơ sở dữ liệu; thể tích danh định để tự điền thể tích bồn
-  assert.deepEqual(Object.keys(C.TANK_MODELS), ['2m3', '6m3', '7m3', '14m3', '20m3', 'tote', 'phuy']);
-  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.m3), [2, 6, 7, 14, 20, 1, 0.2]);
+  assert.deepEqual(Object.keys(C.TANK_MODELS), ['2m3', '6m3', '7m3', '14m3', '20m3', '35m3', '50m3', '75m3', 'tote', 'phuy']);
+  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.m3), [2, 6, 7, 14, 20, 35, 50, 75, 1, 0.2]);
+  for (const m of Object.values(C.TANK_MODELS)) assert.ok(fs.existsSync(path.join(__dirname, '../assets/tanks', m.img)), m.img);
   assert.equal(C.tankModelText({ models: ['tote'] }), 'Tote');
   assert.equal(C.tankModelText({ models: ['phuy'] }), 'Phuy');
   assert.equal(C.tankModelText({}), '');
@@ -33,11 +36,25 @@ test('sửa thể tích bồn: số tròn khác cỡ là đổi cỡ (7m3 → 10
   const cases = [
     ['7m3', 10, '10m3'], ['7m3', 14, '14m3'], ['7m3', 6, '6m3'], ['10m3', 12, '12m3'], ['10m3', 7, '7m3'], // trùng cỡ có sẵn thì về loại có sẵn
     ['6m3', 6.65, '6m3'], ['2m3', 2.1, '2m3'], ['2m3', 1.696, '1.7m3'], ['2m3', 2.5, '2.5m3'], ['10m3', 10.4, '10m3'], ['20m3', 18.3, '20m3'],
+    ['50m3', 48.5, '50m3'], ['50m3', 75, '75m3'], ['20m3', 35, '35m3'], ['50m3', 40, '40m3'],
     ['6m3', 6, '6m3'], ['2.5m3', 2.5, '2.5m3'], ['2.5m3', 2.4, '2.5m3'], ['2.5m3', 3, '3m3'],
     ['tote', 1.2, 'tote'], ['tote', 2, 'tote'], ['phuy', 0.22, 'phuy'],
     ['', 10, '10m3'], ['', 6, '6m3'], ['abc', 2.5, '2.5m3'], ['', 0, ''], ['', NaN, ''], ['7m3', NaN, '7m3'], ['7m3', 0, '7m3'],
   ];
   for (const [key, V, want] of cases) assert.equal(C.modelForVolume(key, V), want, `${key || '(chưa chọn)'} → ${V} m³`);
+});
+
+test('cỡ hình bồn theo thể tích: bồn to hơn vẽ to hơn thấy rõ, cỡ tự gõ nằm giữa hai cỡ có sẵn', () => {
+  const sizes = Object.values(C.TANK_MODELS).map((m) => m.m3).sort((a, b) => a - b);
+  for (let i = 1; i < sizes.length; i++) {
+    assert.ok(C.pictureRatio(sizes[i]) >= C.pictureRatio(sizes[i - 1]) + 0.039, `${sizes[i]} m³ phải cao hơn ${sizes[i - 1]} m³`);
+  }
+  assert.ok(C.pictureRatio(7) / C.pictureRatio(6) > 1.1 && C.pictureRatio(6) / C.pictureRatio(2) > 1.25);
+  for (const [a, v, b] of [[1, 1.696, 2], [7, 10, 14], [20, 25, 35], [50, 60, 75]]) {
+    assert.ok(C.pictureRatio(a) < C.pictureRatio(v) && C.pictureRatio(v) < C.pictureRatio(b), `${v} m³`);
+  }
+  assert.deepEqual([75, 120, 9999].map(C.pictureRatio), [1, 1, 1]);
+  for (const v of [0, -1, 0.05, NaN, null, undefined]) assert.equal(C.pictureRatio(v), C.pictureRatio(0.2));
 });
 
 test('diện tích viên phân: rỗng, nửa, đầy', () => {
@@ -612,10 +629,12 @@ test('đường kính chưa biết: vẫn có dung tích, chưa có chiều cao;
   assert.equal(C.resizeTank(t, 0, 0), null);
 });
 
-test('nhóm Màn hình giám sát: chất lỏng = mọi bồn trừ 214, 215; pasti 205–208, 218, 219', () => {
+test('nhóm Màn hình giám sát: chất rắn 214, 215, 501, 502, 600; pasti 205–208, 218, 219; còn lại là chất lỏng', () => {
   const t = (code, group) => ({ code, group });
-  assert.equal(C.tankGroup(t('214')), 'solid');
-  assert.equal(C.tankGroup(t('215')), 'solid');
+  for (const code of ['214', '215', '501', '502', '600']) {
+    assert.equal(C.tankGroup(t(code)), 'solid', code);
+    assert.equal(C.tankKind(t(code)), 'powder', code);
+  }
   assert.equal(C.tankGroup(t('208')), 'pasti');
   assert.equal(C.tankGroup(t('101')), 'liquid');
   assert.equal(C.tankGroup(t('FM112')), 'liquid');

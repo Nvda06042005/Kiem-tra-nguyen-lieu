@@ -702,6 +702,30 @@ test('thêm / sửa / xóa từng bồn trong một mã: mỗi việc một lầ
   await assert.rejects(store.addTank('t103', made(6)), /Không tìm thấy mã bồn/);
 });
 
+test('bồn chưa có đường kính (VD bồn 600 mới thêm): nhập ở phiếu Đo mức hoặc nút Sửa là có; xóa trống thì lại chưa có', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const C = require('../js/calc.js');
+  const tank = () => store.tanks().find((t) => t.code === '600');
+  const state = () => [tank().D, tank().noD === true, srv.db.tanks.get(tank().id).extra.noD === true, Math.round(store.geoOf(tank()).capacityL)];
+  await store.saveTank({ ...store.TANK_DEFAULTS, ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 75000), code: '600', models: ['75m3'] });
+  assert.deepEqual(state(), [4217, true, true, 75000]);
+  // Sửa mục khác (nguyên cấu hình, hoặc chỉ vài trường) thì vẫn là chưa có đường kính
+  await store.saveTank({ ...tank(), alert: { on: true, kg: 500, unit: 'kg' } });
+  await store.saveTank({ id: tank().id, location: 'Xưởng bột' });
+  assert.deepEqual(state(), [4217, true, true, 75000]);
+  assert.equal(C.heightKnown(tank()), false);
+
+  await store.addMeasure({ type: 'measure', tankId: tank().id, ts: new Date().toISOString(), measuredKg: 20000, density: 0.6 }, C.resizeTank(tank(), 3900, 75000));
+  assert.deepEqual(state(), [3900, false, false, 75000]);
+  assert.ok(store.metrics(tank().id).heightMm > 0);
+  await store.saveTank({ ...C.resizeTank(tank(), 4000, 74000), models: ['75m3'] });
+  assert.deepEqual(state(), [4000, false, false, 74000]);
+  await store.saveTank({ ...C.resizeTank(tank(), 0, 75000), models: ['75m3'] });
+  assert.deepEqual(state(), [4217, true, true, 75000]);
+});
+
 test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {
   const srv = server();
   const { store } = device();

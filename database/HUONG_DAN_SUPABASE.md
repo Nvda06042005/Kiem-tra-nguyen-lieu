@@ -40,6 +40,8 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `008_solid_tanks_214_215.sql` | Thêm bồn 214, 215 (nhóm Kiểm soát chất rắn) với kích thước mặc định; bồn cùng mã đã có thì không thêm lại. |
 | `009_admin_display_name_cr.sql` | Đổi tên hiển thị của tài khoản quản trị dùng chung từ “Quản trị viên” thành “CR” (tài khoản đã tự đặt tên khác giữ nguyên; đổi lại ở trang `#/account` → Tên hiển thị). |
 | `010_tank_stock_per_tank.sql` | View `kovanano_tank_stock` tính lại theo **từng bồn** (mã gồm nhiều bồn như 117, 125 hoặc mã đã thêm bồn: mỗi bồn một dòng), số liệu như trên trang web; sửa chú thích của bảng sao lưu. Không đổi dòng dữ liệu nào. |
+| `011_powder_tanks_501_502_600.sql` | Bồn bột: thêm bồn 501 (35 m³), 502 (50 m³), 600 (75 m³); bồn 214, 215 thành bồn 50 m³; cả năm thuộc nhóm Kiểm soát chất rắn, loại Bột. Đường kính, thể tích đo thật đã nhập thì giữ; mã đã gồm nhiều bồn thì không đổi; không động tới giao dịch. Tự kiểm tra ở cuối: sai thì hủy cả lô. |
+| `012_volume_by_tank_type.sql` | Bồn chưa ai nhập kích thước (đang chung số tạm 1,696 m³) lấy dung tích theo loại: 2m3 = 2 m³, 6m3 = 6 m³, 7m3 = 7 m³, 14m3 = 14 m³, tote = 1 m³, phuy = 0,2 m³. Bồn đã nhập số, bồn chưa chọn loại (113, 115, 122), mã 2 bồn và bồn đang có tồn nhiều hơn cỡ bồn giữ nguyên; không động tới giao dịch. Tự kiểm tra ở cuối như 011. |
 
 ## Việc làm trong SQL Editor của Supabase
 

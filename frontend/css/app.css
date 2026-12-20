@@ -1256,17 +1256,19 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .pick-field { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .pick-field > legend { font-size: 13px; font-weight: 600; color: var(--text-2); padding: 0; margin-bottom: 6px; }
 .pick-field > .help, .tank-dims-in > .help { margin-top: 6px; }
-/* 8 ô một hàng (7 hình + Cỡ khác); màn hình hẹp 2 hàng × 4 ô (xem @media 760px) */
-.model-pick { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+/* 11 ô một hàng (10 hình + Cỡ khác), bồn to nhỏ đứng cạnh nhau trên cùng một mặt sàn; màn hình hẹp 4 ô một hàng (@media 760px) */
+.model-pick { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 6px; }
 .mp-opt { position: relative; display: flex; min-width: 0; }
 .mp-opt input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .mp-card {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px 7px;
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px 7px;
   border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); cursor: pointer;
   transition: border-color .15s, background-color .15s, box-shadow .15s;
 }
-.mp-card img { display: block; width: 64px; max-width: 100%; height: 64px; object-fit: contain; margin-bottom: 4px; }
-.mp-name { font-weight: 700; font-size: 14px; line-height: 1.2; color: var(--text); }
+/* Cỡ ảnh tính sẵn theo thể tích bồn (charts.js picImg) */
+.mp-pic { display: flex; align-items: flex-end; justify-content: center; height: 66px; margin-bottom: 5px; }
+.mp-pic img { display: block; max-width: none; }
+.mp-name { font-weight: 700; font-size: 13.5px; line-height: 1.2; color: var(--text); white-space: nowrap; }
 .mp-m3 { font-size: 11.5px; line-height: 1.2; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mp-opt input:hover + .mp-card { border-color: var(--text-3); }
 .mp-opt input:checked + .mp-card { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--surface-2); }

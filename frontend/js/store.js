@@ -557,7 +557,8 @@
     t.alert = normAlert(t.alert);
     if (!t.alert) delete t.alert;
     if (C.tankActive(t)) delete t.active; // đang dùng thì không lưu cờ
-    if (!t.noD) delete t.noD;
+    // Chưa có đường kính (noD): theo kích thước vừa nhập; chỉ khi input không có kích thước thì mới giữ như đang lưu
+    if (!(input.D === undefined ? t : input).noD) delete t.noD;
     ['parts', 'basePart', 'oldNames'].forEach((k) => { delete t[k]; });
     return putTank(t, old);
   }

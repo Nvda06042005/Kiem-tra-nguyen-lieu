@@ -1,6 +1,6 @@
 /*
  * KovaNano — Màn hình giám sát kiểu HMI (#/monitor). Mở ra là "Giám sát tổng" (mọi bồn), rồi lọc theo:
- *   Nhóm giám sát — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), chất rắn (214, 215),
+ *   Nhóm giám sát — Kiểm soát chất lỏng (mọi bồn trừ nhóm chất rắn), chất rắn (214, 215, 501, 502, 600),
  *                   pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA);
  *   Loại          — Lỏng, Bột, Tote, Phuy (ô "Loại" trong cấu hình bồn).
  * Trạm bồn với hình bồn, số liệu và cờ trạng thái; toàn màn hình cho màn hình treo tường.

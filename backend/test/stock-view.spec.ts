@@ -80,9 +80,12 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
 
   it('cập nhật cơ sở dữ liệu đang dùng: phiếu cũ của mã 2 bồn về đúng bồn, không đổi dòng dữ liệu nào', async () => {
     url = await createDatabase('kovanano_stock_view');
-    const upTo9 = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
-    for (const m of loadMigrations(DIR).filter((x) => x.version <= 9)) writeFileSync(join(upTo9, m.name), m.sql);
-    await applyMigrations(url, upTo9);
+    const upTo = (version: number) => {
+      const dir = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+      for (const m of loadMigrations(DIR).filter((x) => x.version <= version)) writeFileSync(join(dir, m.name), m.sql);
+      return dir;
+    };
+    await applyMigrations(url, upTo(9));
     // Phiếu ghi lúc mã 117, 125 còn chung một sổ: đo riêng từng bồn trong một phiếu, ghi bồn đang dùng (use), hoặc không ghi gì
     const part = (name: string, kg: number) => ({ name, V: 6, D: 1.9, hCm: 50, kg });
     const old = [
@@ -101,13 +104,13 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     const all = () => sql(url, `select (select json_agg(t order by id) from kovanano_tanks t)::text as tanks, (select json_agg(x order by id) from kovanano_tx x)::text as tx,
       (select max(id) from kovanano_audit) as version`);
     const before = await all();
-    expect(await applyMigrations(url, DIR)).toEqual(loadMigrations(DIR).filter((x) => x.version >= 10).map((x) => x.name));
+    expect(await applyMigrations(url, upTo(10))).toEqual(['010_tank_stock_per_tank.sql']);
     expect(await all()).toEqual(before);
 
-    s = await startApp('', {}, url);
+    s = await startApp('', {}, url); // máy chủ tự chạy nốt các migration sau 010
     page = await openPage(s.base, await adminToken(s.base));
     const view = await expectSameAsPage(url, page);
-    expect(view).toHaveLength(36); // 34 mã, trong đó 117 và 125 mỗi mã 2 bồn
+    expect(view).toHaveLength(39); // 37 mã, trong đó 117 và 125 mỗi mã 2 bồn
     expect(kgOf(view, '117')).toEqual({ '117 (6m3)': 2000, '117 (20m3)': 6600 });
     expect(kgOf(view, '125')).toEqual({ '125 (20m3)': -25.5, '125 (14m3)': 4000 });
     expect(view.filter((r) => r.code === '125').map((r) => [r.in_use, Number(r.volume_m3)])).toEqual([[false, 20], [true, 14.2]]);
@@ -130,7 +133,7 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     await slip(ten, 'refill', { qtyKg: 1500 });
     let view = await expectSameAsPage(url, page);
     expect(view.filter((r) => r.code === '101').map((r) => [r.name, r.size, r.in_use, Number(r.volume_m3), Number(r.balance_kg), Number(r.fill_pct)])).toEqual([
-      ['101 (2m3)', '2m3', true, 1.696, 679.5, 32], ['101 (Tote số 1)', 'Tote', true, 1, 300, 30], ['101 (10m3)', '10m3', true, 10, 7500, 50], ['101 (Tote số 2)', 'Tote', false, 1, 0, 0],
+      ['101 (2m3)', '2m3', true, 2, 679.5, 27.2], ['101 (Tote số 1)', 'Tote', true, 1, 300, 30], ['101 (10m3)', '10m3', true, 10, 7500, 50], ['101 (Tote số 2)', 'Tote', false, 1, 0, 0],
       ['101 (Tote số 3)', 'Tote', true, 1, 0, 0],
     ]);
 

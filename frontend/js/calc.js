@@ -75,6 +75,9 @@
     '7m3': { label: '7m3', m3: 7, img: 'bon-7m3.webp' },
     '14m3': { label: '14m3', m3: 14, img: 'bon-14m3.webp' },
     '20m3': { label: '20m3', m3: 20, img: 'bon-20m3.webp' },
+    '35m3': { label: '35m3', m3: 35, img: 'bon-35m3.webp' },
+    '50m3': { label: '50m3', m3: 50, img: 'bon-50m3.webp' },
+    '75m3': { label: '75m3', m3: 75, img: 'bon-75m3.webp' },
     tote: { label: 'Tote', m3: 1, img: 'tote.webp' },
     phuy: { label: 'Phuy', m3: 0.2, img: 'phuy.webp' },
   };
@@ -110,6 +113,21 @@
     return !whole && Math.abs(V - cur.m3) <= cur.m3 * 0.15 ? key : sizeModel(V);
   }
 
+  /**
+   * Cỡ hình bồn theo thể tích: bồn to vẽ to, bồn nhỏ vẽ nhỏ — [m³, chiều cao hình so với hình bồn 75 m³]. Không theo đúng tỷ lệ
+   * thật (hình bồn 2 m³ sẽ chỉ cao bằng 1/4 hình bồn 75 m³, không đọc được mức) mà chia bậc sao cho nhìn là phân biệt được.
+   */
+  const PICTURE_STEPS = [[0.2, 0.37], [1, 0.43], [2, 0.48], [6, 0.61], [7, 0.68], [14, 0.83], [20, 0.875], [35, 0.92], [50, 0.96], [75, 1]];
+  /** Chiều cao hình của bồn m3 (m³) so với hình to nhất (0,37 … 1); cỡ giữa hai bậc (VD 10 m³) thì nội suy theo logarit thể tích. */
+  function pictureRatio(m3) {
+    const v = num(m3), last = PICTURE_STEPS.length - 1;
+    const i = PICTURE_STEPS.findIndex(([x]) => v <= x);
+    if (i === 0) return PICTURE_STEPS[0][1];
+    if (i < 0) return PICTURE_STEPS[last][1];
+    const [a, ra] = PICTURE_STEPS[i - 1], [b, rb] = PICTURE_STEPS[i];
+    return ra + ((rb - ra) * Math.log(v / a)) / Math.log(b / a);
+  }
+
   /** Các loại bồn hợp lệ ghi trong cấu hình (bỏ giá trị lạ). Một bồn có một loại; mã gồm nhiều bồn: xem tankUnits. */
   function tankModels(t) {
     return (t && Array.isArray(t.models) ? t.models : []).filter((k) => modelInfo(k));
@@ -122,7 +140,7 @@
 
   /**
    * Nhóm bồn trên Màn hình giám sát (theo danh sách của xưởng):
-   *   chất rắn: bồn 214, 215 · pasti: 205 (P3), 206 (PC), 207 (P6), 208 (P5), 218 (PD2), 219 (PA)
+   *   chất rắn: bồn 214, 215, 501, 502, 600 · pasti: 205 (P3), 206 (PC), 207 (P6), 208 (P5), 218 (PD2), 219 (PA)
    *   chất lỏng: mọi bồn trừ nhóm chất rắn (nên gồm cả các bồn pasti).
    * Bồn mới hoặc bồn muốn đổi nhóm: chọn "Nhóm giám sát" trong cấu hình bồn (lưu ở trường group, cột extra).
    */
@@ -131,7 +149,10 @@
     solid: { label: 'Kiểm soát chất rắn', short: 'Chất rắn' },
     pasti: { label: 'Kiểm soát pasti', short: 'Pasti' },
   };
-  const GROUP_OF_CODE = { 214: 'solid', 215: 'solid', 205: 'pasti', 206: 'pasti', 207: 'pasti', 208: 'pasti', 218: 'pasti', 219: 'pasti' };
+  const GROUP_OF_CODE = {
+    214: 'solid', 215: 'solid', 501: 'solid', 502: 'solid', 600: 'solid',
+    205: 'pasti', 206: 'pasti', 207: 'pasti', 208: 'pasti', 218: 'pasti', 219: 'pasti',
+  };
   /** Tên gọi của bồn pasti ở xưởng. */
   const PASTI_LABELS = { 205: 'P3', 206: 'PC', 207: 'P6', 208: 'P5', 218: 'PD2', 219: 'PA' };
   const codeKey = (t) => String((t && t.code) || '').trim().toLowerCase();
@@ -158,7 +179,7 @@
 
   /**
    * Loại của bồn (ô "Loại"): Lỏng, Bột, Tote, Phuy — để biết bồn chứa gì / là bồn gì và lọc trên Màn hình giám sát.
-   * Chưa chọn thì tự theo hình bồn và nhóm: hình tote → Tote, hình phuy → Phuy, nhóm chất rắn (214, 215) → Bột,
+   * Chưa chọn thì tự theo hình bồn và nhóm: hình tote → Tote, hình phuy → Phuy, nhóm chất rắn → Bột,
    * còn lại → Lỏng. Chọn khác mặc định thì lưu ở trường kind (cột extra).
    */
   const TANK_KINDS = {
@@ -1031,7 +1052,7 @@
 
   return {
     PI, MM3_PER_L, num, clamp,
-    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, modelInfo, sizeModel, modelForVolume, tankModels, tankModelText,
+    SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, modelInfo, sizeModel, modelForVolume, pictureRatio, tankModels, tankModelText,
     TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
     sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,

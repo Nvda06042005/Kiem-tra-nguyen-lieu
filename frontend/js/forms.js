@@ -665,9 +665,10 @@
     const pre = (shape, mm) => (t && shape0 === shape ? toM(mm) : '');
     const V0 = t && shape0 === 'vcyl' && geo0.valid ? fnum(round(geo0.capacityL / 1000, 3)) : '';
     const names = into ? store.unitsOf(into).map(sizeName) : [];
+    const PICK_H = 66; // chiều cao khung hình trong ô chọn (px, khớp .mp-pic)
     const card = (value, img, name, sub) => html`
             <label class="mp-opt"><input type="radio" name="model" value="${value}">
-              <span class="mp-card"><img src="assets/tanks/${img}" alt="" width="64" height="64" decoding="async"><span class="mp-name">${name}</span><span class="mp-m3">${sub}</span></span></label>`;
+              <span class="mp-card"><span class="mp-pic" data-pic="${value}">${img}</span><span class="mp-name">${name}</span><span class="mp-m3">${sub}</span></span></label>`;
     const body = html`
       ${into ? html`<div class="callout tone-info">${icon('info')}<div>Mã <strong>${into.code}</strong> đang có ${fmt.n(names.length, 0)} bồn: ${listText(names)}. Bồn mới là một bồn riêng trong mã này: nạp, xuất, đo mức, cảnh báo riêng.</div></div>` : html`
       <div class="form-grid three">
@@ -699,8 +700,8 @@
       <fieldset class="pick-field" aria-describedby="t-model-help">
         <legend>Hình dạng bồn</legend>
         <div class="model-pick">
-          ${Object.entries(C.TANK_MODELS).map(([k, v]) => card(k, v.img, v.label, `${fmt.n(v.m3, 1)} m³`))}
-          ${card('size', 'bon-6m3-trong.webp', html`<span data-slot="size-name">Cỡ khác</span>`, 'gõ số m³')}
+          ${Object.entries(C.TANK_MODELS).map(([k, v]) => card(k, KN.charts.picImg(k, PICK_H), v.label, `${fmt.n(v.m3, 1)} m³`))}
+          ${card('size', KN.charts.picImg('6m3', PICK_H, true), html`<span data-slot="size-name">Cỡ khác</span>`, 'gõ số m³')}
         </div>
         <div class="help" id="t-model-help">Bấm hình để chọn, thể tích tự điền theo loại. Cỡ khác (VD 10 m³): gõ thẳng số m³ vào ô Thể tích bồn bên dưới.</div>
       </fieldset>
@@ -822,6 +823,9 @@
       const at = picked === 'size' || (info ? info.custom : t) ? 'size' : key;
       form.querySelectorAll('[name="model"]').forEach((r) => { r.checked = r.value === at; });
       slot('size-name').textContent = info && info.custom ? info.label : 'Cỡ khác';
+      const sizePic = String(KN.charts.picImg(info && info.custom ? key : '6m3', PICK_H, true));
+      const picBox = form.querySelector('[data-pic="size"]');
+      if (picBox.knPic !== sizePic) { picBox.innerHTML = sizePic; picBox.knPic = sizePic; }
       if (full && !kindTouched) F.kind.value = kindDefault();
       slot('cap-code').textContent = [code, info && (into || dup || mates.length) ? info.label : ''].filter(Boolean).join(' — ');
       const D = C.parseNumber(F.vcylD.value);

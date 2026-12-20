@@ -5,7 +5,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 
 - **Mức bồn**: dung tích từng bồn, đang chứa bao nhiêu (kg, lít, mm, % dung tích), còn nạp được bao nhiêu; danh sách bồn lọc và sắp xếp theo từng cột như Excel.
 - **Tổng quan**: chọn kỳ bằng lịch (từ ngày – đến ngày, lùi được nhiều năm) → khối **Tổng tồn kho trong kỳ** viết thành phép tính như báo cáo nhập – xuất – tồn: *Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ* (các số cộng lại khớp nhau và khớp dòng tổng của bảng; ghi rõ kỳ và số bồn được cộng), rồi bảng mọi bồn trong cơ sở dữ liệu (tồn đầu kỳ, nạp, xuất, điều chỉnh, đo mức ±, tồn cuối kỳ, mức cuối kỳ). File Excel ghi cùng phép tính ở phần đầu.
-- **Màn hình giám sát**: mở ra là **Giám sát tổng** (mọi bồn), rồi lọc theo nhóm — Kiểm soát chất lỏng (mọi bồn trừ 214, 215), Kiểm soát chất rắn (214, 215), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA) — và theo **Loại**: Lỏng, Bột, Tote, Phuy. Hình đúng loại bồn của xưởng (bồn 2/6/7/14/20 m³, cỡ tự nhập như 10 m³, tote, phuy; mã gồm nhiều bồn thì mỗi bồn một thẻ) với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; toàn màn hình cho TV xưởng. Bồn chưa chọn hình thì vẽ theo hình học bồn. Lựa chọn nằm trên địa chỉ trang (VD `#/monitor?group=liquid&kind=tote`).
+- **Màn hình giám sát**: mở ra là **Giám sát tổng** (mọi bồn), rồi lọc theo nhóm — Kiểm soát chất lỏng (mọi bồn trừ nhóm chất rắn), Kiểm soát chất rắn (bồn bột 214, 215, 501, 502, 600), Kiểm soát pasti (205 P3, 206 PC, 207 P6, 208 P5, 218 PD2, 219 PA) — và theo **Loại**: Lỏng, Bột, Tote, Phuy. Hình đúng loại bồn của xưởng (bồn 2/6/7/14/20/35/50/75 m³, cỡ tự nhập như 10 m³, tote, phuy; mã gồm nhiều bồn thì mỗi bồn một thẻ), bồn to vẽ to, bồn nhỏ vẽ nhỏ theo thể tích, với mức chất lỏng trong ống thủy theo % dung tích thật, tồn kg, thể tích, nhãn trạng thái, ngưỡng cảnh báo; toàn màn hình cho TV xưởng. Bồn chưa chọn hình thì vẽ theo hình học bồn. Lựa chọn nằm trên địa chỉ trang (VD `#/monitor?group=liquid&kind=tote`).
 - **Loại bồn** (Lỏng / Bột / Tote / Phuy): hiện trên thẻ bồn và trang chi tiết bồn, đổi ở nút **Sửa** của bồn. Chưa chọn thì tự theo hình bồn (tote → Tote, phuy → Phuy) và nhóm (chất rắn → Bột), còn lại là Lỏng.
 - **Một mã gồm nhiều bồn** (VD 117: 6m3 và 20m3 · 125: 20m3 và 14m3): trang của mã có nút **Thêm bồn** (bồn, tote hoặc phuy, bao nhiêu cũng được); mỗi bồn có nút **Sửa** (VD đổi 7m3 thành 10m3) và **Xóa** (có hỏi lại, xóa cùng giao dịch của bồn đó). Mỗi bồn là một bồn riêng ở mọi trang — phiếu nạp, xuất dùng, đo mức, điều chỉnh, tồn kho, %, còn nạp, ngưỡng cảnh báo, nút gạt, biểu đồ và lịch sử của bồn nào nằm ở bồn đó; bấm vào mã thì các bồn hiện cạnh nhau.
 - **Bật / tắt dùng bồn** (mọi bồn, tote, phuy): nút gạt xanh ✓ / đỏ ✕ ở cột Trạng thái của bảng Bồn chứa, trên thẻ bồn ở Màn hình giám sát, ở trang chi tiết và form sửa bồn. Tắt thì bồn hiện **Không dùng** (hình mờ có dấu ✕ đỏ) và tạm ngưng cảnh báo; tồn kho, lịch sử giữ nguyên.
@@ -13,7 +13,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
 - **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
 - **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
-- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy), thể tích bồn tự điền theo loại (sửa được); cỡ khác thì gõ thẳng số m³ (VD 10 → **10m3**, hình bồn in đúng số đó). Chưa biết đường kính thì để trống, nhập ở phiếu Đo mức cũng được.
+- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy), thể tích bồn tự điền theo loại (sửa được); cỡ khác thì gõ thẳng số m³ (VD 10 → **10m3**, hình bồn in đúng số đó). Chưa biết đường kính thì để trống, nhập ở phiếu Đo mức cũng được.
 - **Điều chỉnh tồn**: chọn rõ *Tăng tồn* hoặc *Giảm tồn* rồi nhập lượng (kg / tấn / lít); nhật ký và Excel ghi “Điều chỉnh tăng” / “Điều chỉnh giảm”.
 - **Giờ Việt Nam**: mọi ngày giờ trên trang (đồng hồ, bảng, phiếu, Excel) theo giờ Việt Nam (UTC+7), dù máy đặt múi giờ nào.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
@@ -66,9 +66,9 @@ cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi AP
 
 Khi dùng thật:
 
-1. **Bồn chứa → bấm mã bồn → Sửa**: 34 mã bồn có sẵn (101–126, 205–208, 214, 215, 218, 219; 117 và 125 gồm 2 bồn nên bảng có 36 bồn), đã gán loại bồn theo xưởng (113,
-   115, 122, 214, 215 chưa chọn: bấm hình ở mục **Hình dạng bồn**, hoặc gõ số m³); nhập kích thước như bảng Đo mức (thể
-   tích V m³ — tự điền khi bấm hình, đường kính D m); mã nào có thêm bồn, tote, phuy thì bấm **Thêm bồn** ở trang của mã;
+1. **Bồn chứa → bấm mã bồn → Sửa**: 37 mã bồn có sẵn (101–126, 205–208, 214, 215, 218, 219, 501, 502, 600; 117 và 125 gồm 2 bồn nên bảng có 39 bồn), đã gán loại bồn theo
+   xưởng, dung tích điền sẵn theo loại (2m3 = 2 m³, 7m3 = 7 m³…; 113, 115, 122 chưa chọn loại: bấm hình ở mục **Hình dạng bồn**,
+   hoặc gõ số m³); sửa lại theo bồn thật như bảng Đo mức (thể tích V m³, đường kính D m); mã nào có thêm bồn, tote, phuy thì bấm **Thêm bồn** ở trang của mã;
    đổi **Nhóm giám sát** nếu bồn không thuộc nhóm mặc định; bật
    cảnh báo (nút gạt ở cột **Cảnh báo** của bảng Bồn chứa) nếu cần báo sớm; bồn, tote, phuy nào không dùng thì gạt tắt ở
    cột **Trạng thái**.

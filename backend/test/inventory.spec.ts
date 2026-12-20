@@ -13,10 +13,10 @@ describeDb('dữ liệu kho: đọc toàn bộ và ghi kế hoạch thay đổi'
   });
   afterAll(async () => s?.close());
 
-  it('đọc toàn bộ: 34 bồn tạo sẵn, số là số JSON, cột do máy chủ ghi', async () => {
+  it('đọc toàn bộ: 37 bồn tạo sẵn, số là số JSON, cột do máy chủ ghi', async () => {
     const r = await call(s.base, 'GET', '/api/data', undefined, viewer.token);
     expect(r.status).toBe(200);
-    expect(r.body.tanks).toHaveLength(34);
+    expect(r.body.tanks).toHaveLength(37);
     expect(r.body.materials).toEqual([]);
     expect(r.body.tx).toEqual([]);
     expect(r.body.settings).toEqual({});
