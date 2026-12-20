@@ -31,7 +31,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | File | Nội dung |
 |---|---|
 | `001_core_tables.sql` | Nguyên liệu, bồn, giao dịch, thông số dùng chung; trigger ghi người sửa / thời điểm. |
-| `002_audit_log.sql` | Nhật ký `kovanano_audit`, hàm `kovanano_rollback_to`, view `kovanano_tank_stock`. |
+| `002_audit_log.sql` | Nhật ký `kovanano_audit`, hàm `kovanano_rollback_to`, view `kovanano_tank_stock` (bản đầu, 010 thay). |
 | `003_user_accounts.sql` | Tài khoản `kovanano_users` (vai trò admin / operator / viewer). |
 | `004_api_only_access.sql` | Gỡ phần của bản cũ dùng Supabase trực tiếp (kho JSON, Supabase Auth, Realtime, quyền anon/authenticated). |
 | `005_fresh_start.sql` | Xóa dữ liệu các bản trước (còn trong nhật ký), tạo sẵn 26 bồn 101–126 (112, 124, 126 mã FM). |
@@ -39,6 +39,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `007_daily_backups.sql` | Bảng `kovanano_backups`: máy chủ tự sao lưu toàn bộ dữ liệu kho mỗi ngày (JSON nén gzip, giữ 365 bản ≈ 1 năm, tối đa 250 MB). Bật RLS, không có chính sách, không gắn trigger nhật ký (không phải dữ liệu kho). |
 | `008_solid_tanks_214_215.sql` | Thêm bồn 214, 215 (nhóm Kiểm soát chất rắn) với kích thước mặc định; bồn cùng mã đã có thì không thêm lại. |
 | `009_admin_display_name_cr.sql` | Đổi tên hiển thị của tài khoản quản trị dùng chung từ “Quản trị viên” thành “CR” (tài khoản đã tự đặt tên khác giữ nguyên; đổi lại ở trang `#/account` → Tên hiển thị). |
+| `010_tank_stock_per_tank.sql` | View `kovanano_tank_stock` tính lại theo **từng bồn** (mã gồm nhiều bồn như 117, 125 hoặc mã đã thêm bồn: mỗi bồn một dòng), số liệu như trên trang web; sửa chú thích của bảng sao lưu. Không đổi dòng dữ liệu nào. |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -47,15 +48,19 @@ Supabase Dashboard → dự án KovaNano → **SQL Editor** → **New query**. C
 ### Xem nhanh
 
 ```sql
-select * from public.kovanano_tank_stock order by code;               -- tồn kho từng mã (mã gồm nhiều bồn như 117, 125: xem trên trang)
+select * from public.kovanano_tank_stock;                             -- tồn kho từng bồn, số như trên trang web
 select username, full_name, role, is_active, last_login_at
   from public.kovanano_users order by role, username;                 -- tài khoản
 select at, table_name, op, row_id, actor
   from public.kovanano_audit order by id desc limit 50;               -- 50 thay đổi gần nhất
-select name, applied_at from public.kovanano_schema_migrations order by version;
+select name, applied_at from public.kovanano_schema_migrations order by version;  -- đã cập nhật đủ khi có mọi file ở bảng trên
 select day, created_at, materials, tanks, tx, pg_size_pretty(octet_length(data)::bigint) as size
   from public.kovanano_backups order by day desc;                     -- các bản sao lưu tự động
 ```
+
+`kovanano_tank_stock` cũng mở được như một bảng trong **Table Editor**. Mỗi dòng là một bồn: `name` tên bồn (VD `117 (6m3)`), `in_use`
+đang dùng hay đã tắt, `volume_m3` thể tích, `balance_kg` / `balance_l` tồn kho, `fill_pct` % thể tích, `density` tỉ trọng của lần đo gần
+nhất, `last_measure_vn` / `last_refill_vn` lần đo, lần nạp gần nhất (giờ Việt Nam), `slips` số phiếu. View chỉ để xem, không sửa được.
 
 ### Quay dữ liệu về thời điểm trước
 

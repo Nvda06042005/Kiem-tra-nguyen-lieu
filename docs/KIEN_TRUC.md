@@ -139,8 +139,9 @@ chọn, biểu đồ và file Excel (34 mã ban đầu → 36 bồn). Không c�
   bồn lúc đó → số của bồn) được chốt vào `extra` ở lần sửa đầu tiên, nên đổi cỡ bồn về sau phiếu cũ vẫn đúng bồn.
 - **Hai máy cùng lúc**: máy chủ không so phiên bản từng dòng, nên trang tự chặn — phiếu hoặc form mở từ lúc mã còn một bồn mà máy
   khác vừa thêm / xóa bồn thì báo đóng rồi mở lại, không ghi nhầm sang bồn khác.
-- View `kovanano_tank_stock` (SQL Editor) vẫn tính gộp theo mã từ lần đo gần nhất của một trong các bồn, nên **không đúng cho mã gồm
-  nhiều bồn** (117, 125…) — xem tồn từng bồn trên trang.
+- View `kovanano_tank_stock` (xem tồn kho ngay trong Supabase) chia bồn, chia phiếu, tính tồn và % **giống hệt trang web**, mỗi bồn một
+  dòng. Cách tính nằm ở hai nơi: đổi `C.tankUnits` / `C.txSplitter` / `C.replay` thì viết migration mới cho view —
+  `backend/test/stock-view.spec.ts` so từng số của view với `store.metrics` nên sẽ báo lỗi khi hai bên lệch nhau.
 
 ## Ngày giờ theo giờ Việt Nam
 
@@ -200,7 +201,7 @@ ghi chú vẫn hiện ở cột "Chi tiết" của nhật ký). Máy chủ vẫn
 | `kovanano_settings` | Thông số tính toán dùng chung (một dòng). |
 | `kovanano_audit` | Nhật ký mọi lần thêm/sửa/xóa: bản trước, bản sau, người thực hiện, thời điểm. |
 | `kovanano_backups` | Sao lưu tự động mỗi ngày (JSON nén gzip, giữ 365 bản ≈ 1 năm, tối đa 250 MB). Không gắn trigger nhật ký. |
-| `kovanano_tank_stock` | View tồn kho hiện tại theo mã bồn (để xem nhanh trong SQL Editor; không dùng cho mã gồm nhiều bồn như 117, 125). |
+| `kovanano_tank_stock` | View tồn kho hiện tại của từng bồn, số như trên trang web (để xem nhanh trong Supabase; trang web không đọc view này). |
 | `kovanano_rollback_to(thời điểm)` | Quay dữ liệu kho về đúng một thời điểm trước (lần quay cũng được ghi nhật ký). |
 | `kovanano_schema_migrations` | Các file migration đã chạy (tên + mã kiểm tra nội dung). |
 
