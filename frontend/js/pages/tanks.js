@@ -4,7 +4,7 @@
   const KN = window.KN;
   const C = window.KNCalc;
   const fmt = KN.fmt;
-  const { html, icon, badge, meter, empty, txChip, tankName } = KN.ui;
+  const { html, icon, badge, meter, empty, txChip, tankName, useSwitch } = KN.ui;
 
   /* ================================================================== *
    *  DANH SÁCH BỒN — mỗi cột có nút ▾ để lọc / sắp xếp kiểu Excel
@@ -15,6 +15,7 @@
   const list = { q: '', sort: 'code', dir: 1, f: {} };
 
   const has = (m) => m.hasData;
+  const canFill = (m) => m.hasData && m.active; // bồn không dùng thì không tính "Còn nạp"
   const dataOr = (v) => (m) => (has(m) ? v(m) : null);
   /**
    * kind: 'set' chọn giá trị · 'num' lọc theo khoảng số · 'date' lọc theo khoảng ngày.
@@ -23,13 +24,13 @@
    */
   const COLS = [
     { k: 'code', label: 'Bồn', name: 'Bồn', kind: 'set', text: true, get: (m) => m.tank.code, val: (m) => m.tank.id },
-    { k: 'status', label: 'Trạng thái', name: 'Trạng thái', kind: 'set', get: (m) => m.info.rank, val: (m) => m.status },
+    { k: 'status', label: 'Trạng thái', name: 'Trạng thái', title: 'Nút gạt: xanh ✓ đang dùng, đỏ ✕ không dùng', kind: 'set', get: (m) => m.info.rank, val: (m) => m.status },
     { k: 'pct', label: 'Mức', name: 'Mức', unit: '%', dec: 1, title: 'Mức hiện tại, % dung tích bồn', kind: 'num', num: true, val: dataOr((m) => m.pct) },
     { k: 'h', label: 'Cao (mm)', name: 'Cao', unit: 'mm', dec: 0, title: 'Chiều cao trong bồn tính từ đáy', kind: 'num', num: true, val: dataOr((m) => m.heightMm) },
     { k: 'kg', label: 'Tồn (kg)', name: 'Tồn', unit: 'kg', dec: 1, kind: 'num', num: true, val: dataOr((m) => m.balanceKg) },
     { k: 'L', label: 'Thể tích (L)', name: 'Thể tích', unit: 'L', dec: 1, kind: 'num', num: true, val: dataOr((m) => m.volL) },
     { k: 'cap', label: 'Dung tích (L)', name: 'Dung tích', unit: 'L', dec: 0, kind: 'num', num: true, val: (m) => m.capL },
-    { k: 'ull', label: 'Còn nạp (kg)', name: 'Còn nạp', unit: 'kg', dec: 0, title: 'Còn nạp được tới mức nạp tối đa an toàn', kind: 'num', num: true, val: dataOr((m) => m.ullageKg) },
+    { k: 'ull', label: 'Còn nạp (kg)', name: 'Còn nạp', unit: 'kg', dec: 0, title: 'Còn nạp được tới mức nạp tối đa an toàn', kind: 'num', num: true, val: (m) => (canFill(m) ? m.ullageKg : null) },
     { k: 'refill', label: 'Nạp gần nhất', lines: ['Nạp', 'gần nhất'], name: 'Nạp gần nhất', kind: 'date', get: (m) => (m.lastRefill ? Date.parse(m.lastRefill.tx.ts) : 0) },
     { k: 'alert', label: 'Cảnh báo', lines: ['Cảnh', 'báo'], name: 'Cảnh báo', kind: 'set', title: 'Nút gạt bật / tắt cảnh báo của từng bồn — bấm số ngưỡng để sửa',
       get: (m) => alertRank(m.tank), val: (m) => (alertOn(m.tank) ? 'on' : 'off') },
@@ -136,6 +137,7 @@
   function tableHtml(rows) {
     const anyFilter = COLS.some((c) => list.f[c.k]) || list.q.trim();
     const withData = rows.filter(has);
+    const offN = rows.filter((m) => !m.active).length;
     const sum = (f) => withData.reduce((a, m) => a + f(m), 0);
     const th = (c) => {
       const active = list.sort === c.k;
@@ -155,30 +157,30 @@
           <tbody>${rows.length ? rows.map((m) => {
             const t = m.tank;
             const label = C.tankLabel(t);
-            return html`<tr class="${m.status === 'critical' || m.status === 'empty' || m.status === 'over' ? 'row-alert' : ''}">
+            return html`<tr class="${m.active ? (m.status === 'critical' || m.status === 'empty' || m.status === 'over' ? 'row-alert' : '') : 'row-off'}">
               <td><a class="strong-link" href="#/tank/${encodeURIComponent(t.id)}">${t.code}</a>${label ? html` <span class="muted">${label}</span>` : ''}</td>
-              <td>${badge(m.status)}</td>
+              <td><div class="use-cell">${useSwitch(t)}${badge(m.status)}</div></td>
               <td class="num"><div class="meter-cell">${meter(m.pct, m.status)}<span>${has(m) ? fmt.pct(m.pct) : '—'}</span></div></td>
               <td class="num">${has(m) ? fmt.n(m.heightMm, 0) : '—'}</td>
               <td class="num strong">${has(m) ? fmt.n(m.balanceKg, 1) : '—'}</td>
               <td class="num">${has(m) ? fmt.n(m.volL, 1) : '—'}</td>
               <td class="num">${fmt.n(m.capL, 0)}</td>
-              <td class="num">${has(m) ? fmt.n(m.ullageKg, 0) : '—'}</td>
+              <td class="num">${canFill(m) ? fmt.n(m.ullageKg, 0) : '—'}</td>
               <td>${m.lastRefill ? fmt.dtShort(m.lastRefill.tx.ts) : html`<span class="muted">—</span>`}</td>
               <td>${alertCell(t)}</td>
-              <td class="actions">
+              <td class="actions"><div class="row-acts">
                 <button type="button" class="btn btn-sm btn-ghost" data-action="refill" data-tank="${t.id}" title="Nạp vào bồn ${t.code}">${icon('refill')}<span class="sr-only">Nạp vào bồn ${t.code}</span></button>
                 <button type="button" class="btn btn-sm btn-ghost" data-action="usage" data-tank="${t.id}" title="Xuất dùng từ bồn ${t.code}">${icon('usage')}<span class="sr-only">Xuất dùng từ bồn ${t.code}</span></button>
                 <button type="button" class="btn btn-sm btn-ghost" data-action="measure" data-tank="${t.id}" title="Đo mức bồn ${t.code}">${icon('measure')}<span class="sr-only">Đo mức bồn ${t.code}</span></button>
-              </td>
+              </div></td>
             </tr>`;
           }) : html`<tr><td colspan="${COLS.length + 1}" class="empty-row">${anyFilter ? 'Không có bồn phù hợp — bỏ bớt bộ lọc hoặc từ khóa tìm kiếm.' : 'Chưa có bồn nào.'}</td></tr>`}</tbody>
           ${rows.length ? html`<tfoot><tr>
-            <th scope="row" colspan="4">Tổng ${rows.length} bồn (${withData.length} có dữ liệu)</th>
+            <th scope="row" colspan="4">Tổng ${rows.length} bồn (${withData.length} có dữ liệu${offN ? `, ${offN} không dùng` : ''})</th>
             <td class="num strong">${fmt.n(sum((m) => m.balanceKg), 0)}</td>
             <td class="num">${fmt.n(sum((m) => m.volL), 0)}</td>
             <td class="num">${fmt.n(rows.reduce((a, m) => a + m.capL, 0), 0)}</td>
-            <td class="num">${fmt.n(sum((m) => m.ullageKg), 0)}</td>
+            <td class="num">${fmt.n(sum((m) => (canFill(m) ? m.ullageKg : 0)), 0)}</td>
             <td></td><td class="nowrap">${fmt.n(rows.filter((m) => alertOn(m.tank)).length, 0)} bật</td><td class="actions"></td>
           </tr></tfoot>` : ''}
         </table>
@@ -355,6 +357,7 @@
   function exportTanks() {
     const rows = filtered();
     const withData = rows.filter(has);
+    const offN = rows.filter((m) => !m.active).length;
     const sum = (fn) => withData.reduce((a, m) => a + fn(m), 0);
     const filters = COLS.filter((c) => list.f[c.k]).map((c) => filterText(c, list.f[c.k]));
     const col = colOf(list.sort) || COLS[0];
@@ -362,7 +365,7 @@
       title: 'Danh sách bồn chứa và mức hiện tại',
       subtitle: `Mức tồn tại thời điểm ${fmt.dt(Date.now())}`,
       meta: [
-        ['Số bồn', `${rows.length} bồn (${withData.length} có dữ liệu)`],
+        ['Số bồn', `${rows.length} bồn (${withData.length} có dữ liệu${offN ? `, ${offN} không dùng` : ''})`],
         ['Bộ lọc', [...filters, list.q.trim() ? `Tìm: "${list.q.trim()}"` : ''].filter(Boolean).join('; ') || 'Không lọc — mọi bồn'],
         ['Sắp xếp', `${col.name}, ${list.dir > 0 ? 'tăng dần' : 'giảm dần'}`],
       ],
@@ -385,12 +388,17 @@
       rows: rows.map((m) => [
         [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), m.info.label,
         has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null, has(m) ? m.volL : null,
-        m.capL, has(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
+        m.capL, canFill(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
       ]),
       totals: [`Tổng ${rows.length} bồn`, `${withData.length} có dữ liệu`, null, null, sum((m) => m.balanceKg), sum((m) => m.volL),
-        rows.reduce((a, m) => a + m.capL, 0), sum((m) => m.ullageKg), null, `${rows.filter((m) => alertOn(m.tank)).length} bật`],
+        rows.reduce((a, m) => a + m.capL, 0), sum((m) => (canFill(m) ? m.ullageKg : 0)), null, `${rows.filter((m) => alertOn(m.tank)).length} bật`],
       empty: 'Không có bồn phù hợp với bộ lọc.',
     }]);
+  }
+
+  function drawList(root) {
+    root.querySelector('[data-slot="chips"]').innerHTML = chipsHtml();
+    root.querySelector('[data-slot="table"]').innerHTML = tableHtml(filtered());
   }
 
   KN.pages.tanks = {
@@ -414,16 +422,14 @@
               <button type="button" class="btn btn-primary" data-action="tank-new">${icon('plus')}Thêm bồn</button>
             </div>
           </div>
-          <p class="muted small tk-hint">Bấm ${icon('chevronDown')} ở đầu mỗi cột để lọc hoặc sắp xếp như Excel.</p>
+          <p class="muted small tk-hint">Nút gạt ở cột Trạng thái: <span class="use-key is-on">${icon('tick')}</span> đang dùng, <span class="use-key">${icon('cross')}</span> không dùng — bấm để đổi.
+            Bấm ${icon('chevronDown')} ở đầu mỗi cột để lọc hoặc sắp xếp như Excel.</p>
           <div data-slot="chips"></div>
           <div data-slot="table"></div>
         </section>`;
     },
     mount(root) {
-      const draw = () => {
-        root.querySelector('[data-slot="chips"]').innerHTML = chipsHtml();
-        root.querySelector('[data-slot="table"]').innerHTML = tableHtml(filtered());
-      };
+      const draw = () => drawList(root);
       root.querySelector('#tk-q').addEventListener('input', KN.ui.debounce((e) => { list.q = e.target.value; draw(); }, 150));
       root.querySelector('[data-act="xlsx"]').addEventListener('click', exportTanks);
       root.addEventListener('click', async (e) => {
@@ -473,8 +479,7 @@
       draw();
     },
     update(root) {
-      root.querySelector('[data-slot="chips"]').innerHTML = chipsHtml();
-      root.querySelector('[data-slot="table"]').innerHTML = tableHtml(filtered());
+      KN.ui.keepFocus(root, () => drawList(root));
       placePop();
     },
     unmount() { closePop(false); },
@@ -600,9 +605,9 @@
           <h2 class="card-title">Số liệu hiện tại</h2>
           <div class="mini-tiles">
             <div class="mini"><span>Tồn hiện tại</span><strong>${m.hasData ? fmt.kg(m.balanceKg) : '—'}</strong><em>${m.hasData ? fmt.L(m.volL) : ''}</em></div>
-            <div class="mini"><span>Còn nạp được</span><strong>${m.hasData ? fmt.kg(m.ullageKg, 0) : '—'}</strong><em>tới mức an toàn ${fmt.n(m.maxFillPct, 0)}% · ${fmt.L(m.ullageL, 0)}</em></div>
+            <div class="mini"><span>Còn nạp được</span><strong>${canFill(m) ? fmt.kg(m.ullageKg, 0) : '—'}</strong><em>${m.active ? `tới mức an toàn ${fmt.n(m.maxFillPct, 0)}% · ${fmt.L(m.ullageL, 0)}` : 'bồn đang tắt'}</em></div>
             <div class="mini"><span>Hôm nay</span><strong>${fmt.kg(m.todayUsage, 0)}</strong><em>đã xuất dùng · nạp ${fmt.kg(m.todayRefill, 0)}</em></div>
-            <div class="mini${hit ? ' is-hit' : ''}"><span>${icon('bell')} Cảnh báo</span><strong>${m.alert ? 'Đang bật' : 'Đang tắt'}</strong><em>${m.alert ? KN.ui.alertText(m.alert, m) : 'bật ở phiếu Đo mức hoặc Sửa cấu hình'}</em></div>
+            <div class="mini${hit ? ' is-hit' : ''}"><span>${icon('bell')} Cảnh báo</span><strong>${!m.active ? 'Tạm ngưng' : m.alert ? 'Đang bật' : 'Đang tắt'}</strong><em>${!m.active ? 'bồn không dùng nên không báo' : m.alert ? KN.ui.alertText(m.alert, m) : 'bật ở phiếu Đo mức hoặc Sửa cấu hình'}</em></div>
           </div>
           <dl class="kv cols-2">
             ${kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
@@ -676,7 +681,7 @@
           <a class="back" href="#/tanks">${icon('arrowLeft')}Bồn chứa</a>
           <div class="ph-main">
             <h2 class="ph-title">Bồn ${tankName(t)}</h2>
-            ${badge(m.status)}
+            <div class="use-cell">${useSwitch(t)}${badge(m.status)}</div>
             <span class="muted">${C.TANK_GROUPS[C.tankGroup(t)].label} · ${C.TANK_KINDS[C.tankKind(t)].label}</span>
           </div>
           <div class="ph-actions">

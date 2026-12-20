@@ -145,6 +145,15 @@
   }
 
   /**
+   * Bồn đang dùng hay không (nút gạt xanh ✓ / đỏ ✕) — cho mọi mã bồn, kể cả tote và phuy. Chỉ lưu khi tắt:
+   * active = false (cột extra); không có trường này là đang dùng. Bồn không dùng có trạng thái "Không dùng", không báo
+   * cảnh báo và không tính là bồn cần chú ý; tồn kho, lịch sử giữ nguyên.
+   */
+  function tankActive(t) {
+    return !(t && t.active === false);
+  }
+
+  /**
    * Ngưỡng cảnh báo của 1 bồn — bật bằng nút gạt "Đặt ngưỡng cảnh báo" ở phiếu Đo mức hoặc cấu hình bồn.
    * Khi bật: báo "Dưới ngưỡng" khi tồn ≤ kg đã đặt (đặt theo kg hoặc tấn, có thể bỏ trống) và
    * báo "Gần hết" khi bồn còn ≤ 5% thể tích. Chưa bật thì không cảnh báo mức thấp.
@@ -659,6 +668,7 @@
     empty: { label: 'Hết', tone: 'critical', icon: 'xcircle', rank: 5 },
     over: { label: 'Vượt mức nạp', tone: 'critical', icon: 'alert', rank: 4 },
     nodata: { label: 'Chưa có dữ liệu', tone: 'neutral', icon: 'info', rank: 1 },
+    off: { label: 'Không dùng', tone: 'off', icon: 'cross', rank: -1 }, // bồn đã tắt (tankActive)
   };
   /** Trạng thái cần chú ý (đếm trên thanh bên, lọc ở Bồn chứa). */
   const ATTENTION = ['low', 'critical', 'empty', 'over'];
@@ -689,15 +699,17 @@
       if (!lastMeasure && t.type === 'measure') lastMeasure = rows[i];
     }
     const hasData = rows.length > 0;
+    const active = tankActive(tank);
     const alert = alertOf(tank);
     let status = 'ok';
-    if (!hasData) status = 'nodata';
+    if (!active) status = 'off';
+    else if (!hasData) status = 'nodata';
     else if (capL > 0 && pct > maxFillPct + 0.05) status = 'over';
     else if (usableKg <= 1e-6) status = 'empty';
     else if (alert && capL > 0 && pct <= alert.nearPct) status = 'critical';
     else if (alert && alert.kg != null && balanceKg <= alert.kg) status = 'low';
     return {
-      hasData, status, alert, balanceKg, density, volL, pct, heightMm, capL, capKg: capL * density,
+      hasData, active, status, alert, balanceKg, density, volL, pct, heightMm, capL, capKg: capL * density,
       maxFillPct, maxFillL, maxFillKg: maxFillL * density, ullageL, ullageKg: ullageL * density,
       deadL, deadKg, usableKg,
       suggestKg: Math.max(0, maxFillL * density - balanceKg),
@@ -762,7 +774,7 @@
   return {
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, MAX_TANK_MODELS, tankModels, tankModelText,
-    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, TANK_KINDS, defaultKind, tankKind, NEAR_EMPTY_PCT, alertOf,
+    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry, barem,
     SHEET_PI, sheetMass, fitVcyl,
     pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,

@@ -108,6 +108,9 @@
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
     clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    // Nét đậm cho núm gạt và nhãn "Không dùng" (cỡ nhỏ vẫn rõ)
+    tick: '<path stroke-width="3.8" d="M20 6 9 17l-5-5"/>',
+    cross: '<path stroke-width="3.8" d="M18 6 6 18M6 6l12 12"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
     moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     menu: '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
@@ -177,7 +180,7 @@
     return html`<span class="badge tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>`;
   }
   /** Màu chất lỏng/thanh mức theo trạng thái — khớp tông của nhãn trạng thái (luôn đi kèm nhãn + biểu tượng). */
-  const TONE_FILL = { ok: 'accent', low: 'serious', critical: 'critical', empty: 'critical', over: 'critical', nodata: 'none' };
+  const TONE_FILL = { ok: 'accent', low: 'serious', critical: 'critical', empty: 'critical', over: 'critical', nodata: 'none', off: 'off' };
   function meter(pct, status) {
     const w = Math.max(0, Math.min(100, pct || 0));
     return html`<span class="meter fill-${TONE_FILL[status] || 'accent'}" role="img" aria-label="${fmt.pct(pct)} dung tích"><span style="width:${w.toFixed(1)}%"></span></span>`;
@@ -344,7 +347,8 @@
     return html`<nav class="tank-pick" aria-label="Chọn bồn">${KN.store.tanksSorted().map((t) => {
       const lb = C.tankLabel(t);
       const on = t.id === sel;
-      return html`<a class="tp-btn${on ? ' is-on' : ''}" href="${href(t)}" aria-current="${on ? 'page' : 'false'}" title="Bồn ${tankName(t)} · ${C.TANK_KINDS[C.tankKind(t)].label}">${t.code}${lb ? html`<small>${lb}</small>` : ''}</a>`;
+      const off = !C.tankActive(t);
+      return html`<a class="tp-btn${on ? ' is-on' : ''}${off ? ' is-off' : ''}" href="${href(t)}" aria-current="${on ? 'page' : 'false'}" title="Bồn ${tankName(t)} · ${C.TANK_KINDS[C.tankKind(t)].label}${off ? ' · Không dùng' : ''}">${t.code}${lb ? html`<small>${lb}</small>` : ''}${off ? html`${icon('cross')}<span class="sr-only">(không dùng)</span>` : ''}</a>`;
     })}</nav>`;
   }
   /** Đầu trang của bồn đang xem (giống trang chi tiết bồn): Bồn 101 · trạng thái · nhóm giám sát · loại. */
@@ -364,6 +368,19 @@
     if (!el || el.dataset.key === key) return;
     el.dataset.key = key;
     keepFocus(el, () => { el.innerHTML = String(tankHead(t, actions)); });
+  }
+
+  /**
+   * Nút gạt bật / tắt dùng một bồn (bồn, tote, phuy): xanh ✓ = đang dùng, đỏ ✕ = không dùng — dấu nằm trong núm gạt nên
+   * không phải phân biệt bằng màu. Bấm là lưu ngay (app.js: data-action="tank-use"). Tài khoản chỉ xem: không có nút,
+   * nhãn "Không dùng" bên cạnh vẫn cho biết trạng thái.
+   */
+  const useKnob = () => html`<span class="use-knob" aria-hidden="true">${icon('tick')}${icon('cross')}</span>`;
+  function useSwitch(t) {
+    if (!KN.api.can.write()) return '';
+    const on = C.tankActive(t);
+    return html`<button type="button" class="use-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" data-action="tank-use" data-tank="${t.id}"
+      aria-label="Sử dụng bồn ${t.code}" title="${on ? `Bồn ${t.code} đang dùng — bấm để tắt` : `Bồn ${t.code} không dùng — bấm để dùng lại`}">${useKnob()}</button>`;
   }
 
   /** Tên hiện trong ô chọn bồn: mã bồn, kèm tên gọi của bồn pasti (VD "208 — P5"). */
@@ -388,7 +405,12 @@
   function tankOptions(selected, { all = false, allLabel = 'Tất cả bồn', onlyValid = false } = {}) {
     const st = KN.store;
     const list = st.tanksSorted().filter((t) => !onlyValid || st.geoOf(t).valid);
-    return html`${all ? html`<option value="">${allLabel}</option>` : ''}${list.map((t) => html`<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${tankName(t)}</option>`)}`;
+    const opts = (ts) => ts.map((t) => html`<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${tankName(t)}</option>`);
+    // Có bồn đã tắt → chia 2 nhóm: bồn đang dùng ở trên, bồn không dùng ở cuối
+    const on = list.filter(C.tankActive), off = list.filter((t) => !C.tankActive(t));
+    return html`${all ? html`<option value="">${allLabel}</option>` : ''}${off.length
+      ? html`${on.length ? html`<optgroup label="Đang dùng">${opts(on)}</optgroup>` : ''}<optgroup label="Không dùng">${opts(off)}</optgroup>`
+      : opts(list)}`;
   }
 
   /* ---------------- Hộp thoại ---------------- */
@@ -477,7 +499,8 @@
     const host = open.length ? open[open.length - 1] : document.body;
     if (box.parentNode !== host) host.appendChild(box);
   }
-  function toast(tone, message, ms = 4200) {
+  /** key: thông báo cùng loại đang hiện thì thay bằng thông báo mới (VD gạt tắt liên tiếp nhiều bồn), không chồng lên nhau. */
+  function toast(tone, message, ms = 4200, key = '') {
     let box = document.getElementById('toasts');
     if (!box) {
       box = document.createElement('div');
@@ -488,8 +511,10 @@
     }
     homeToasts(box);
     const ic = { good: 'check', warning: 'alert', critical: 'octagon', info: 'info' }[tone] || 'info';
+    if (key) [...box.children].forEach((x) => { if (x.dataset.key === key) x.remove(); });
     const el = document.createElement('div');
     el.className = `toast tone-${tone}`;
+    if (key) el.dataset.key = key;
     el.innerHTML = html`${icon(ic)}<span class="toast-msg"></span><button type="button" class="toast-x" aria-label="Đóng thông báo">${icon('x')}</button>`;
     el.querySelector('.toast-msg').textContent = message;
     const remove = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
@@ -630,7 +655,7 @@
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, BRAND, plantName,
     toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText,
-    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
+    sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useKnob, tankName, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };
 })();

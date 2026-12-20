@@ -338,6 +338,93 @@ test('loại bồn (lỏng / bột / tote / phuy) lưu trong cột extra: máy k
   assert.equal(C.tankKind(store.tank('t101')), 'liquid', 'về loại tự theo hình bồn / nhóm');
 });
 
+test('bật / tắt dùng bồn lưu trong cột extra: máy khác thấy ngay; bật lại thì bỏ trường; máy chủ từ chối thì giữ như cũ', async () => {
+  const srv = server();
+  const a = device();
+  const b = device();
+  let refuse = null;
+  await a.store.open(srv.adapter({ reject: () => refuse }));
+  await b.store.open(srv.adapter());
+  const applies = () => srv.calls.filter((c) => c === 'apply').length;
+  const extra = () => srv.db.tanks.get('t103').extra;
+
+  // Tắt: chỉ gửi đúng dòng bồn đó, các trường khác giữ nguyên
+  const before = clone(srv.db.tanks.get('t103'));
+  await a.store.setTankActive('t103', false);
+  assert.equal(extra().active, false);
+  assert.equal(applies(), 1);
+  const sent = srv.bodies.at(-1);
+  assert.deepEqual(sent.tanks.update.map((r) => r.id), ['t103']);
+  assert.ok(!sent.tx && !sent.materials && !sent.settings, 'không đụng giao dịch, nguyên liệu, thông số');
+  const after = clone(srv.db.tanks.get('t103'));
+  assert.deepEqual({ ...after, extra: 0 }, { ...before, extra: 0 });
+  assert.equal(a.store.metrics('t103').status, 'off');
+  await tick(20);
+  assert.equal(b.store.tank('t103').active, false, 'máy B thấy ngay');
+  assert.equal(b.store.metrics('t103').status, 'off');
+  assert.equal(b.store.metrics('t104').status, 'nodata', 'bồn khác không đổi');
+
+  // Tắt lần nữa (máy khác đã tắt trước): không ghi gì
+  await b.store.setTankActive('t103', false);
+  assert.equal(applies(), 1);
+
+  // Máy chủ từ chối → trên trang vẫn như cũ
+  refuse = Object.assign(new Error('Tài khoản chỉ xem'), { status: 403 });
+  await assert.rejects(a.store.setTankActive('t103', true), /chỉ xem/);
+  assert.equal(a.store.metrics('t103').status, 'off');
+  refuse = null;
+
+  // Bật lại: bỏ hẳn trường active
+  await a.store.setTankActive('t103', true);
+  assert.ok(!('active' in extra()) && !('active' in a.store.tank('t103')));
+  await tick(20);
+  assert.equal(b.store.metrics('t103').status, 'nodata');
+  await assert.rejects(a.store.setTankActive('khong-co', false), /Không tìm thấy bồn/);
+});
+
+test('bồn không dùng: sửa cấu hình giữ trạng thái tắt, kích thước chưa hợp lệ vẫn tắt được; phiếu Nạp / Xuất nhắc chọn đúng bồn', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  await store.addTx({ type: 'measure', tankId: 't103', ts: at(30), measuredKg: 500, heightMm: 0, density: 1 });
+  const warn = (tx) => store.checkTx({ tankId: 't103', ts: at(5), ...tx });
+  assert.ok(!/không dùng/.test(warn({ type: 'usage', qtyKg: 10 }).warnings.join(' ')));
+
+  await store.setTankActive('t103', false);
+  assert.equal(store.metrics('t103').balanceKg, 500, 'tồn kho giữ nguyên');
+  for (const tx of [{ type: 'usage', qtyKg: 10 }, { type: 'refill', qtyKg: 10 }]) {
+    const r = warn(tx);
+    assert.equal(r.errors.length, 0, 'vẫn ghi được, chỉ nhắc');
+    assert.match(r.warnings.join(' '), /Bồn 103 đang tắt \(không dùng\)/);
+  }
+  // Đo mức, điều chỉnh: việc kiểm kê bình thường của bồn đang tắt → không nhắc
+  for (const tx of [{ type: 'measure', measuredKg: 400, heightMm: 0 }, { type: 'adjust', qtyKg: -5 }]) assert.ok(!/không dùng/.test(warn(tx).warnings.join(' ')), tx.type);
+
+  // Sửa cấu hình: không đổi ô "Sử dụng bồn" thì vẫn tắt; gạt bật trong form thì dùng lại
+  await store.saveTank({ ...store.tank('t103'), kind: 'tote' });
+  assert.equal(srv.db.tanks.get('t103').extra.active, false);
+  await store.saveTank({ ...store.tank('t103'), active: true });
+  assert.ok(!('active' in srv.db.tanks.get('t103').extra), 'đang dùng thì không lưu cờ');
+  await store.saveTank({ ...store.tank('t103'), active: false });
+  assert.equal(store.metrics('t103').status, 'off');
+
+  // Bồn có kích thước chưa hợp lệ: nút gạt không bắt sửa kích thước trước
+  srv.external((db) => { db.tanks.get('t104').geometry.D = 0; });
+  await tick(20);
+  await assert.rejects(store.saveTank({ ...store.tank('t104'), active: false }));
+  await store.setTankActive('t104', false);
+  assert.equal(srv.db.tanks.get('t104').extra.active, false);
+
+  // File sao lưu giữ trạng thái không dùng
+  const file = clone(store.exportData());
+  await store.setTankActive('t103', true);
+  await store.importData(file);
+  assert.equal(srv.db.tanks.get('t103').extra.active, false);
+  assert.equal(store.metrics('t103').status, 'off');
+  assert.equal(store.metrics('t103').balanceKg, 500);
+});
+
 test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {
   const srv = server();
   const { store } = device();

@@ -306,6 +306,32 @@ test('trạng thái bồn theo ngưỡng cảnh báo (nút gạt): dưới ngư�
   assert.equal(C.tankMetrics({ maxFillPct: 95 }, geo, [], 0, opts).status, 'nodata');
 });
 
+test('bồn không dùng (đã tắt): trạng thái "Không dùng" thay mọi trạng thái khác, không phải bồn cần chú ý, số tồn giữ nguyên', () => {
+  // Mặc định là đang dùng; chỉ active = false mới là không dùng
+  for (const t of [{}, { active: true }, { active: undefined }, { active: null }, { active: 0 }, null, undefined]) assert.equal(C.tankActive(t), true);
+  assert.equal(C.tankActive({ active: false }), false);
+
+  const geo = C.geometry({ shape: 'rect', L: 1000, W: 1000, H: 1000 }); // 1000 L
+  const opts = { density: 1, keyOf: C.makeKeyFn(0), now: Date.parse(at(10, 12)) };
+  const mk = (kg, active) => {
+    const { rows, balance } = kg == null ? { rows: [], balance: 0 } : C.replay([tx('measure', at(1, 7), { measuredKg: kg })]);
+    return C.tankMetrics({ maxFillPct: 95, alert: { on: true, kg: 200, unit: 'kg' }, ...(active === undefined ? {} : { active }) }, geo, rows, balance, opts);
+  };
+  for (const [kg, status] of [[500, 'ok'], [150, 'low'], [40, 'critical'], [0, 'empty'], [980, 'over'], [null, 'nodata']]) {
+    const on = mk(kg), off = mk(kg, false);
+    assert.equal(on.status, status, `đang dùng, ${kg} kg`);
+    assert.equal(on.active, true);
+    assert.equal(off.status, 'off', `không dùng, ${kg} kg`);
+    assert.equal(off.active, false);
+    // Tắt bồn không đổi số liệu: tồn, mức, dung tích như cũ; ngưỡng đã đặt vẫn giữ cho lần dùng lại
+    for (const k of ['hasData', 'balanceKg', 'volL', 'pct', 'heightMm', 'capL', 'ullageKg']) assert.equal(off[k], on[k], `${k}, ${kg} kg`);
+    assert.deepEqual(off.alert, on.alert);
+  }
+  assert.equal(C.STATUS.off.label, 'Không dùng');
+  assert.ok(!C.ATTENTION.includes('off'), 'không đếm vào số bồn cần chú ý');
+  assert.ok(Object.entries(C.STATUS).every(([k, s]) => k === 'off' || s.rank > C.STATUS.off.rank), 'xếp sau mọi trạng thái khác');
+});
+
 test('nhóm Màn hình giám sát: chất lỏng = mọi bồn trừ 214, 215; pasti 205–208, 218, 219', () => {
   const t = (code, group) => ({ code, group });
   assert.equal(C.tankGroup(t('214')), 'solid');

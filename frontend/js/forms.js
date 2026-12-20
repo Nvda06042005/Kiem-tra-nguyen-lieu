@@ -509,7 +509,7 @@
       return html`
         ${KN.charts.tankSvg(cur, { w: 54, h: 64 })}
         <div class="brief-text">
-          <div><strong>Bồn ${tankName(t)}</strong>${cur.alert ? html` <span class="muted">· ${icon('bell')} ${KN.ui.alertText(cur.alert, cur)}</span>` : ''}</div>
+          <div><strong>Bồn ${tankName(t)}</strong>${!cur.active ? html` ${KN.ui.badge('off')}` : cur.alert ? html` <span class="muted">· ${icon('bell')} ${KN.ui.alertText(cur.alert, cur)}</span>` : ''}</div>
           ${now}${more}${basis}
         </div>`;
     }
@@ -663,6 +663,15 @@
           <div class="help" id="t-kind-help">Lỏng, bột, tote hay phuy — hiện trên thẻ bồn, lọc được ở Màn hình giám sát.</div>
         </div>
       </div>
+      <div class="use-field">
+        <label class="switch">
+          <input type="checkbox" role="switch" name="active" ${C.tankActive(base) ? 'checked' : ''} aria-describedby="t-use-help">
+          <span class="use-track" aria-hidden="true">${KN.ui.useKnob()}</span>
+          <span>Sử dụng bồn</span>
+          <span class="switch-state" aria-hidden="true" data-slot="use-state"></span>
+        </label>
+        <div class="help" id="t-use-help" data-slot="use-help"></div>
+      </div>
       <fieldset class="pick-field" aria-describedby="t-model-help">
         <legend>Hình dạng bồn</legend>
         <div class="model-pick">
@@ -786,9 +795,14 @@
       const al = readAlert(form);
       alertHint(form, { capL: geo && geo.valid ? geo.capacityL : 0, density: dens, code });
       const alertNow = al.value ? C.alertOf({ alert: al.value }) : null;
+      const inUse = F.active.checked;
+      slot('use-state').textContent = inUse ? 'Đang dùng' : 'Không dùng';
+      slot('use-help').textContent = inUse
+        ? 'Bồn, tote hay phuy tạm không dùng thì tắt nút này.'
+        : 'Hiện dấu ✕ đỏ, không cảnh báo. Tồn kho và lịch sử vẫn giữ nguyên.';
       slot('geo-prev').innerHTML = geo
         ? html`
-          ${KN.charts.tankSvg({ geo, tank: { ...g, code, models: curModels() }, alert: alertNow, capL: geo.capacityL, density: dens, hasData: false, status: 'nodata', heightMm: 0, pct: 0 }, { size: 'lg', w: 240, h: 190 })}
+          ${KN.charts.tankSvg({ geo, tank: { ...g, code, models: curModels() }, alert: alertNow, capL: geo.capacityL, density: dens, hasData: false, status: inUse ? 'nodata' : 'off', heightMm: 0, pct: 0 }, { size: 'lg', w: 240, h: 190 })}
           <dl class="kv">
             <div><dt>Dung tích bồn</dt><dd><strong>${fmt.n(geo.capacityL / 1000, 3)} m³</strong> (${fmt.L(geo.capacityL)})</dd></div>
             <div><dt>Chiều cao bồn</dt><dd>${fmt.n(geo.maxH / 1000, 3)} m</dd></div>
@@ -892,6 +906,7 @@
           kind: kind === C.defaultKind({ code, group, models: curModels() }) ? undefined : kind,
           alert: al.value,
           models: curModels(),
+          active: F.active.checked,
         };
         if (t) input.id = t.id;
         try {
@@ -1046,5 +1061,24 @@
     return true;
   }
 
-  KN.forms = { openTx, openTank, openBarem, exportBarem, baremRows, fnum, openAlert, alertOff, alertIsOn };
+  /** Bật / tắt dùng một bồn ngay (nút gạt ở Bồn chứa, Màn hình giám sát, trang chi tiết). Trả về true nếu đã lưu. */
+  async function setUse(tankId, on) {
+    const store = st();
+    try {
+      await store.setTankActive(tankId, on);
+    } catch (e) {
+      toast('critical', e.message);
+      return false;
+    }
+    const m = store.metrics(tankId);
+    if (!m) return true;
+    const kg = m.hasData ? Math.max(0, m.balanceKg) : 0;
+    if (on) {
+      toast('good', `Bồn ${m.tank.code}: đang dùng.`, 4200, 'tank-use');
+      alertToast(tankId); // dùng lại mà bồn đang dưới ngưỡng / hết → báo ngay
+    } else toast('info', `Bồn ${m.tank.code}: không dùng — tạm ngưng cảnh báo.${kg >= 0.05 ? ` Trong bồn vẫn còn ${fmt.kg(kg, 1)}.` : ''}`, 4200, 'tank-use');
+    return true;
+  }
+
+  KN.forms = { openTx, openTank, openBarem, exportBarem, baremRows, fnum, openAlert, alertOff, alertIsOn, setUse };
 })();

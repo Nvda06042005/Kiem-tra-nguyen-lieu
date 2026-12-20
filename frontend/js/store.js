@@ -388,6 +388,9 @@
           : `Giao dịch này làm tồn bị âm ở thời điểm sau đó (${when}). Kiểm tra lại số lượng/thời gian.`
       );
     }
+    if (!C.tankActive(t) && (tx.type === 'refill' || tx.type === 'usage')) {
+      warnings.push(`Bồn ${t.code} đang tắt (không dùng). Kiểm tra đã chọn đúng bồn chưa; nếu dùng lại bồn này thì bật nút gạt ở Bồn chứa.`);
+    }
     if (tx.type === 'refill' || (tx.type === 'adjust' && tx.qtyKg > 0)) {
       if (row.after > capKg * 1.002) errors.push(`Vượt dung tích bồn (${KN.fmt ? KN.fmt.kg(capKg) : capKg}). Tối đa còn nạp được ${KN.fmt ? KN.fmt.kg(Math.max(0, capKg - row.before)) : ''}.`);
       else if (row.after > maxKg * 1.0005) warnings.push(`Sau khi nạp, bồn vượt mức nạp an toàn ${t.maxFillPct || 95}% (${KN.fmt ? KN.fmt.kg(maxKg) : maxKg}).`);
@@ -488,9 +491,23 @@
     } else delete t.alert;
     if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, t.group)) delete t.group;
     if (!Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind)) delete t.kind;
+    if (C.tankActive(t)) delete t.active; // đang dùng thì không lưu cờ
     if (!old) { t.id = input.id || uid('t'); t.createdAt = now; S.tanks = S.tanks.concat([t]); }
     else S.tanks = S.tanks.map((x) => (x === old ? t : x));
     emit({ type: 'tank', tankId: t.id });
+    return t;
+  }
+
+  /** Bật / tắt dùng một bồn (bồn, tote, phuy) — chỉ đổi cờ active, nên bồn chưa có kích thước hợp lệ vẫn tắt được. */
+  function setTankActive(id, on) {
+    const old = tank(id);
+    if (!old) throw new Error('Không tìm thấy bồn — có thể máy khác vừa xóa.');
+    if (C.tankActive(old) === !!on) return old;
+    const t = { ...old, updatedAt: Date.now() };
+    if (on) delete t.active;
+    else t.active = false;
+    S.tanks = S.tanks.map((x) => (x === old ? t : x));
+    emit({ type: 'tank', tankId: id });
     return t;
   }
 
@@ -598,7 +615,7 @@
     geoOf, replayOf, densityOf, metrics, rowIndex, ledgers, firstKey,
     checkTx, normalizeTx, checkDelete, parseBackup,
     addTx: mutate(addTx), addMeasure: mutate(addMeasure), deleteTx: mutate(deleteTx),
-    saveTank: mutate(saveTank), deleteTank: mutate(deleteTank),
+    saveTank: mutate(saveTank), setTankActive: mutate(setTankActive), deleteTank: mutate(deleteTank),
     saveMaterial: mutate(saveMaterial), deleteMaterial: mutate(deleteMaterial), saveSettings: mutate(saveSettings),
     exportData, importData: mutate(importData),
     idle: () => writes,

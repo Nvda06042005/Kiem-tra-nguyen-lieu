@@ -48,7 +48,7 @@
             <section class="card" id="g-flow">
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
-                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng bồn</em> — bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy): thể tích bồn V tự điền theo loại (sửa được), chỉ cần nhập đường kính (m); bồn không có hình chọn “Khác” rồi nhập thể tích V (m³) và đường kính (m) giống bảng đo mức. Thể tích và % luôn tính theo kích thước bồn.</li>
+                <li><strong>Bồn chứa → Thêm bồn / Sửa cấu hình</strong>: mã bồn, <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti), <em>loại</em> (lỏng, bột, tote, phuy), <em>hình dạng bồn</em> — bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, Tote, Phuy): thể tích bồn V tự điền theo loại (sửa được), chỉ cần nhập đường kính (m); bồn không có hình chọn “Khác” rồi nhập thể tích V (m³) và đường kính (m) giống bảng đo mức. Thể tích và % luôn tính theo kích thước bồn. Bồn, tote, phuy nào không dùng thì gạt tắt (xem mục 7).</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn).</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
@@ -116,7 +116,7 @@
               <h3>Cùng công thức ở các chỗ khác</h3>
               <ul class="formula-list">
                 <li>Bảng đo bồn trụ đứng, dòng “% thể tích bồn”: <code>(V − 3,14 × r × r × (h ÷ 100)) ÷ V × 100</code> — ra cùng kết quả vì tỉ trọng triệt tiêu.</li>
-                <li>Tổng quan, Màn hình giám sát: <code>% tổng dung tích = tổng thể tích các bồn có dữ liệu ÷ tổng dung tích mọi bồn × 100</code>.</li>
+                <li>Màn hình giám sát: <code>% tổng dung tích = tổng thể tích đang chứa ÷ tổng dung tích các bồn đang dùng × 100</code>.</li>
                 <li><strong>Còn trống</strong> (đến đầy bồn): <code>Còn trống = Thể tích bồn × Tỉ trọng − Khối lượng tồn</code> (m³ × g/cm³ ra tấn). Phiếu Nạp báo số này: nạp thêm chừng đó là đầy bồn. Ví dụ trên: 6 m³ × 1,2 − 4,2 tấn = <strong>3 tấn</strong>.</li>
                 <li><strong>Còn nạp được</strong> (ullage, tới mức an toàn) = dung tích × mức nạp tối đa (%) − thể tích hiện tại. Không nạp tới 100% để chừa khoảng giãn nở nhiệt.</li>
                 <li>“Gần hết” (khi bật cảnh báo: còn từ 5% trở xuống) và “Vượt mức nạp” (trên mức nạp tối đa 95%) so trên % này.</li>
@@ -147,6 +147,7 @@
                 <li><strong>Gạt bật</strong>: nhập “Báo khi tồn trong bồn còn dưới …” theo <strong>kg</strong> (để trống nếu không cần) — ngay dưới ô tự hiện số kg đó bằng bao nhiêu % thể tích bồn, VD <em>500 kg → bằng 29% thể tích bồn 101</em>. Ngoài ra bồn còn từ <strong>5%</strong> thể tích trở xuống thì luôn báo “Gần hết”.</li>
                 <li><strong>Gạt tắt</strong>: không báo “Dưới ngưỡng” và “Gần hết”; vẫn báo “Hết” và “Vượt mức nạp”.</li>
                 <li>Khi bồn chạm ngưỡng: nhãn trạng thái trên Bồn chứa và Màn hình giám sát đổi màu, số bồn cần chú ý hiện cạnh mục “Bồn chứa” ở thanh bên, và ngay sau khi lưu phiếu có thông báo.</li>
+                <li>Bồn <strong>không dùng</strong> (xem mục 7) thì tạm ngưng mọi cảnh báo; ngưỡng đã đặt vẫn giữ, dùng lại bồn là báo tiếp.</li>
               </ul>
             </section>
 
@@ -155,6 +156,7 @@
               <div class="table-wrap"><table class="data">
                 <thead><tr><th>Trạng thái</th><th>Điều kiện (xét theo thứ tự)</th></tr></thead>
                 <tbody>
+                  <tr><td>${badge('off')}</td><td>Bồn đã gạt tắt — không cảnh báo, không tính là bồn cần chú ý.</td></tr>
                   <tr><td>${badge('nodata')}</td><td>Bồn chưa có giao dịch nào — cần đo mức lần đầu.</td></tr>
                   <tr><td>${badge('over')}</td><td>Mức hiện tại vượt mức nạp tối đa an toàn (95%).</td></tr>
                   <tr><td>${badge('empty')}</td><td>Bồn đã hết (tồn bằng 0).</td></tr>
@@ -164,6 +166,12 @@
                 </tbody>
               </table></div>
               <p class="muted small">Màu sắc luôn đi kèm biểu tượng và chữ để người mù màu vẫn phân biệt được.</p>
+              <h3>Bật / tắt dùng bồn</h3>
+              <ul>
+                <li>Mỗi mã bồn (bồn, tote, phuy) có một nút gạt: <span class="use-key is-on">${icon('tick')}</span> xanh = đang dùng, <span class="use-key">${icon('cross')}</span> đỏ = không dùng. Nút nằm ở cột <strong>Trạng thái</strong> của bảng <em>Bồn chứa</em>, trên thẻ bồn ở <em>Màn hình giám sát</em>, ở trang chi tiết và trong Sửa cấu hình bồn. Bấm là lưu ngay, mọi máy cùng thấy.</li>
+                <li>Bồn không dùng hiện mờ, có dấu ✕ đỏ; không cảnh báo, không tính “Còn nạp” và % tổng dung tích. Tồn kho, lịch sử nạp / xuất giữ nguyên, tồn vẫn cộng vào tổng.</li>
+                <li>Ghi phiếu Nạp hoặc Xuất dùng cho bồn không dùng thì phần mềm hỏi lại, tránh chọn nhầm bồn.</li>
+              </ul>
             </section>
 
             <section class="card" id="g-views">

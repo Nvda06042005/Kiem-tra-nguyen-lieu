@@ -296,6 +296,19 @@
   // Bóng trụ của cột chất lỏng: tối dần về mép trái, sáng ở giữa, hơi tối bên phải (như ảnh gốc)
   const LIQ_SHADE = [[0, '#000', 0.34], [0.28, '#000', 0], [0.55, '#fff', 0.06], [0.58, '#000', 0.05], [0.84, '#000', 0.12], [1, '#000', 0.14]];
 
+  /**
+   * Bồn không dùng (đã tắt): hình bồn mờ đi, dấu ✕ đỏ đè giữa hình (viền cùng màu nền tách dấu khỏi hình bồn).
+   * box: khung hình bồn trong SVG { x, y, w, h }.
+   */
+  function offMark(picture, box) {
+    const s = Math.min(box.w, box.h) * 0.3; // nửa cạnh của dấu ✕
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const a = r1(cx - s), b = r1(cx + s), c = r1(cy - s), d = r1(cy + s);
+    const w = Math.max(2.4, s * 0.25);
+    const path = `d="M${a} ${c}L${b} ${d}M${b} ${c}L${a} ${d}"`;
+    return `<g class="tk-dim">${picture}</g><path class="tk-x-edge" ${path} stroke-width="${r1(w * 1.8)}"/><path class="tk-x" ${path} stroke-width="${r1(w)}"/>`;
+  }
+
   function picSvg(m, models, o) {
     const lg = o.size === 'lg';
     const W = o.w || (lg ? 300 : 64);
@@ -355,12 +368,14 @@
         });
         labels.push({ y: r1(yAt(last, v)), text, cls });
       };
-      if (marksOn) markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
+      if (marksOn && m.status !== 'off') markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
       if (m.hasData) labels.push({ y: r1(yAt(last, pct)), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
       marks += markLabels(labels, last.x + last.w, ox + fw + 14, Hh);
     }
 
-    const kinds = C.tankModelText(t);
+    const off = m.status === 'off';
+    if (off) body = offMark(body, { x: ox, y: oy, w: fw, h: fh });
+    const kinds = C.tankModelText(t) + (off ? ', không dùng' : '');
     const aria = m.hasData
       ? `Bồn ${t.code || ''} (${kinds}): ${fmt.pct(m.pct)} dung tích${m.heightMm != null ? `, mức ${fmt.mm(m.heightMm)}` : ''}`
       : `Bồn ${t.code || ''} (${kinds}): chưa có dữ liệu`;
@@ -541,22 +556,26 @@
         marks += `<line class="mark ${cls}" x1="${r1(inner.x0)}" x2="${r1(inner.x1)}" y1="${yy}" y2="${yy}"/>`;
         labels.push({ y: yy, text, cls });
       };
-      if (o.marks !== false && geoOk) markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
+      if (o.marks !== false && geoOk && m.status !== 'off') markList(m).forEach(([v, text, cls]) => mk(v, text, cls));
       if (m.hasData) labels.push({ y: r1(yLevel != null ? yLevel : inner.base), text: `Hiện tại ${fmt.pct(m.pct)}`, cls: 'mark-level' });
       marks += markLabels(labels, inner.x1, ox + fw + 14, Hh);
     }
 
+    const off = m.status === 'off';
+    const name = `Bồn ${t.code || ''}${off ? ' (không dùng)' : ''}`;
     const aria = m.hasData
-      ? `Bồn ${t.code || ''}: ${fmt.pct(m.pct)} dung tích${m.heightMm != null ? `, mức ${fmt.mm(m.heightMm)}` : ''}`
-      : `Bồn ${t.code || ''}: chưa có dữ liệu`;
+      ? `${name}: ${fmt.pct(m.pct)} dung tích${m.heightMm != null ? `, mức ${fmt.mm(m.heightMm)}` : ''}`
+      : `${name}: chưa có dữ liệu`;
+    const picture = `${under}${body}${liquid}<path class="tk-shell" d="${shell}"/>${over}${label}`;
     const defs = `<defs>${grad(id + 'h', STEEL_H, 1, 0, 'sh')}${grad(id + 'v', STEEL_V, 0, 1, 'sv')}${grad(id + 's', inner.shade === 'h' ? SHADE_H : SHADE_V, inner.shade === 'h' ? 1 : 0, inner.shade === 'h' ? 0 : 1)}<clipPath id="${id}c"><path d="${shell}"/></clipPath></defs>`;
     const cls = `tank-svg ${lg ? 'lg' : tiny ? 'xs' : 'sm'}${m.hasData ? '' : ' is-empty'}`;
-    return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${under}${body}${liquid}<path class="tk-shell" d="${shell}"/>${over}${label}${marks}</svg>`);
+    return raw(`<svg class="${cls}" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(aria)}">${defs}${off ? offMark(picture, { x: ox, y: oy, w: fw, h: fh }) : picture}${marks}</svg>`);
   }
 
   /**
-   * Thẻ bồn: số bồn + nhãn trạng thái, tên gọi bồn pasti (P5, PC…), hình bồn, số liệu (% dung tích lớn, tồn kg,
-   * thể tích), ngưỡng cảnh báo đang bật và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
+   * Thẻ bồn: số bồn, nút gạt bật / tắt dùng bồn + nhãn trạng thái, tên gọi bồn pasti (P5, PC…), hình bồn, số liệu
+   * (% dung tích lớn, tồn kg, thể tích), ngưỡng cảnh báo đang bật và nút nạp. Cả thẻ là liên kết tới trang chi tiết bồn.
+   * Bồn không dùng: hình mờ có dấu ✕ đỏ, nhãn "Không dùng", không có ngưỡng cảnh báo và nút nạp.
    * o: { size: 'md' | 'lg' }
    */
   function station(m, o = {}) {
@@ -572,6 +591,7 @@
     const label = C.tankLabel(t);
     const kind = C.TANK_KINDS[C.tankKind(t)].label;
     const hit = m.status === 'low' || m.status === 'critical';
+    const off = m.status === 'off';
     // Mã bồn gồm 2 bồn: khung hình rộng hơn (thu lại khi thẻ hẹp để chừa chỗ cho số liệu)
     const wide = C.tankModels(t).length > 1;
     const figs = m.hasData
@@ -580,7 +600,9 @@
           <div class="st-kv"><dt>Tồn</dt><dd>${kgText}<small>kg</small></dd></div>
           <div class="st-kv"><dt>Thể tích</dt><dd>${volText}<small>${m3 ? 'm³' : 'L'}</small></dd></div>
         </dl>`
-      : html`<div class="st-figs st-none"><strong>Chưa có số liệu</strong><span>Ghi lần nạp đầu hoặc đo mức để bắt đầu theo dõi.</span></div>`;
+      : off
+        ? html`<div class="st-figs st-none"><strong>Đang tắt</strong><span>Không theo dõi, không cảnh báo.${KN.api.can.write() ? ' Bấm nút gạt để dùng lại.' : ''}</span></div>`
+        : html`<div class="st-figs st-none"><strong>Chưa có số liệu</strong><span>Ghi lần nạp đầu hoặc đo mức để bắt đầu theo dõi.</span></div>`;
     return html`
       <article class="station status-${m.status}${lg ? ' lg' : ''}">
         <header class="st-head">
@@ -588,16 +610,16 @@
             <a class="st-code" href="${href}" aria-label="Bồn ${t.code}${label ? ` (${label})` : ''}, loại ${kind}: xem chi tiết">${t.code}</a>
             <div class="st-mat">${label ? `${label} · ${kind}` : kind}</div>
           </div>
-          <span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span>
+          <div class="st-state">${KN.ui.useSwitch(t)}<span class="flag tone-${s.tone}">${icon(s.icon)}<span>${s.label}</span></span></div>
         </header>
         <div class="st-body">
           <div class="st-tank${wide ? ' is-wide' : ''}">${tankSvg(m, { w: wide ? (lg ? 150 : 132) : lg ? 100 : 88, h: lg ? 122 : 106 })}</div>
           ${figs}
         </div>
-        <footer class="st-foot">
+        ${off ? '' : html`<footer class="st-foot">
           ${m.alert ? html`<span class="st-alert${hit ? ' is-hit' : ''}" title="${KN.ui.alertText(m.alert)}">${icon('bell')}<span>${KN.ui.alertText(m.alert)}</span></span>` : html`<span></span>`}
           ${m.status === 'over' ? '' : html`<button type="button" class="btn btn-sm" data-action="refill" data-tank="${t.id}" aria-label="Nạp liệu bồn ${t.code}">${icon('refill')}Nạp liệu</button>`}
-        </footer>
+        </footer>`}
       </article>`;
   }
 

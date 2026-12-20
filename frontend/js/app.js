@@ -36,7 +36,7 @@
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['guide']);
   /** Nút thao tác cần quyền ghi dữ liệu (tài khoản "Chỉ xem" không dùng được). */
-  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-edit|tx-delete)$/;
+  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-edit|tank-use|tx-delete)$/;
   /** Dòng bản quyền ở chân trang (cả màn hình đăng nhập). */
   const COPYRIGHT = `© ${window.KNCalc.vnParts(Date.now()).y} · Bản quyền thuộc quản lý KovaNanoPro`;
 
@@ -531,6 +531,28 @@
     }
   }
 
+  /**
+   * Nút gạt bật / tắt dùng bồn (bảng Bồn chứa, Màn hình giám sát, trang chi tiết): gạt sang ngay, lưu xong trang tự vẽ lại;
+   * không lưu được thì gạt về như cũ.
+   */
+  async function switchUse(el) {
+    if (el.getAttribute('aria-busy') === 'true') return;
+    const id = el.dataset.tank;
+    const on = el.getAttribute('aria-checked') !== 'true';
+    const focused = document.activeElement === el;
+    el.setAttribute('aria-busy', 'true');
+    el.setAttribute('aria-checked', String(on));
+    const ok = await KN.forms.setUse(id, on);
+    await new Promise((r) => requestAnimationFrame(() => r())); // trang vẽ lại ở khung hình này
+    if (el.isConnected) {
+      el.removeAttribute('aria-busy');
+      if (!ok) el.setAttribute('aria-checked', String(!on));
+    } else if (focused && (!document.activeElement || document.activeElement === document.body)) {
+      const again = viewEl.querySelector(`[data-action="tank-use"][data-tank="${CSS.escape(id)}"]`);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+
   function onAction(e) {
     const el = e.target.closest('[data-action]');
     if (!el || el.disabled) return;
@@ -547,6 +569,7 @@
         break;
       case 'tank-new': F.openTank(); break;
       case 'tank-edit': F.openTank(el.dataset.tank); break;
+      case 'tank-use': switchUse(el); break;
       case 'barem': F.openBarem(el.dataset.tank); break;
       case 'tx-delete': deleteTx(el.dataset.id); break;
       case 'backup': backup(); break;

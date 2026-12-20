@@ -12,7 +12,7 @@
   const C = window.KNCalc;
   const fmt = KN.fmt;
   const { html, icon } = KN.ui;
-  const ORDER = ['critical', 'empty', 'over', 'low', 'ok', 'nodata'];
+  const ORDER = ['critical', 'empty', 'over', 'low', 'ok', 'nodata', 'off'];
   const ALL = 'all';
   const GROUPS = [[ALL, 'Giám sát tổng'], ...Object.entries(C.TANK_GROUPS).map(([k, v]) => [k, v.label])];
   const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
@@ -35,16 +35,19 @@
   function stage(ms) {
     const withData = ms.filter((m) => m.hasData);
     const stock = withData.reduce((a, m) => a + m.balanceKg, 0);
-    const capL = ms.reduce((a, m) => a + (m.capL || 0), 0);
-    const volL = withData.reduce((a, m) => a + Math.max(0, m.volL), 0);
+    // Tồn: mọi bồn đang hiện; % dung tích: chỉ bồn đang dùng (bồn đã tắt không tính là chỗ chứa)
+    const inUse = ms.filter((m) => m.active);
+    const offN = ms.length - inUse.length;
+    const capL = inUse.reduce((a, m) => a + (m.capL || 0), 0);
+    const volL = inUse.reduce((a, m) => a + (m.hasData ? Math.max(0, m.volL) : 0), 0);
     const title = groupLabel(state.group) + (state.kind ? ` · ${kindLabel(state.kind)}` : '');
     return html`
       <div class="hmi-head">
         <h2 class="hmi-title" id="hmi-title">${title}</h2>
         <div class="hmi-sum">
-          <span><strong>${ms.length}</strong> bồn · <strong>${withData.length}</strong> có số liệu</span>
+          <span><strong>${ms.length}</strong> bồn · <strong>${withData.length}</strong> có số liệu${offN ? html` · <strong>${offN}</strong> không dùng` : ''}</span>
           <span>Tồn <strong>${fmt.kg(stock, 0)}</strong></span>
-          <span>Đang chứa <strong>${fmt.pct(capL ? (volL / capL) * 100 : 0)}</strong> tổng dung tích</span>
+          <span${offN ? KN.ui.raw(' title="Tính trên các bồn đang dùng"') : ''}>Đang chứa <strong>${fmt.pct(capL ? (volL / capL) * 100 : 0)}</strong> tổng dung tích</span>
         </div>
       </div>
       ${ms.length

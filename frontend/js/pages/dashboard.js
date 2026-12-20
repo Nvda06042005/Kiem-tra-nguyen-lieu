@@ -69,8 +69,9 @@
   function coverage(D) {
     const known = D.rows.filter((r) => r.known).length;
     const all = D.rows.length;
+    const off = D.rows.filter((r) => !r.known && !C.tankActive(r.t)).length;
     if (!known) return `Chưa bồn nào có số liệu đến ngày ${fmt.dayKey(D.to)} — ghi Đo mức mỗi bồn một lần để bắt đầu.`;
-    return known === all ? `Cộng đủ ${all} bồn.` : `Cộng ${known}/${all} bồn đã có số liệu; ${all - known} bồn chưa có số liệu nên chưa tính.`;
+    return known === all ? `Cộng đủ ${all} bồn.` : `Cộng ${known}/${all} bồn đã có số liệu; ${all - known} bồn chưa có số liệu nên chưa tính${off ? ` (trong đó ${off} bồn không dùng)` : ''}.`;
   }
   const flowNum = (st) => (Math.abs(st.value) < 0.05 ? '0' : st.signed ? fmt.signed(st.value, '', 1) : fmt.n(st.value, 1));
 
@@ -92,6 +93,9 @@
       })}</ol>
       <p class="flow-note">${icon('info')}<span>${coverage(D)} Số của từng bồn xem ở bảng bên dưới.</span></p>`;
   }
+
+  /** Chữ ở dòng của bồn chưa có số liệu (trang web và file Excel). */
+  const noData = (D) => `Chưa có số liệu đến ngày ${fmt.dayKey(D.to)}`;
 
   function table(D) {
     if (!D.rows.length) {
@@ -117,9 +121,11 @@
           </tr></thead>
           <tbody>${D.rows.map((r) => {
             const label = C.tankLabel(r.t);
-            const link = html`<a href="#/tank/${encodeURIComponent(r.t.id)}">${r.t.code}</a>${label ? html` <span class="muted">${label}</span>` : ''}`;
+            const off = !C.tankActive(r.t);
+            const link = html`<a href="#/tank/${encodeURIComponent(r.t.id)}">${r.t.code}</a>${label ? html` <span class="muted">${label}</span>` : ''}${off
+              ? html` <span class="off-mark" title="Bồn không dùng">${icon('cross')}<span>Không dùng</span></span>` : ''}`;
             if (!r.known) {
-              return html`<tr class="row-dim"><th scope="row">${link}</th><td colspan="7" class="muted">Chưa có số liệu đến ngày ${fmt.dayKey(D.to)}</td></tr>`;
+              return html`<tr class="row-dim"><th scope="row">${link}</th><td colspan="7" class="muted">${noData(D)}</td></tr>`;
             }
             return html`<tr>
               <th scope="row">${link}</th>
@@ -167,7 +173,7 @@
       section: 'Tồn kho từng bồn (kg)',
       note: 'Đơn vị kg. Tồn cuối kỳ = tồn đầu kỳ + nạp − xuất ± điều chỉnh ± đo mức. Cột “Đo mức ±”: lần đo đầu tiên của bồn (ghi tồn đầu) và phần chênh lệch khi đo lại so với sổ.',
       columns: [
-        { header: 'Bồn', width: 11, type: 'text' },
+        { header: 'Bồn', width: D.rows.some((r) => !C.tankActive(r.t)) ? 17 : 11, type: 'text' },
         { header: 'Tồn đầu kỳ', width: 13, type: 'number', decimals: 1 },
         { header: 'Nạp', width: 12, type: 'number', decimals: 1 },
         { header: 'Xuất', width: 12, type: 'number', decimals: 1 },
@@ -177,10 +183,10 @@
         { header: 'Mức cuối kỳ', width: 11, type: 'number', decimals: 1, pct: true },
       ],
       rows: D.rows.map((r) => {
-        const name = [r.t.code, C.tankLabel(r.t)].filter(Boolean).join(' ');
+        const name = [r.t.code, C.tankLabel(r.t), C.tankActive(r.t) ? '' : '(không dùng)'].filter(Boolean).join(' ');
         return r.known
           ? [name, r.s.open, r.s.refill, r.s.usage, r.s.adj, r.meas, r.s.close, r.pct]
-          : [name, { span: `Chưa có số liệu đến ngày ${fmt.dayKey(D.to)}` }];
+          : [name, { span: noData(D) }];
       }),
       totals: [`Tổng ${known.length} bồn`, sum((r) => r.s.open), sum((r) => r.s.refill), sum((r) => r.s.usage), sum((r) => r.s.adj),
         sum((r) => r.meas), sum((r) => r.s.close), null],
