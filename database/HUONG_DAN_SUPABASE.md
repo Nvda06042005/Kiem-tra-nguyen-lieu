@@ -46,6 +46,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `014_refill_spec_formula.sql` | View `kovanano_refill_specs` thêm cột `formula`: cách tính khối lượng nạp của từng mã (VD `Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg`); chú thích view ghi công thức và chỗ khai báo trên trang web (trang **Quy cách nạp** trong menu Sổ kho). Các cột cũ giữ nguyên, không đổi dòng dữ liệu nào. Tự kiểm tra ở cuối. |
 | `015_refill_spec_without_pallet.sql` | Quy cách nạp **bỏ pallet**, chỉ còn phuy hay tote và số kg mỗi cái: xóa `per` (số phuy một pallet) khỏi quy cách của các mã đã khai báo (VD 101: 1 phuy = 200 kg); view `kovanano_refill_specs` bỏ cột `per_pallet`, `pallet_kg`; sửa chú thích cột `extra`, `unit`, `input`. Không đổi giao dịch nào: phiếu đã ghi theo pallet giữ nguyên, trang web đọc ra số phuy. Tự kiểm tra ở cuối. |
 | `016_refill_slip_drum_count.sql` | Phiếu Nạp nhập kg và **chọn luôn số phuy / tote**: sửa chú thích cột `unit`, `input` của giao dịch theo cách ghi mới (`qty_kg` là số kg thật, số phuy ở `input`). Không đổi dòng dữ liệu nào. |
+| `017_clear_all_slips.sql` | Yêu cầu ngày 21/12/2026: **xóa hết phiếu** (Đo mức, Nạp, Xuất, Điều chỉnh) đã lưu tới 16:41 hôm đó để mọi bồn về 0. Danh sách bồn, thể tích, đường kính, quy cách nạp, ngưỡng cảnh báo và phiếu nhập sau đó giữ nguyên. Phiếu đã xóa còn trong nhật ký (xem **Lấy lại phiếu đã xóa** bên dưới); thiếu bản sao thì hủy cả lô. |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -94,6 +95,25 @@ select public.kovanano_rollback_to('2026-12-16 08:00+07');            -- giờ V
 - Mọi thay đổi **sau** thời điểm đó bị bỏ (kể cả thay đổi đúng). Tài khoản người dùng không bị ảnh hưởng.
 - Lần quay cũng được ghi nhật ký: chọn nhầm thời điểm thì quay tiếp về lúc ngay trước lần quay đó.
 - Các trang đang mở tự tải lại số liệu trong khoảng 15 giây.
+
+### Lấy lại phiếu đã xóa
+
+Migration 017 đã xóa hết phiếu nhập tới 16:41 ngày 21/12/2026 để các bồn về 0. Lấy lại đúng các phiếu đó từ nhật ký, không đụng gì
+tới bồn, cấu hình và phiếu nhập sau này:
+
+```sql
+insert into public.kovanano_tx
+select r.*
+  from public.kovanano_audit a
+ cross join lateral jsonb_populate_record(null::public.kovanano_tx, a.old_row) r
+ where a.table_name = 'kovanano_tx' and a.op = 'DELETE'
+   and a.at = (select applied_at from public.kovanano_schema_migrations where version = 17)
+   and r.tank_id in (select id from public.kovanano_tanks)
+on conflict (id) do nothing;
+```
+
+Phiếu trở lại đúng bồn, đúng thời gian ghi trên phiếu, nên tồn kho tính lại theo cả phiếu cũ lẫn phiếu mới. Chạy lại lần nữa cũng
+không bị trùng.
 
 ### Lấy lại quyền quản trị
 

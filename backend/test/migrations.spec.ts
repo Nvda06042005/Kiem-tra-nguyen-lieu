@@ -386,6 +386,46 @@ describeDb('migration trên PostgreSQL', () => {
     expect(+stock.kg).toBe(1600 + 600 + 780 + 50);
   });
 
+  it('017 trên cơ sở dữ liệu đang dùng: xóa hết phiếu đã nhập, mọi bồn về 0; giữ bồn, cấu hình và phiếu nhập sau; lấy lại được', async () => {
+    const db = await createDatabase('kovanano_migrations_017');
+    await applyMigrations(db, upTo(16));
+    // Bồn đã nhập kích thước, ngưỡng cảnh báo, bồn đang tắt, mã 2 bồn; đủ bốn loại phiếu. x7 ghi lùi ngày nhưng nhập sau mốc xóa
+    await sql(db, `
+      update kovanano_tanks set geometry = geometry || '{"D": 1274, "H": 1647.36}', extra = extra || '{"alert": {"on": true, "kg": 300, "unit": "kg"}}' where id = 't104';
+      update kovanano_tanks set extra = extra || '{"active": false}' where id = 't105';
+      insert into kovanano_tx (id, tank_id, type, ts, qty_kg, measured_kg, density, unit, input, extra) values
+        ('x1', 't104', 'measure', '2026-12-21 16:02+07', null, 65.3, 1, null, '{"mode": "sheet", "V": 2.1, "D": 1.274, "hCm": 159.7, "density": 1}', '{}'),
+        ('x2', 't101', 'refill', '2026-12-18 14:09+07', 500, null, 1, 'kg', null, '{}'),
+        ('x3', 't101', 'measure', '2026-12-18 16:41+07', null, 1252, 1, null, null, '{}'),
+        ('x4', 't102', 'usage', '2026-12-19 08:00+07', 40, null, 1, 'kg', null, '{}'),
+        ('x5', 't105', 'adjust', '2026-12-19 09:00+07', -12.5, null, 1, 'kg', null, '{}'),
+        ('x6', 't117', 'measure', '2026-12-20 09:00+07', null, 9000, 1.2, null, null, '{"part": 2}'),
+        ('x7', 't103', 'refill', '2026-12-20 07:00+07', 200, null, 1, 'kg', null, '{}');
+      alter table kovanano_tx disable trigger all;
+      update kovanano_tx set inserted_at = case id when 'x7' then '2026-12-21 16:41:01+07' when 'x6' then '2026-12-21 16:41+07' else ts end::timestamptz;
+      alter table kovanano_tx enable trigger all;`);
+    const others = ['kovanano_tanks', 'kovanano_materials', 'kovanano_settings', 'kovanano_users', 'kovanano_backups'];
+    const kept = () => Promise.all(others.map((t) => sql(db, `select * from ${t} order by 1`)));
+    const slips = () => sql<Record<string, unknown>>(db, 'select * from kovanano_tx order by id');
+    const stock = () => sql(db, 'select tank_id, balance_kg::float8 as kg, slips::int as slips from kovanano_tank_stock where slips > 0 or balance_kg <> 0 order by 1');
+    const [keptBefore, before, stockBefore] = await Promise.all([kept(), slips(), stock()]);
+    expect(stockBefore.map((s) => s.tank_id)).toEqual(['t101', 't102', 't103', 't104', 't105', 't117~2']);
+
+    expect(await applyMigrations(db, upTo(17))).toEqual(['017_clear_all_slips.sql']);
+    expect(await kept()).toEqual(keptBefore);
+    expect(await slips()).toEqual(before.filter((x) => x.id === 'x7'));
+    expect(await stock()).toEqual([{ tank_id: 't103', kg: 200, slips: 1 }]); // các bồn khác: không phiếu nào, tồn 0
+
+    // Lấy lại bằng đúng câu lệnh ghi trong tài liệu; chạy hai lần không trùng. Chỉ thời điểm lưu là mới
+    const guide = readFileSync(join(DIR, '..', 'HUONG_DAN_SUPABASE.md'), 'utf8');
+    const restore = /```sql\r?\n(insert into public\.kovanano_tx[\s\S]*?)```/.exec(guide)![1];
+    await sql(db, restore);
+    await sql(db, restore);
+    const noStamp = (list: Record<string, unknown>[]) => list.map((x) => ({ ...x, inserted_at: null }));
+    expect(noStamp(await slips())).toEqual(noStamp(before));
+    expect(await stock()).toEqual(stockBefore);
+  });
+
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {
     const uid = '11111111-2222-3333-4444-555555555555';
     await sql(url, `
