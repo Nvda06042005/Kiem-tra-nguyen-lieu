@@ -407,27 +407,12 @@
     const lim = fmt.kg(+a.kg, 3) + (p != null ? ` (≈ ${fmt.pct(p, p < 10 ? 1 : 0)})` : '');
     return `Báo dưới ${lim} · ${near}`;
   }
-  /**
-   * Quy cách nạp viết gọn (p: C.packOf của bồn): "1 pallet = 4 phuy × 200 kg = 800 kg"; một pallet chỉ một phuy / tote:
-   * "1 tote = 1.000 kg". Chưa khai báo → ''.
-   */
-  function packText(p) {
-    if (!p) return '';
-    return p.per > 1 ? `1 pallet = ${p.per} ${p.type} × ${fmt.kg(p.kg)} = ${fmt.kg(p.palletKg)}` : `1 ${p.type} = ${fmt.kg(p.kg)}`;
-  }
-  /** Phiếu nạp nhập theo quy cách: "2 pallet = 8 phuy × 200 kg", "3 phuy × 200 kg"; phiếu khác → ''. */
+  /** Quy cách nạp viết gọn (p: C.packOf của bồn): "1 phuy = 200 kg", "1 tote = 1.000 kg"; chưa khai báo → ''. */
+  const packText = (p) => (p ? `1 ${p.type} = ${fmt.kg(p.kg)}` : '');
+  /** Phiếu nạp nhập theo quy cách: "3 phuy × 200 kg"; phiếu khác → ''. */
   function txPackText(x) {
     const p = C.txPack(x);
-    if (!p) return '';
-    const each = `${p.type} × ${fmt.kg(p.kg)}`;
-    return p.unit === 'pallet' ? `${fmt.n(p.n, 3)} pallet = ${fmt.n(p.items, 3)} ${each}` : `${fmt.n(p.n, 3)} ${each}`;
-  }
-  /** Số phuy / tote nguyên vừa khối lượng kg (f: C.packFit): "6 phuy = 1 pallet + 2 phuy", "4 phuy = 1 pallet", "3 phuy", "2 tote". */
-  function packFitText(f) {
-    if (!f) return '';
-    const items = `${fmt.n(f.items, 0)} ${f.type}`;
-    if (!f.pallets) return items;
-    return `${items} = ${fmt.n(f.pallets, 0)} pallet${f.loose ? ` + ${fmt.n(f.loose, 0)} ${f.type}` : ''}`;
+    return p ? `${fmt.n(p.items, 3)} ${p.type} × ${fmt.kg(p.kg)}` : '';
   }
   function tankOptions(selected, { all = false, allLabel = 'Tất cả bồn', onlyValid = false } = {}) {
     const st = KN.store;
@@ -681,7 +666,7 @@
 
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, BRAND, plantName,
-    toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText, packText, txPackText, packFitText,
+    toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText, packText, txPackText,
     sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useKnob, tankName, listText, tankFile, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };

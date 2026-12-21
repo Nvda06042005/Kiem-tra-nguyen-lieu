@@ -61,7 +61,7 @@
   const RF_COLS = [
     { k: 'ts', label: 'Thời gian' },
     { k: 'kg', label: 'Lượng nạp (kg)', num: true },
-    { k: 'pack', label: 'Quy cách', name: 'Quy cách nạp', title: 'Nạp theo quy cách (pallet, phuy, tote) — bấm để xếp theo số phuy / tote' },
+    { k: 'pack', label: 'Quy cách', name: 'Quy cách nạp', title: 'Nạp theo quy cách (phuy, tote) — bấm để xếp theo số phuy / tote' },
     { k: 'L', label: 'Thể tích (L)', num: true },
     { k: 'before', label: 'Tồn trước (kg)', num: true },
     { k: 'after', label: 'Tồn sau (kg)', num: true },
@@ -78,7 +78,7 @@
       const geo = st.geoOf(o.t);
       o.kg = o.r ? o.r.delta : o.x.qtyKg;
       o.L = o.x.qtyL != null ? o.x.qtyL : o.kg / dens;
-      o.pk = C.txPack(o.x); // nạp theo quy cách: số pallet / phuy / tote đã nhập
+      o.pk = C.txPack(o.x); // nạp theo quy cách: số phuy / tote đã nhập
       o.packText = KN.ui.txPackText(o.x);
       const capL = geo.valid ? geo.capacityL : 0;
       o.pctAfter = capL > 0 && o.r ? (o.r.after / dens / capL) * 100 : null;

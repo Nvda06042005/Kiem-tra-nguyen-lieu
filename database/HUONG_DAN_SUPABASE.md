@@ -44,6 +44,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `012_volume_by_tank_type.sql` | Bồn chưa ai nhập kích thước (đang chung số tạm 1,696 m³) lấy dung tích theo loại: 2m3 = 2 m³, 6m3 = 6 m³, 7m3 = 7 m³, 14m3 = 14 m³, tote = 1 m³, phuy = 0,2 m³. Bồn đã nhập số, bồn chưa chọn loại (113, 115, 122), mã 2 bồn và bồn đang có tồn nhiều hơn cỡ bồn giữ nguyên; không động tới giao dịch. Tự kiểm tra ở cuối như 011. |
 | `013_refill_pack_spec.sql` | **Quy cách nạp**: view `kovanano_refill_specs` (quy cách nạp của từng mã bồn: phuy hay tote, kg mỗi cái, số cái trên một pallet); điền sẵn bồn 101 = 1 pallet = 4 phuy × 200 kg = 800 kg (101 đã có quy cách hợp lệ thì giữ); chú thích cột `extra` của bồn, `unit` và `input` của giao dịch. Không đổi giao dịch nào. Tự kiểm tra ở cuối. |
 | `014_refill_spec_formula.sql` | View `kovanano_refill_specs` thêm cột `formula`: cách tính khối lượng nạp của từng mã (VD `Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg`); chú thích view ghi công thức và chỗ khai báo trên trang web (trang **Quy cách nạp** trong menu Sổ kho). Các cột cũ giữ nguyên, không đổi dòng dữ liệu nào. Tự kiểm tra ở cuối. |
+| `015_refill_spec_without_pallet.sql` | Quy cách nạp **bỏ pallet**, chỉ còn phuy hay tote và số kg mỗi cái: xóa `per` (số phuy một pallet) khỏi quy cách của các mã đã khai báo (VD 101: 1 phuy = 200 kg); view `kovanano_refill_specs` bỏ cột `per_pallet`, `pallet_kg`; sửa chú thích cột `extra`, `unit`, `input`. Không đổi giao dịch nào: phiếu đã ghi theo pallet giữ nguyên, trang web đọc ra số phuy. Tự kiểm tra ở cuối. |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -67,12 +68,12 @@ select day, created_at, materials, tanks, tx, pg_size_pretty(octet_length(data):
 đang dùng hay đã tắt, `volume_m3` thể tích, `balance_kg` / `balance_l` tồn kho, `fill_pct` % thể tích, `density` tỉ trọng của lần đo gần
 nhất, `last_measure_vn` / `last_refill_vn` lần đo, lần nạp gần nhất (giờ Việt Nam), `slips` số phiếu. View chỉ để xem, không sửa được.
 
-`kovanano_refill_specs` cũng vậy, mỗi dòng một mã bồn: `pack_type` phuy hoặc tote, `kg_each` kg mỗi phuy / tote, `per_pallet` số
-phuy / tote trên một pallet, `pallet_kg` kg một pallet (= `per_pallet` × `kg_each`), `spec` viết gọn (VD `1 pallet = 4 phuy × 200 kg
-= 800 kg`), `formula` cách tính khối lượng nạp (VD `Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg`); mã chưa khai báo
-thì các cột này trống. Khai báo, sửa hay bỏ quy cách trên trang web (trang **Quy cách nạp** trong menu Sổ kho, hoặc ngay trên
+`kovanano_refill_specs` cũng vậy, mỗi dòng một mã bồn: `pack_type` phuy hoặc tote, `kg_each` kg mỗi phuy / tote, `spec` viết
+gọn (VD `1 phuy = 200 kg`), `formula` cách tính khối lượng nạp (VD `Khối lượng nạp = số phuy × 200 kg`); mã chưa khai báo thì các
+cột này trống. Khai báo, sửa hay bỏ quy cách trên trang web (trang **Quy cách nạp** trong menu Sổ kho, hoặc ngay trên
 phiếu **Nạp**).
-Phiếu nạp theo quy cách có `unit` = `pallet` / `phuy` / `tote`, số đã nhập ở `input`; `qty_kg` vẫn là kg.
+Phiếu nạp theo quy cách có `unit` = `phuy` / `tote` (phiếu ghi trước khi bỏ pallet có thể là `pallet`), số đã nhập ở `input`;
+`qty_kg` vẫn là kg.
 
 ### Quay dữ liệu về thời điểm trước
 

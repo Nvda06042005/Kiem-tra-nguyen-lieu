@@ -1,9 +1,9 @@
 /*
  * KovaNano — Trang Quy cách nạp (menu Sổ kho). Như Lịch sử nạp và Tiêu thụ theo ngày: chọn bồn trước → quy cách nạp của mã đó
- * (hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, một pallet có mấy cái), nút khai báo / sửa (hộp thoại
- * KN.forms.openPack qua data-action="tank-pack" trong app.js), cách tính khối lượng nạp với đúng số của bồn; cuối trang là bảng
- * các mã đã khai báo. Quy cách lưu ở extra.pack của mã (C.packNorm), dùng chung cho mọi bồn của mã; phiếu Nạp của mã đã khai
- * báo nhập theo số pallet / phuy / tote. Công thức chung: Hướng dẫn & công thức, mục 11.
+ * (hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg), nút khai báo / sửa (hộp thoại KN.forms.openPack qua
+ * data-action="tank-pack" trong app.js), cách tính khối lượng nạp với đúng số của bồn; cuối trang là bảng các mã đã khai báo.
+ * Quy cách lưu ở extra.pack của mã (C.packNorm), dùng chung cho mọi bồn của mã; phiếu Nạp của mã đã khai báo nhập theo số
+ * phuy / tote. Công thức chung: Hướng dẫn & công thức, mục 11.
  */
 (function () {
   'use strict';
@@ -17,15 +17,10 @@
     { k: 'code', label: 'Mã bồn' },
     { k: 'type', label: 'Hàng về bằng' },
     { k: 'kg', label: 'Mỗi phuy / tote (kg)', num: true },
-    { k: 'per', label: 'Số trên 1 pallet', num: true },
-    { k: 'pallet', label: '1 pallet (kg)', num: true },
-    { k: '', label: 'Phiếu Nạp nhập theo' },
   ];
   const WORDS = { code: ['A → Z', 'Z → A'], type: ['A → Z', 'Z → A'] };
   const typeLabel = (p) => C.PACK_TYPES[p.type].label;
-  const entryText = (p) => (p.per > 1 ? `số pallet hoặc số ${p.type}` : `số ${p.type}`);
   const hrefOf = (t) => '#/packs?tank=' + encodeURIComponent(t.id);
-  const kv = (label, value, sub) => html`<div><dt>${label}</dt><dd>${value}${sub ? html` <span class="muted">${sub}</span>` : ''}</dd></div>`;
   const rfActions = (t) => html`<button type="button" class="btn" data-action="refill" data-tank="${t.id}">${icon('refill')}Ghi phiếu nạp</button>`;
   const byCode = (a, b) => String(a.code.code).localeCompare(String(b.code.code), 'vi', { numeric: true });
 
@@ -39,8 +34,7 @@
       const units = st.unitsOf(code);
       rows.push({ code, p, units, first: units[0] || code });
     }
-    const get = (o, k) => (k === 'code' ? String(o.code.code) : k === 'type' ? typeLabel(o.p) : k === 'kg' ? o.p.kg : k === 'per' ? o.p.per
-      : k === 'pallet' ? (o.p.per > 1 ? o.p.palletKg : null) : null);
+    const get = (o, k) => (k === 'code' ? String(o.code.code) : k === 'type' ? typeLabel(o.p) : o.p.kg);
     return KN.ui.sortBy(rows, P.sort, get, byCode);
   }
 
@@ -57,18 +51,13 @@
       return html`<section class="card" data-slot="pack-spec">
         <header class="card-head"><div><h2>Quy cách nạp ${who}</h2>${shared}</div></header>
         ${empty('Chưa khai báo quy cách nạp',
-          'Hàng về bằng phuy hay tote thì khai báo mỗi phuy / tote nặng bao nhiêu kg và một pallet có mấy cái — phiếu Nạp sẽ nhập theo số pallet, phuy, tote, khối lượng (kg) tự tính. Hàng về bằng xe bồn thì không cần khai báo: phiếu Nạp nhập kg, tấn, lít như thường.', btn)}
+          'Hàng về bằng phuy hay tote thì khai báo mỗi phuy / tote nặng bao nhiêu kg — phiếu Nạp sẽ nhập theo số phuy, tote, khối lượng (kg) tự tính. Hàng về bằng xe bồn thì không cần khai báo: phiếu Nạp nhập kg, tấn, lít như thường.', btn)}
       </section>`;
     }
     return html`<section class="card" data-slot="pack-spec">
       <header class="card-head wrap"><div><h2>Quy cách nạp ${who}</h2>${shared}</div>${btn}</header>
       <p class="pack-hero">${icon('package')}<strong>${KN.ui.packText(p)}</strong></p>
-      <dl class="kv cols-2">
-        ${kv('Hàng về bằng', typeLabel(p))}
-        ${kv(`Mỗi ${p.type} nặng`, fmt.kg(p.kg))}
-        ${kv('Một pallet', p.per > 1 ? `${fmt.n(p.per, 0)} ${p.type} = ${fmt.kg(p.palletKg)}` : `1 ${p.type}`, p.per > 1 ? '' : '— không nạp theo pallet')}
-        ${kv('Phiếu Nạp nhập theo', entryText(p), '— khối lượng (kg) tự tính')}
-      </dl>
+      <p class="muted">Hàng về bằng ${p.type}: phiếu Nạp nhập theo số ${p.type}, khối lượng (kg) tự tính.</p>
     </section>`;
   }
 
@@ -76,13 +65,8 @@
   function calcCard(t, p) {
     const m = KN.store.metrics(t.id);
     const dens = m && m.density > 0 ? m.density : 1;
-    const exKg = 2 * (p.per > 1 ? p.palletKg : p.kg);
-    const lines = [];
-    if (p.per > 1) {
-      lines.push(html`<li><code>1 pallet = ${fmt.n(p.per, 0)} × ${fmt.n(p.kg)} kg = ${fmt.kg(p.palletKg)}</code> <span class="muted">(số ${p.type} trên 1 pallet × khối lượng 1 ${p.type})</span></li>`);
-      lines.push(html`<li>Nhập theo pallet: <code>Khối lượng nạp = Số pallet × ${fmt.kg(p.palletKg)}</code> — VD 2 pallet = 2 × ${fmt.n(p.palletKg)} = <strong>${fmt.kg(2 * p.palletKg)}</strong> (${fmt.n(2 * p.per, 0)} ${p.type}).</li>`);
-    }
-    lines.push(html`<li>Nhập theo ${p.type}: <code>Khối lượng nạp = Số ${p.type} × ${fmt.kg(p.kg)}</code> — VD 3 ${p.type} = 3 × ${fmt.n(p.kg)} = <strong>${fmt.kg(3 * p.kg)}</strong>.</li>`);
+    const exKg = 3 * p.kg;
+    const lines = [html`<li><code>Khối lượng nạp = Số ${p.type} × ${fmt.kg(p.kg)}</code> — VD 3 ${p.type} = 3 × ${fmt.n(p.kg)} = <strong>${fmt.kg(exKg)}</strong>.</li>`];
     lines.push(html`<li><code>Thể tích nạp = Khối lượng nạp ÷ Tỉ trọng</code> — tỉ trọng của bồn ${fmt.n(dens, 3)} kg/L (${m && m.lastMeasure ? 'lần đo mức gần nhất' : 'chưa đo — tạm tính 1'}): ${fmt.kg(exKg)} ÷ ${fmt.n(dens, 3)} = <strong>${fmt.L(exKg / dens)}</strong>.</li>`);
     if (m && m.capL > 0) {
       if (m.hasData) {
@@ -90,7 +74,7 @@
         const room = Math.max(0, m.capKg - bal);
         const f = C.packFit(t, room);
         lines.push(html`<li>Phần trống của bồn: <code>Còn trống = ${fmt.L(m.capL)} × ${fmt.n(dens, 3)} − ${fmt.kg(bal)} = ${fmt.kg(room)}</code> → ${f && f.items
-          ? html`vừa <strong>${KN.ui.packFitText(f)}</strong> (${fmt.kg(f.items * f.kg)})` : html`không còn đủ chỗ cho 1 ${p.type}`}.</li>`);
+          ? html`vừa <strong>${fmt.n(f.items, 0)} ${f.type}</strong> (${fmt.kg(f.items * f.kg)})` : html`không còn đủ chỗ cho 1 ${p.type}`}.</li>`);
       } else {
         lines.push(html`<li>Phần trống của bồn: bồn chưa có số liệu — ghi <strong>Đo mức</strong> một lần để biết bồn còn trống bao nhiêu, vừa bao nhiêu ${p.type}.</li>`);
       }
@@ -119,9 +103,6 @@
                 <th scope="row"><a href="${hrefOf(o.first)}">${o.code.code}</a>${o.units.length > 1 ? html` <span class="muted small">(${fmt.n(o.units.length, 0)} bồn)</span>` : ''}</th>
                 <td>${typeLabel(o.p)}</td>
                 <td class="num">${fmt.n(o.p.kg)}</td>
-                <td class="num">${o.p.per > 1 ? fmt.n(o.p.per, 0) : '—'}</td>
-                <td class="num">${o.p.per > 1 ? fmt.n(o.p.palletKg) : '—'}</td>
-                <td>${entryText(o.p)}</td>
               </tr>`;
             })}</tbody>
           </table></div>`
@@ -137,7 +118,7 @@
       return html`
         <section class="card pick-card">
           <header class="card-head"><div><h2>Chọn bồn</h2><p class="card-sub">${t ? 'Đang xem quy cách nạp của bồn được tô đậm · bấm bồn khác để đổi'
-            : 'Bấm một bồn để khai báo hoặc sửa quy cách nạp: hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, một pallet có mấy cái'}</p></div></header>
+            : 'Bấm một bồn để khai báo hoặc sửa quy cách nạp: hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg'}</p></div></header>
           ${KN.ui.tankPicker(P.tank, hrefOf)}
         </section>
         ${t ? KN.ui.tankHeadSlot(t, rfActions(t)) : ''}

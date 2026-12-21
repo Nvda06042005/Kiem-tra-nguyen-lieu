@@ -690,20 +690,17 @@ button.al-lim:focus-visible { outline: 2px solid var(--focus); outline-offset: 2
 .al-hint strong { font-variant-numeric: tabular-nums; }
 .al-hint.is-warn { color: var(--serious-ink); }
 .alert-note > .ic { flex: none; margin-top: 1px; color: var(--serious-ink); }
-/* Khung quy cách nạp (form bồn, hộp thoại Quy cách nạp): Không / Phuy / Tote, rồi kg mỗi phuy và số phuy một pallet */
+/* Khung quy cách nạp (hộp thoại Quy cách nạp): Không / Phuy / Tote, rồi kg mỗi phuy / tote */
 .pack-box {
   display: grid; gap: 10px; min-width: 0; margin: 4px 0 12px; padding: 10px 14px 12px;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2);
 }
-.pack-box[hidden] { display: none; }
 .pack-box > legend { float: left; width: 100%; padding: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
 .pack-box > .segmented { justify-self: start; }
-.pack-body { display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 0 16px; }
-.pack-body[hidden] { display: none; }
+.pack-body { max-width: 200px; }
 .pack-body .field { margin-bottom: 0; }
 .pack-sum { font-size: 13px; line-height: 1.45; }
 .pack-sum:empty { display: none; }
-.pack-sum strong { font-variant-numeric: tabular-nums; }
 /* Phiếu Nạp: quy cách nạp của bồn đang chọn + nút sửa / khai báo */
 .pack-line { font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .pack-line:empty { display: none; }
@@ -713,9 +710,9 @@ button.al-lim:focus-visible { outline: 2px solid var(--focus); outline-offset: 2
 /* Trang Quy cách nạp: quy cách viết to ở đầu thẻ; mã của bồn đang xem tô nền trong bảng các mã đã khai báo */
 .pack-hero { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; font-size: 19px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .pack-hero > .ic { width: 24px; height: 24px; flex: none; color: var(--accent); }
+[data-slot="pack-calc"] > .formula-list + p { margin-top: 10px; }
 .pk-table tr.is-sel > th, .pk-table tr.is-sel > td { background: var(--today-bg); }
 .pk-table tr.is-sel > th a { font-weight: 700; }
-@media (max-width: 480px) { .pack-body { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .switch-track, .switch-track::after { transition: none; } }
 .input-group { display: flex; min-width: 0; }
 .input-group > input, .input-group > select:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); flex: 1; min-width: 0; }

@@ -90,16 +90,13 @@ describeDb('migration trên PostgreSQL', () => {
       expect([t.code, t.geometry, t.extra.noD]).toEqual([t.code, { ...DEFAULT_GEO, D: size.D, H: size.H }, size.noD]);
     }
 
-    // 013: quy cách nạp của bồn 101 — 1 pallet = 4 phuy × 200 kg; các mã khác chưa khai báo
-    expect(t101.extra.pack).toEqual({ type: 'phuy', kg: 200, per: 4 });
+    // 013, 015: quy cách nạp của bồn 101 — 1 phuy = 200 kg (015 bỏ pallet); các mã khác chưa khai báo
+    expect(t101.extra.pack).toEqual({ type: 'phuy', kg: 200 });
     expect(tanks.filter((t) => t.extra.pack).map((t) => t.code)).toEqual(['101']);
     const specs = await sql<Record<string, unknown>>(url, 'select * from kovanano_refill_specs');
     expect(specs).toHaveLength(37);
     expect(specs.filter((s) => s.spec)).toEqual([
-      {
-        tank_id: 't101', code: '101', pack_type: 'phuy', kg_each: '200', per_pallet: 4, pallet_kg: '800', spec: '1 pallet = 4 phuy × 200 kg = 800 kg',
-        formula: 'Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg', // 014
-      },
+      { tank_id: 't101', code: '101', pack_type: 'phuy', kg_each: '200', spec: '1 phuy = 200 kg', formula: 'Khối lượng nạp = số phuy × 200 kg' },
     ]);
 
     const cols = await sql<{ column_name: string }>(url, "select column_name from information_schema.columns where table_name = 'kovanano_tx'");
@@ -210,7 +207,7 @@ describeDb('migration trên PostgreSQL', () => {
     expect(await slips()).toEqual(tx);
   });
 
-  it('013 trên cơ sở dữ liệu đang dùng: giữ quy cách đã khai báo; view đọc quy cách như trang web; giao dịch không đổi', async () => {
+  it('013 trên cơ sở dữ liệu đang dùng: giữ quy cách đã khai báo; view bỏ quy cách không hợp lệ; giao dịch không đổi', async () => {
     const db = await createDatabase('kovanano_migrations_013');
     await applyMigrations(db, upTo(12));
     const pack = (code: string, p: unknown) => `update kovanano_tanks set extra = extra || '${JSON.stringify({ pack: p })}' where code = '${code}';`;
@@ -246,11 +243,6 @@ describeDb('migration trên PostgreSQL', () => {
       { code: '117', pack_type: 'phuy', kg_each: '1250.75', per_pallet: 4, pallet_kg: '5003.00', spec: '1 pallet = 4 phuy × 1.250,75 kg = 5.003 kg' },
       { code: '118', ...none },
     ]);
-    // Cùng điều kiện hợp lệ với trang web (C.packOf)
-    for (const s of specs) {
-      const p = C.packOf(before.find((t) => t.code === s.code)!.extra);
-      expect([s.code, p ? [p.type, p.kg, p.per, p.palletKg] : null]).toEqual([s.code, s.pack_type ? [s.pack_type, +s.kg_each!, s.per_pallet, +s.pallet_kg!] : null]);
-    }
   });
 
   it('014 trên cơ sở dữ liệu đang dùng: view có thêm công thức khối lượng nạp của từng mã, cột cũ giữ nguyên; dữ liệu không đổi', async () => {
@@ -292,6 +284,78 @@ describeDb('migration trên PostgreSQL', () => {
     expect(view.opts).toContain('security_invoker=true');
     expect(view.note).toContain('trang Quy cách nạp');
     expect(view.note).toContain('pallet_kg = per_pallet × kg_each');
+  });
+
+  it('015 trên cơ sở dữ liệu đang dùng: quy cách nạp bỏ pallet; view chỉ còn kg mỗi phuy / tote, vẫn khóa; giao dịch cũ giữ nguyên', async () => {
+    const db = await createDatabase('kovanano_migrations_015');
+    // Như Supabase: có sẵn hai vai trò này và bảng, view mới tạo trong public tự được cấp quyền cho họ
+    await sql(db, `
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+        if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+      end $$;
+      alter default privileges in schema public grant all on tables to anon, authenticated;`);
+    await applyMigrations(db, upTo(14));
+    const pack = (code: string, p: unknown) => `update kovanano_tanks set extra = extra || '${JSON.stringify({ pack: p })}' where code = '${code}';`;
+    await sql(db, [
+      pack('102', { type: 'tote', kg: 1000 }),
+      pack('103', { type: 'phuy', kg: 180.5, per: 4 }),
+      pack('104', { type: 'phuy', kg: 200, per: 2.5 }), // trước đây không hợp lệ vì số phuy một pallet lẻ → nay chỉ cần loại và kg
+      pack('105', { type: 'bao', kg: 25, per: 40 }), // loại lạ → vẫn không hợp lệ
+      pack('117', { type: 'phuy', kg: 1250.75, per: 4 }), // mã 2 bồn: một dòng cho cả mã
+      `insert into kovanano_tx (id, tank_id, type, ts, qty_kg, qty_l, density, unit, input) values
+         ('x1', 't101', 'refill', now(), 1600, 1600, 1, 'pallet', '{"mode": "pack", "n": 2, "type": "phuy", "kg": 200, "per": 4}');`,
+    ].join('\n'));
+    type Row = { id: string; code: string; extra: Record<string, any> };
+    const read = () => sql<Row>(db, 'select * from kovanano_tanks order by id');
+    const slips = () => sql(db, 'select * from kovanano_tx order by id');
+    const [before, tx] = [await read(), await slips()];
+    expect(await applyMigrations(db, upTo(15))).toEqual(['015_refill_spec_without_pallet.sql']);
+    const after = await read();
+
+    // Chỉ bỏ "per" ở các mã có số phuy một pallet; mọi thứ khác và các mã còn lại giữ nguyên
+    const had = before.filter((t) => t.extra.pack && 'per' in t.extra.pack).map((t) => t.code);
+    expect(had).toEqual(['101', '103', '104', '105', '117']);
+    for (const t of after) {
+      const old = before.find((x) => x.id === t.id)!;
+      if (!had.includes(t.code)) { expect(t).toEqual(old); continue; }
+      const p = { ...old.extra.pack };
+      delete p.per;
+      expect(t.extra).toEqual({ ...old.extra, pack: p, updatedAt: expect.any(Number) });
+    }
+    expect(await slips()).toEqual(tx);
+
+    const cols = await sql<{ column_name: string }>(db, "select column_name from information_schema.columns where table_name = 'kovanano_refill_specs' order by ordinal_position");
+    expect(cols.map((c) => c.column_name)).toEqual(['tank_id', 'code', 'pack_type', 'kg_each', 'spec', 'formula']);
+    type Spec = { code: string; pack_type: string | null; kg_each: string | null; spec: string | null; formula: string | null };
+    const specs = await sql<Spec>(db, "select code, pack_type, kg_each, spec, formula from kovanano_refill_specs where code in ('101', '102', '103', '104', '105', '117', '118') order by code");
+    const none = { pack_type: null, kg_each: null, spec: null, formula: null };
+    expect(specs).toEqual([
+      { code: '101', pack_type: 'phuy', kg_each: '200', spec: '1 phuy = 200 kg', formula: 'Khối lượng nạp = số phuy × 200 kg' },
+      { code: '102', pack_type: 'tote', kg_each: '1000', spec: '1 tote = 1.000 kg', formula: 'Khối lượng nạp = số tote × 1.000 kg' },
+      { code: '103', pack_type: 'phuy', kg_each: '180.5', spec: '1 phuy = 180,5 kg', formula: 'Khối lượng nạp = số phuy × 180,5 kg' },
+      { code: '104', pack_type: 'phuy', kg_each: '200', spec: '1 phuy = 200 kg', formula: 'Khối lượng nạp = số phuy × 200 kg' },
+      { code: '105', ...none },
+      { code: '117', pack_type: 'phuy', kg_each: '1250.75', spec: '1 phuy = 1.250,75 kg', formula: 'Khối lượng nạp = số phuy × 1.250,75 kg' },
+      { code: '118', ...none },
+    ]);
+    // Cùng điều kiện hợp lệ với trang web (C.packOf)
+    for (const s of specs) {
+      const p = C.packOf(after.find((t) => t.code === s.code)!.extra);
+      expect([s.code, p ? [p.type, p.kg] : null]).toEqual([s.code, s.pack_type ? [s.pack_type, +s.kg_each!] : null]);
+    }
+
+    // View tạo lại vẫn khóa với khóa công khai, chạy với quyền của người xem; chú thích không còn pallet
+    const [view] = await sql<{ opts: string[]; note: string; anon: boolean; auth: boolean }>(
+      db, `select reloptions as opts, obj_description('public.kovanano_refill_specs'::regclass, 'pg_class') as note,
+             has_table_privilege('anon', 'public.kovanano_refill_specs', 'select') as anon,
+             has_table_privilege('authenticated', 'public.kovanano_refill_specs', 'select') as auth
+           from pg_class where relname = 'kovanano_refill_specs'`,
+    );
+    expect([view.anon, view.auth]).toEqual([false, false]);
+    expect(view.opts).toContain('security_invoker=true');
+    expect(view.note).toContain('trang Quy cách nạp');
+    expect(view.note).not.toContain('pallet');
   });
 
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {

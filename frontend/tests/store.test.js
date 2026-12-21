@@ -777,7 +777,7 @@ test('ánh xạ dòng: planRows/fromRows giữ nguyên dữ liệu qua máy ch�
   assert.equal(M.canon('tx', back), M.canon('tx', tx));
 });
 
-test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng; phiếu nạp ghi số pallet / phuy và quy cách lúc nạp', async () => {
+test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng; phiếu nạp ghi số phuy và quy cách lúc nạp', async () => {
   const srv = pairServer();
   const { store } = device();
   await store.open(srv.adapter());
@@ -785,22 +785,22 @@ test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng
   const other = device();
   await other.store.open(srv.adapter());
 
-  // Bồn 101: 1 pallet = 4 phuy × 200 kg — số dạng chữ / thừa trường thì chuẩn lại
-  await store.saveTank({ ...store.tank('t101'), pack: { type: 'phuy', kg: '200', per: 4, palletKg: 800 } });
-  assert.deepEqual(srv.db.tanks.get('t101').extra.pack, { type: 'phuy', kg: 200, per: 4 });
+  // Bồn 101: 1 phuy = 200 kg — số dạng chữ, số phuy một pallet (per) lưu trước khi bỏ pallet thì chuẩn lại
+  await store.saveTank({ ...store.tank('t101'), pack: { type: 'phuy', kg: '200', per: 4 } });
+  assert.deepEqual(srv.db.tanks.get('t101').extra.pack, { type: 'phuy', kg: 200 });
   await tick();
-  assert.deepEqual(C.packOf(other.store.tank('t101')), { type: 'phuy', kg: 200, per: 4, palletKg: 800 });
+  assert.deepEqual(C.packOf(other.store.tank('t101')), { type: 'phuy', kg: 200 });
 
-  // Phiếu nạp 2 pallet = 1.600 kg: unit, input đi qua máy chủ nguyên vẹn
-  await store.addTx({ type: 'refill', tankId: 't101', ts: ago(5), qtyKg: 1600, qtyL: 1600, density: 1, unit: 'pallet', input: { mode: 'pack', n: 2, type: 'phuy', kg: 200, per: 4 } });
+  // Phiếu nạp 3 phuy = 600 kg: unit, input đi qua máy chủ nguyên vẹn
+  await store.addTx({ type: 'refill', tankId: 't101', ts: ago(5), qtyKg: 600, qtyL: 600, density: 1, unit: 'phuy', input: { mode: 'pack', n: 3, type: 'phuy', kg: 200 } });
   const row = [...srv.db.tx.values()].find((r) => r.tank_id === 't101');
-  assert.deepEqual([row.qty_kg, row.unit, row.input], [1600, 'pallet', { mode: 'pack', n: 2, type: 'phuy', kg: 200, per: 4 }]);
+  assert.deepEqual([row.qty_kg, row.unit, row.input], [600, 'phuy', { mode: 'pack', n: 3, type: 'phuy', kg: 200 }]);
   await tick();
   const x = other.store.txOfTank('t101')[0];
-  assert.deepEqual(C.txPack(x), { n: 2, unit: 'pallet', type: 'phuy', kg: 200, per: 4, items: 8, totalKg: 1600 });
-  // Đổi quy cách sau đó: phiếu cũ vẫn là 2 pallet × 4 phuy × 200 kg
-  await store.saveTank({ ...store.tank('t101'), pack: { type: 'tote', kg: 1000, per: 1 } });
-  assert.equal(C.txPack(store.txOfTank('t101')[0]).totalKg, 1600);
+  assert.deepEqual(C.txPack(x), { type: 'phuy', kg: 200, items: 3, totalKg: 600 });
+  // Đổi quy cách sau đó: phiếu cũ vẫn là 3 phuy × 200 kg
+  await store.saveTank({ ...store.tank('t101'), pack: { type: 'tote', kg: 1000 } });
+  assert.equal(C.txPack(store.txOfTank('t101')[0]).totalKg, 600);
   // Chọn "Không" hoặc giá trị lạ → bỏ hẳn trường
   await store.saveTank({ ...store.tank('t101'), pack: undefined });
   assert.ok(!('pack' in srv.db.tanks.get('t101').extra));
@@ -809,11 +809,11 @@ test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng
 
   // Mã gồm 2 bồn (117): quy cách của cả mã, sửa ở bồn nào cũng vậy; các phần riêng của từng bồn giữ nguyên
   const parts = clone(srv.db.tanks.get('t117').extra.models);
-  await store.saveTank({ ...store.tank('t117~2'), pack: { type: 'phuy', kg: 180, per: 4 } });
+  await store.saveTank({ ...store.tank('t117~2'), pack: { type: 'phuy', kg: 180 } });
   const extra = srv.db.tanks.get('t117').extra;
-  assert.deepEqual(extra.pack, { type: 'phuy', kg: 180, per: 4 });
+  assert.deepEqual(extra.pack, { type: 'phuy', kg: 180 });
   assert.deepEqual(extra.models, parts);
-  assert.deepEqual(['t117~1', 't117~2'].map((id) => C.packOf(store.tank(id)).palletKg), [720, 720]);
+  assert.deepEqual(['t117~1', 't117~2'].map((id) => C.packOf(store.tank(id)).kg), [180, 180]);
   await tick();
-  assert.deepEqual(['t117~1', 't117~2'].map((id) => C.packOf(other.store.tank(id)).palletKg), [720, 720]);
+  assert.deepEqual(['t117~1', 't117~2'].map((id) => C.packOf(other.store.tank(id)).kg), [180, 180]);
 });

@@ -574,7 +574,7 @@
     const now = Date.now();
     const out = { ...t, code, updatedAt: now, name: String(t.name || '').trim() || `Bồn ${code}` };
     if (!Object.prototype.hasOwnProperty.call(C.TANK_GROUPS, out.group)) delete out.group;
-    // Quy cách nạp (của cả mã): chỉ lưu { type, kg, per } hợp lệ; chọn "Không" hoặc giá trị lạ thì bỏ hẳn trường
+    // Quy cách nạp (của cả mã): chỉ lưu { type, kg } hợp lệ; chọn "Không" hoặc giá trị lạ thì bỏ hẳn trường
     const pack = C.packNorm(out.pack);
     if (pack) out.pack = pack;
     else delete out.pack;

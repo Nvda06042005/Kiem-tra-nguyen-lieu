@@ -471,62 +471,44 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  QUY CÁCH NẠP — VD bồn 101: 1 pallet = 4 phuy × 200 kg = 800 kg; nguyên liệu về bằng tote: 1 tote = 1.000 kg.
-   *  Khai báo theo mã bồn (dùng chung cho mọi bồn của mã), lưu ở cột extra: pack = { type, kg, per }
-   *    type  'phuy' | 'tote' — nguyên liệu về bằng phuy hay tote
+   *  QUY CÁCH NẠP — VD bồn 101: 1 phuy = 200 kg; hàng về bằng tote: 1 tote = 1.000 kg. Không tính theo pallet (xưởng bỏ).
+   *  Khai báo theo mã bồn (dùng chung cho mọi bồn của mã), lưu ở cột extra: pack = { type, kg }
+   *    type  'phuy' | 'tote' — hàng về bằng phuy hay tote
    *    kg    khối lượng mỗi phuy / tote (kg)
-   *    per   số phuy / tote trên một pallet (số nguyên, ≥ 1)
-   *  Phiếu Nạp của bồn đã khai báo nhập được theo số pallet, phuy, tote: khối lượng = số lượng × kg (pallet: × per). Phiếu ghi
-   *  unit = 'pallet' | 'phuy' | 'tote' và input = { mode: 'pack', n (số đã nhập), type, kg, per } — chép quy cách lúc nạp nên đổi
-   *  quy cách sau này không đổi phiếu cũ; qtyKg vẫn là số kg như mọi phiếu.
+   *  Phiếu Nạp của bồn đã khai báo nhập được theo số phuy / tote: khối lượng = số lượng × kg. Phiếu ghi unit = 'phuy' | 'tote' và
+   *  input = { mode: 'pack', n (số đã nhập), type, kg } — chép quy cách lúc nạp nên đổi quy cách sau này không đổi phiếu cũ;
+   *  qtyKg vẫn là số kg như mọi phiếu.
    * ------------------------------------------------------------------ */
   const PACK_TYPES = {
-    phuy: { label: 'Phuy', kg: 200, per: 4 },
-    tote: { label: 'Tote', kg: 1000, per: 1 },
+    phuy: { label: 'Phuy', kg: 200 },
+    tote: { label: 'Tote', kg: 1000 },
   };
   const PACK_MAX_KG = 100000; // một phuy / tote nặng tối đa (kg)
-  const PACK_MAX_PER = 100;   // số phuy / tote trên một pallet tối đa
   const kg3 = (v) => Math.round(v * 1000) / 1000;
-  /** Quy cách đã lưu hoặc vừa nhập → { type, kg, per } chuẩn; không có / sai → null. */
+  /** Quy cách đã lưu hoặc vừa nhập → { type, kg } chuẩn; không có / sai → null. */
   function packNorm(p) {
     if (!p || typeof p !== 'object' || !Object.prototype.hasOwnProperty.call(PACK_TYPES, p.type)) return null;
     const kg = num(p.kg, NaN);
-    const per = p.per == null || p.per === '' ? 1 : num(p.per, NaN);
-    if (!(kg > 0 && kg <= PACK_MAX_KG) || !(Number.isInteger(per) && per >= 1 && per <= PACK_MAX_PER)) return null;
-    return { type: p.type, kg: kg3(kg), per };
+    return kg > 0 && kg <= PACK_MAX_KG ? { type: p.type, kg: kg3(kg) } : null;
   }
-  /** Quy cách nạp của bồn t (bồn của mã gồm nhiều bồn: quy cách của mã) → { type, kg, per, palletKg } hoặc null. */
-  function packOf(t) {
-    const p = packNorm(t && t.pack);
-    return p ? { ...p, palletKg: kg3(p.kg * p.per) } : null;
-  }
+  /** Quy cách nạp của bồn t (bồn của mã gồm nhiều bồn: quy cách của mã) → { type, kg } hoặc null. */
+  const packOf = (t) => packNorm(t && t.pack);
   /**
-   * Đơn vị nhập theo quy cách ở phiếu Nạp → [{ unit, kg (mỗi đơn vị), items (số phuy / tote trong một đơn vị) }]: pallet (khi một
-   * pallet có từ 2 phuy / tote) rồi phuy / tote. Chưa khai báo → [].
+   * Phiếu nạp nhập theo quy cách → { type, kg, items (số phuy / tote), totalKg }; phiếu khác → null. Phiếu ghi theo pallet trước
+   * khi bỏ pallet (unit = 'pallet', n = số pallet, input.per = số phuy / tote một pallet) đọc ra số phuy / tote.
    */
-  function packUnits(t) {
-    const p = packOf(t);
-    if (!p) return [];
-    const one = { unit: p.type, kg: p.kg, items: 1 };
-    return p.per > 1 ? [{ unit: 'pallet', kg: p.palletKg, items: p.per }, one] : [one];
-  }
-  /** Phiếu nạp nhập theo quy cách → { n, unit, type, kg, per, items (số phuy / tote), totalKg }; phiếu khác → null. */
   function txPack(x) {
     const i = x && x.input;
     if (!i || i.mode !== 'pack') return null;
     const p = packNorm(i);
-    const n = num(i.n, NaN);
-    if (!p || !(n > 0) || !(x.unit === 'pallet' || x.unit === p.type)) return null;
-    const items = x.unit === 'pallet' ? n * p.per : n;
-    return { n, unit: x.unit, ...p, items: kg3(items), totalKg: kg3(items * p.kg) };
+    const per = x.unit === 'pallet' ? num(i.per, NaN) : p && x.unit === p.type ? 1 : NaN;
+    const items = num(i.n, NaN) * per;
+    return p && items > 0 ? { ...p, items: kg3(items), totalKg: kg3(items * p.kg) } : null;
   }
-  /** Khối lượng kg vừa bao nhiêu phuy / tote nguyên của bồn t → { items, pallets, loose (phuy / tote lẻ), ...quy cách } hoặc null. */
+  /** Khối lượng kg vừa bao nhiêu phuy / tote nguyên của bồn t → { type, kg, items } hoặc null. */
   function packFit(t, kg) {
     const p = packOf(t);
-    if (!p || !(kg >= 0)) return null;
-    const items = Math.floor(kg / p.kg + 1e-9);
-    const pallets = p.per > 1 ? Math.floor(items / p.per) : 0;
-    return { ...p, items, pallets, loose: items - pallets * p.per };
+    return p && kg >= 0 ? { ...p, items: Math.floor(kg / p.kg + 1e-9) } : null;
   }
 
   /** Độ sâu phần đáy (mm) của bồn trụ đứng. */
@@ -1118,7 +1100,7 @@
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, modelInfo, sizeModel, modelForVolume, pictureRatio, tankModels, tankModelText,
     TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
-    PACK_TYPES, packNorm, packOf, packUnits, txPack, packFit,
+    PACK_TYPES, packNorm, packOf, txPack, packFit,
     sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,
     SHEET_PI, sheetMass, fitVcyl,

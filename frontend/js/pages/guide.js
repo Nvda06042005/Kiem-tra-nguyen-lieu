@@ -48,7 +48,7 @@
               <ol class="steps">
                 <li><strong>Khai báo bồn</strong> (chỉ làm một lần): trang Bồn chứa → <strong>Thêm bồn</strong>, hoặc mở bồn có sẵn → <strong>Sửa</strong>. Bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy) thì thể tích tự điền, cỡ khác thì gõ số m³; đường kính (m) chưa biết thì để trống. Chọn thêm <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti) và <em>loại</em> (lỏng, bột, tote, phuy). Thể tích và % luôn tính theo kích thước bồn. Một mã có thêm bồn, đổi cỡ bồn, xóa bồn: xem mục 10. Hàng về bằng phuy, tote thì khai báo thêm <strong>quy cách nạp</strong> (mục 11).</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
-                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn). Bồn đã khai báo <strong>quy cách nạp</strong> (trang Quy cách nạp trong menu Sổ kho, mục 11) thì nhập số pallet, phuy hoặc tote — khối lượng tự tính, phiếu báo phần trống vừa bao nhiêu phuy / tote.</li>
+                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn). Bồn đã khai báo <strong>quy cách nạp</strong> (trang Quy cách nạp trong menu Sổ kho, mục 11) thì nhập số phuy hoặc tote — khối lượng tự tính, phiếu báo phần trống vừa bao nhiêu phuy / tote.</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống bề mặt trong bồn) và <em>tỉ trọng</em> (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
                 <li><strong>Khi cần sửa tồn sổ sách mà không đo lại → “Điều chỉnh”</strong> (nút trên thanh trên cùng, cạnh Nạp, Xuất dùng, Đo mức; ví dụ chuyển bồn, hư hỏng, lấy mẫu): chọn <strong>Tăng tồn</strong> (trong bồn thực tế nhiều hơn số trên phần mềm) hoặc <strong>Giảm tồn</strong> (ít hơn), rồi nhập lượng theo kg, tấn hoặc lít. Nhật ký ghi rõ “Điều chỉnh tăng” / “Điều chỉnh giảm”.</li>
@@ -201,27 +201,23 @@
 
             <section class="card" id="g-pack">
               <h2>11. Quy cách nạp &amp; công thức</h2>
-              <p>Hàng về bằng <strong>phuy</strong> hoặc <strong>tote</strong> (thường xếp trên pallet) thì khai báo <strong>quy cách nạp</strong> cho mã bồn để phiếu Nạp nhập theo số pallet, phuy, tote — khối lượng tự tính. Hàng về bằng xe bồn thì không cần khai báo.</p>
+              <p>Hàng về bằng <strong>phuy</strong> hoặc <strong>tote</strong> thì khai báo <strong>quy cách nạp</strong> cho mã bồn: mỗi phuy / tote nặng bao nhiêu kg. Phiếu Nạp khi đó nhập theo số phuy, tote — khối lượng tự tính. Hàng về bằng xe bồn thì không cần khai báo.</p>
               <ul>
-                <li><strong>Khai báo, sửa</strong>: menu <em>Sổ kho</em> → <strong>Quy cách nạp</strong> → bấm bồn (101, 102, …) → <strong>Khai báo quy cách nạp</strong> (hoặc <strong>Sửa quy cách</strong>) → chọn <strong>Phuy</strong> hoặc <strong>Tote</strong>, nhập mỗi phuy / tote nặng bao nhiêu kg và một pallet có mấy cái; chọn <strong>Không</strong> để bỏ quy cách. Cũng khai báo được ngay trên phiếu Nạp (dòng <em>Khai báo quy cách nạp</em>). Cuối trang là bảng các mã đã khai báo.</li>
+                <li><strong>Khai báo, sửa</strong>: menu <em>Sổ kho</em> → <strong>Quy cách nạp</strong> → bấm bồn (101, 102, …) → <strong>Khai báo quy cách nạp</strong> (hoặc <strong>Sửa quy cách</strong>) → chọn <strong>Phuy</strong> hoặc <strong>Tote</strong>, nhập mỗi phuy / tote nặng bao nhiêu kg; chọn <strong>Không</strong> để bỏ quy cách. Cũng khai báo được ngay trên phiếu Nạp (dòng <em>Khai báo quy cách nạp</em>). Cuối trang là bảng các mã đã khai báo.</li>
                 <li>Mã gồm nhiều bồn (VD 117) dùng chung một quy cách. Phiếu đã ghi giữ quy cách lúc nạp: đổi quy cách sau này không đổi các phiếu cũ.</li>
-                <li>Phiếu Nạp của mã đã khai báo chọn sẵn đơn vị <em>pallet</em> (hoặc <em>phuy</em> / <em>tote</em> khi một pallet chỉ có 1 cái), vẫn chọn được kg, tấn, lít. Lịch sử nạp, Nhật ký và file Excel ghi rõ số pallet / phuy của từng lần nạp.</li>
+                <li>Phiếu Nạp của mã đã khai báo chọn sẵn đơn vị <em>phuy</em> (hoặc <em>tote</em>), vẫn chọn được kg, tấn, lít. Lịch sử nạp, Nhật ký và file Excel ghi rõ số phuy / tote của từng lần nạp.</li>
               </ul>
               <h3>Công thức</h3>
               <ul class="formula-list">
-                <li><code>Khối lượng 1 pallet = Số phuy (tote) trên 1 pallet × Khối lượng 1 phuy (tote)</code> — VD bồn 101: 4 × 200 kg = <strong>800 kg</strong>.</li>
-                <li>Nhập theo pallet: <code>Khối lượng nạp = Số pallet × Khối lượng 1 pallet</code> — VD 2 pallet = 2 × 800 = <strong>1.600 kg</strong> (8 phuy).</li>
-                <li>Nhập theo phuy / tote: <code>Khối lượng nạp = Số phuy (tote) × Khối lượng 1 phuy (tote)</code> — VD 3 phuy = 3 × 200 = <strong>600 kg</strong>; tote 1.000 kg: 2 tote = <strong>2.000 kg</strong>.</li>
-                <li><code>Thể tích nạp (L) = Khối lượng nạp (kg) ÷ Tỉ trọng (kg/L)</code> — tỉ trọng của lần đo mức gần nhất của bồn (chưa đo thì tạm tính 1). VD 1.600 kg, tỉ trọng 1,2 → 1.600 ÷ 1,2 = <strong>1.333,3 L</strong>.</li>
+                <li><code>Khối lượng nạp = Số phuy (tote) × Khối lượng 1 phuy (tote)</code> — VD bồn 101, 3 phuy × 200 kg = <strong>600 kg</strong>; tote 1.000 kg: 2 tote = <strong>2.000 kg</strong>.</li>
+                <li><code>Thể tích nạp (L) = Khối lượng nạp (kg) ÷ Tỉ trọng (kg/L)</code> — tỉ trọng của lần đo mức gần nhất của bồn (chưa đo thì tạm tính 1). VD 600 kg, tỉ trọng 1,2 → 600 ÷ 1,2 = <strong>500 L</strong>.</li>
                 <li>Sổ kho vẫn ghi theo kg như mọi phiếu: <code>Tồn sau nạp = Tồn trước + Khối lượng nạp</code> (mục 5).</li>
               </ul>
               <h3>Phần trống của bồn vừa bao nhiêu phuy / tote</h3>
               <ul class="formula-list">
                 <li><code>Còn trống (kg) = Thể tích bồn (L) × Tỉ trọng − Khối lượng tồn (kg)</code> — đến đầy bồn, như mục 4.</li>
                 <li><code>Số phuy (tote) vừa = Phần nguyên của (Còn trống ÷ Khối lượng 1 phuy)</code></li>
-                <li><code>Số pallet = Phần nguyên của (Số phuy ÷ Số phuy trên 1 pallet)</code></li>
-                <li><code>Phuy lẻ = Số phuy − Số pallet × Số phuy trên 1 pallet</code></li>
-                <li>VD bồn 101 (2 m³, tỉ trọng 1) đang có 680 kg: còn trống 2.000 × 1 − 680 = <strong>1.320 kg</strong> → 1.320 ÷ 200 = 6,6 → <strong>6 phuy</strong>; 6 ÷ 4 = 1,5 → <strong>1 pallet + 2 phuy</strong> (1.200 kg). Phiếu Nạp ghi dòng này ngay dưới số còn trống; trang Quy cách nạp tính lại với số của bồn đang chọn.</li>
+                <li>VD bồn 101 (2 m³, tỉ trọng 1) đang có 680 kg: còn trống 2.000 × 1 − 680 = <strong>1.320 kg</strong> → 1.320 ÷ 200 = 6,6 → vừa <strong>6 phuy</strong> (1.200 kg). Phiếu Nạp ghi dòng này ngay dưới số còn trống; trang Quy cách nạp tính lại với số của bồn đang chọn.</li>
               </ul>
             </section>
 

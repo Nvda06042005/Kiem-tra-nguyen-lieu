@@ -124,100 +124,77 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  Quy cách nạp (VD bồn 101: 1 pallet = 4 phuy × 200 kg = 800 kg) — dùng chung cho form bồn và hộp thoại "Quy cách nạp"
-   *  (mở từ phiếu Nạp). Của cả mã bồn; lưu trong bồn: tank.pack = { type: 'phuy' | 'tote', kg, per } (xem C.packNorm).
-   *  Chọn "Không": phiếu Nạp chỉ nhập theo kg, tấn, lít như trước.
+   *  Quy cách nạp (VD bồn 101: 1 phuy = 200 kg) — khung trong hộp thoại "Quy cách nạp" (mở từ trang Quy cách nạp và phiếu Nạp).
+   *  Của cả mã bồn; lưu trong bồn: tank.pack = { type: 'phuy' | 'tote', kg } (xem C.packNorm). Chọn "Không": phiếu Nạp chỉ nhập
+   *  theo kg, tấn, lít.
    * ------------------------------------------------------------------ */
   const PACK_CHOICES = [['', 'Không'], ['phuy', 'Phuy'], ['tote', 'Tote']];
   const packSame = (a, b) => JSON.stringify(C.packNorm(a)) === JSON.stringify(C.packNorm(b));
-  function packFields(p, idp) {
+  function packFields(p) {
     const v = C.packNorm(p);
     const type = v ? v.type : '';
-    const d = v || C.PACK_TYPES.phuy; // chưa khai báo: điền sẵn số hay gặp (phuy 200 kg, 4 phuy một pallet)
-    const word = html`<span data-pk="word">${type || 'phuy'}</span>`;
-    const id = (n) => `${idp}-pk-${n}`;
+    const kg = (v || C.PACK_TYPES.phuy).kg; // chưa khai báo: điền sẵn số hay gặp (phuy 200 kg)
     return html`
-      <fieldset class="pack-box" data-slot="pack" data-type="${type}">
+      <fieldset class="pack-box">
         <legend>Quy cách nạp</legend>
         <div class="segmented">
           ${PACK_CHOICES.map(([k, l]) => html`<label class="seg"><input type="radio" name="packType" value="${k}" data-pk="type" ${k === type ? 'checked' : ''}><span>${l}</span></label>`)}
         </div>
         <div class="pack-body" data-pk="body" ${type ? '' : 'hidden'}>
           <div class="field">
-            <label for="${id('kg')}">Mỗi ${word} nặng</label>
+            <label for="tp-pk-kg">Mỗi <span data-pk="word">${type || 'phuy'}</span> nặng</label>
             <div class="input-group">
-              <input id="${id('kg')}" name="packKg" data-pk="kg" type="text" inputmode="decimal" autocomplete="off" value="${fnum(d.kg)}" aria-describedby="${id('kg-err')}">
+              <input id="tp-pk-kg" name="packKg" data-pk="kg" type="text" inputmode="decimal" autocomplete="off" value="${fnum(kg)}" aria-describedby="tp-pk-kg-err">
               <span class="input-unit">kg</span>
             </div>
-            <div class="field-error" id="${id('kg-err')}" data-err="packKg"></div>
-          </div>
-          <div class="field">
-            <label for="${id('per')}">Một pallet có</label>
-            <div class="input-group">
-              <input id="${id('per')}" name="packPer" data-pk="per" type="text" inputmode="numeric" autocomplete="off" value="${fnum(d.per)}" aria-describedby="${id('per-err')}">
-              <span class="input-unit">${word}</span>
-            </div>
-            <div class="field-error" id="${id('per-err')}" data-err="packPer"></div>
+            <div class="field-error" id="tp-pk-kg-err" data-err="packKg"></div>
           </div>
         </div>
-        <div class="pack-sum" data-pk="sum" aria-live="polite"></div>
+        <div class="pack-sum muted" data-pk="sum" aria-live="polite"></div>
       </fieldset>`;
   }
   const inPack = (box, name) => box.querySelector(`[data-pk="${name}"]`);
   const packTypeOf = (box) => { const r = box.querySelector('[data-pk="type"]:checked'); return r ? r.value : ''; };
   /**
-   * Đọc quy cách từ khung → { value, errors }: value = { type, kg, per } · null (chọn "Không") · undefined (số chưa hợp lệ);
-   * errors: lỗi của từng ô (final: báo cả ô còn trống).
+   * Đọc quy cách từ khung → { value, error }: value = { type, kg } · null (chọn "Không") · undefined (số chưa hợp lệ);
+   * error: lỗi ô kg (final: báo cả khi còn trống).
    */
   function readPack(box, final) {
     const type = packTypeOf(box);
-    if (!type) return { value: null, errors: {} };
-    const errors = {};
-    const kgText = inPack(box, 'kg').value.trim();
-    const perText = inPack(box, 'per').value.trim();
-    const kg = C.parseNumber(kgText);
-    const per = C.parseNumber(perText);
-    if (!(kg > 0)) { if (final || kgText) errors.packKg = `Nhập khối lượng mỗi ${type} (kg), lớn hơn 0.`; }
-    else if (kg > 100000) errors.packKg = 'Một phuy / tote tối đa 100.000 kg.';
-    if (!(Number.isInteger(per) && per >= 1 && per <= 100)) { if (final || perText) errors.packPer = `Nhập số ${type} trên một pallet: số nguyên từ 1 đến 100.`; }
-    return { value: C.packNorm({ type, kg, per }) || undefined, errors };
+    if (!type) return { value: null, error: '' };
+    const text = inPack(box, 'kg').value.trim();
+    const kg = C.parseNumber(text);
+    const error = kg > 100000 ? 'Một phuy / tote tối đa 100.000 kg.'
+      : !(kg > 0) && (final || text) ? `Nhập khối lượng mỗi ${type} (kg), lớn hơn 0.` : '';
+    return { value: C.packNorm({ type, kg }) || undefined, error };
   }
-  /** Vẽ lại khung theo loại đang chọn: tên phuy / tote trong nhãn, lỗi từng ô, dòng "1 pallet = …". */
+  /** Vẽ lại khung theo loại đang chọn: tên phuy / tote trong nhãn, lỗi ô kg, câu giải thích. */
   function packShow(box, final) {
     const type = packTypeOf(box);
     inPack(box, 'body').hidden = !type;
-    box.querySelectorAll('[data-pk="word"]').forEach((el) => { el.textContent = type || 'phuy'; });
+    inPack(box, 'word').textContent = type || 'phuy';
     const r = readPack(box, final);
-    for (const name of ['packKg', 'packPer']) {
-      const msg = r.errors[name] || '';
-      box.querySelector(`[data-err="${name}"]`).textContent = msg;
-      box.querySelector(`[name="${name}"]`).setAttribute('aria-invalid', msg ? 'true' : 'false');
-    }
-    const p = r.value ? C.packOf({ pack: r.value }) : null;
-    inPack(box, 'sum').innerHTML = !type
-      ? html`<span class="muted">Hàng về bằng phuy hay tote thì chọn ở trên — phiếu Nạp nhập theo số pallet, phuy, tote, khối lượng tự tính.</span>`
-      : p ? html`→ <strong>${KN.ui.packText(p)}</strong>. <span class="muted">Phiếu Nạp nhập theo số ${p.per > 1 ? `pallet hoặc số ${p.type}` : p.type}, khối lượng (kg) tự tính.</span>`
-        : '';
+    box.querySelector('[data-err="packKg"]').textContent = r.error;
+    inPack(box, 'kg').setAttribute('aria-invalid', r.error ? 'true' : 'false');
+    inPack(box, 'sum').textContent = !type ? 'Hàng về bằng phuy hay tote thì chọn ở trên — phiếu Nạp nhập theo số phuy, tote, khối lượng tự tính.'
+      : r.value ? `Phiếu Nạp nhập theo số ${type}, khối lượng (kg) tự tính.` : '';
     return r;
   }
-  /** Bấm Không / Phuy / Tote: ô vẫn để số điền sẵn của loại kia (hoặc trống) thì đổi sang số hay gặp của loại vừa chọn. */
+  /** Bấm Phuy / Tote: ô kg còn để số điền sẵn của loại kia (hoặc trống) thì đổi sang số hay gặp của loại vừa chọn. */
   function onPackChange(e) {
     if (e.target.dataset.pk !== 'type') return;
     const box = e.target.closest('.pack-box');
     const type = packTypeOf(box);
     if (type) {
-      const kgEl = inPack(box, 'kg'), perEl = inPack(box, 'per');
-      const kg = C.parseNumber(kgEl.value), per = C.parseNumber(perEl.value);
-      const ds = Object.values(C.PACK_TYPES);
-      if (!kgEl.value.trim() || ds.some((d) => d.kg === kg)) kgEl.value = fnum(C.PACK_TYPES[type].kg);
-      if (!perEl.value.trim() || ds.some((d) => d.per === per)) perEl.value = fnum(C.PACK_TYPES[type].per);
+      const el = inPack(box, 'kg');
+      const kg = C.parseNumber(el.value);
+      if (!el.value.trim() || Object.values(C.PACK_TYPES).some((d) => d.kg === kg)) el.value = fnum(C.PACK_TYPES[type].kg);
     }
-    box.dataset.type = type;
     packShow(box, false);
   }
 
   /**
-   * Hộp thoại khai báo quy cách nạp của mã chứa bồn tankId (mở từ phiếu Nạp; form bồn có sẵn mục này). Mã gồm nhiều bồn: quy cách
+   * Hộp thoại khai báo quy cách nạp của mã chứa bồn tankId (mở từ trang Quy cách nạp hoặc phiếu Nạp). Mã gồm nhiều bồn: quy cách
    * dùng chung cho mọi bồn của mã. Trả về Promise<boolean>: true nếu đã lưu.
    */
   function openPack(tankId) {
@@ -230,7 +207,7 @@
       modal({
         title: `Quy cách nạp ${many > 1 ? 'mã' : 'bồn'} ${t.code}`,
         size: 'sm',
-        body: html`${packFields(t.pack, 'tp')}
+        body: html`${packFields(t.pack)}
           <p class="help">${many > 1 ? `Dùng chung cho cả ${many} bồn của mã ${t.code}. ` : ''}Sửa hoặc bỏ sau ở trang Quy cách nạp (menu Sổ kho). Phiếu đã ghi giữ nguyên số kg.</p>`,
         footer: html`<button type="button" class="btn" data-close>Hủy</button><button type="submit" class="btn btn-primary">${icon('package')}Lưu quy cách</button>`,
         onMount: (dlg, f) => {
@@ -258,7 +235,7 @@
             }
           }
           saved = true;
-          toast('good', r.value ? `Đã lưu quy cách nạp ${many > 1 ? 'mã' : 'bồn'} ${cur.code}: ${KN.ui.packText(C.packOf({ pack: r.value }))}.` : `Đã bỏ quy cách nạp ${many > 1 ? 'mã' : 'bồn'} ${cur.code}.`);
+          toast('good', r.value ? `Đã lưu quy cách nạp ${many > 1 ? 'mã' : 'bồn'} ${cur.code}: ${KN.ui.packText(r.value)}.` : `Đã bỏ quy cách nạp ${many > 1 ? 'mã' : 'bồn'} ${cur.code}.`);
           dlg.close();
         },
         onClose: () => resolve(saved),
@@ -280,8 +257,8 @@
   let lastMode = 'height';
   const CONV_HELP = 'Nhập theo kg, tấn hoặc lít — lít quy đổi theo tỉ trọng của bồn (lấy ở lần đo mức gần nhất).';
   const BASE_UNITS = [['kg', 'kg'], ['t', 'tấn'], ['L', 'L']];
-  /** Các lựa chọn đơn vị của ô số lượng: phiếu Nạp của bồn đã khai báo quy cách thêm pallet / phuy / tote lên đầu. */
-  const unitOptions = (packUnits) => html`${packUnits.map((u) => html`<option value="${u.unit}">${u.unit}</option>`)}${BASE_UNITS.map(([v, l]) => html`<option value="${v}">${l}</option>`)}`;
+  /** Các lựa chọn đơn vị của ô số lượng: phiếu Nạp của bồn đã khai báo quy cách (p: C.packOf) có phuy / tote ở đầu. */
+  const unitOptions = (p) => html`${p ? html`<option value="${p.type}">${p.type}</option>` : ''}${BASE_UNITS.map(([v, l]) => html`<option value="${v}">${l}</option>`)}`;
   const tons = (kg) => `${fmt.n(kg / 1000, 2)} tấn`;
   const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
   /** Một dòng nhập của bảng đo bồn (giống bảng Excel của xưởng); green = ô xanh nhập số đo. */
@@ -376,7 +353,7 @@
             <label for="tx-qty"><span data-slot="qty-label">${qtyLabel}</span> <span class="req" aria-hidden="true">*</span></label>
             <div class="input-group">
               <input id="tx-qty" name="qty" type="text" inputmode="decimal" required autocomplete="off" placeholder="0">
-              <select name="unit" aria-label="Đơn vị">${unitOptions([])}</select>
+              <select name="unit" aria-label="Đơn vị">${unitOptions(null)}</select>
             </div>
             <div class="help" data-slot="conv">${CONV_HELP}</div>
             <div class="field-error" data-err="qty"></div>
@@ -412,34 +389,30 @@
     }
 
     /**
-     * Phiếu Nạp: đơn vị theo quy cách nạp của bồn đang chọn. Bồn đã khai báo → chọn sẵn pallet (hoặc phuy / tote); bồn chưa khai
-     * báo → kg, tấn, L. Vừa sửa quy cách của bồn đang chọn (hộp thoại Quy cách nạp): đang nhập theo pallet / phuy thì giữ nếu vẫn
-     * còn, đang nhập theo kg thì chuyển sang đơn vị của quy cách vừa khai báo.
+     * Phiếu Nạp: đơn vị theo quy cách nạp của bồn đang chọn. Bồn đã khai báo → chọn sẵn phuy / tote; bồn chưa khai báo → kg, tấn,
+     * L. Vừa khai báo / sửa quy cách của bồn đang chọn (hộp thoại Quy cách nạp) thì chuyển sang đơn vị của quy cách đó.
      */
     let unitsTank, unitsKey;
     function syncUnits(t) {
       if (type !== 'refill') return;
-      const pus = C.packUnits(t);
-      const key = JSON.stringify(pus);
+      const p = C.packOf(t);
+      const key = JSON.stringify(p);
       const id = t ? t.id : '';
       if (id === unitsTank && key === unitsKey) return;
       const sel = E('unit');
       const was = sel.value;
-      const wasPack = !BASE_UNITS.some(([v]) => v === was);
-      sel.innerHTML = unitOptions(pus);
-      const has = (u) => [...sel.options].some((o) => o.value === u);
-      sel.value = id === unitsTank && wasPack && has(was) ? was : pus.length ? pus[0].unit : has(was) ? was : 'kg';
+      sel.innerHTML = unitOptions(p);
+      sel.value = p ? p.type : BASE_UNITS.some(([v]) => v === was) ? was : 'kg';
       unitsTank = id;
       unitsKey = key;
-      const p = C.packOf(t);
       slot('pack-line').innerHTML = !t ? ''
         : p ? html`${icon('package')}<span>Quy cách nạp: <strong>${KN.ui.packText(p)}</strong></span><button type="button" class="link-btn" data-act="pack" aria-label="Sửa quy cách nạp ${t.code}">Sửa</button>`
-          : html`${icon('package')}<button type="button" class="link-btn" data-act="pack">Khai báo quy cách nạp</button><span class="muted">— nạp theo pallet, phuy, tote</span>`;
+          : html`${icon('package')}<button type="button" class="link-btn" data-act="pack">Khai báo quy cách nạp</button><span class="muted">— nạp theo phuy, tote</span>`;
     }
-    /** Chữ hướng dẫn dưới ô số lượng (chưa nhập số): bồn có quy cách nạp thì nhắc nhập theo số pallet / phuy / tote. */
+    /** Chữ hướng dẫn dưới ô số lượng (chưa nhập số): bồn có quy cách nạp thì nhắc nhập theo số phuy / tote. */
     const convHelp = (t) => {
-      const pus = type === 'refill' ? C.packUnits(t) : [];
-      return pus.length ? `Nhập số ${pus.map((u) => u.unit).join(' hoặc số ')} theo quy cách nạp — hoặc chọn kg, tấn, lít (lít quy đổi theo tỉ trọng của bồn).` : CONV_HELP;
+      const p = type === 'refill' ? C.packOf(t) : null;
+      return p ? `Nhập số ${p.type} theo quy cách nạp — hoặc chọn kg, tấn, lít (lít quy đổi theo tỉ trọng của bồn).` : CONV_HELP;
     };
 
     /** Bồn trụ đứng đo theo bảng (công thức Excel của xưởng); hình dạng khác nhập theo các cách cũ. */
@@ -629,14 +602,14 @@
           slot('preview').innerHTML = '';
           return null;
         }
-        // Theo quy cách nạp: số pallet / phuy / tote × kg của mỗi đơn vị (làm tròn tới gam)
-        const pu = type === 'refill' ? C.packUnits(t).find((u) => u.unit === unit) : null;
-        const pack = pu ? C.packOf(t) : null;
+        // Theo quy cách nạp: số phuy / tote × kg mỗi cái (làm tròn tới gam)
+        const spec = type === 'refill' ? C.packOf(t) : null;
+        const pack = spec && unit === spec.type ? spec : null;
         // tấn → kg làm tròn tới gam (0,05 tấn = đúng 50 kg)
-        const kg = pu ? Math.round(q * pu.kg * 1e3) / 1e3 : unit === 'kg' ? q : unit === 't' ? Math.round(q * 1e6) / 1e3 : q * dens;
+        const kg = pack ? Math.round(q * pack.kg * 1e3) / 1e3 : unit === 'kg' ? q : unit === 't' ? Math.round(q * 1e6) / 1e3 : q * dens;
         const L = unit === 'L' ? q : kg / dens;
         const klr = `(KLR ${fmt.n(dens, 3)} kg/L)`;
-        slot('conv').textContent = pu ? `= ${fmt.n(q * pu.items, 3)} ${pack.type} × ${fmt.kg(pack.kg)} = ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}`
+        slot('conv').textContent = pack ? `= ${fmt.n(q, 3)} ${pack.type} × ${fmt.kg(pack.kg)} = ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}`
           : unit === 'kg' ? `= ${fmt.L(L)} ${klr}` : unit === 't' ? `= ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}` : `= ${fmt.kg(kg)} ${klr}`;
         if (!sign) {
           slot('preview').innerHTML = html`<div class="callout tone-info" data-need-dir>${icon('info')}<div>Chọn <strong>Tăng tồn</strong> hoặc <strong>Giảm tồn</strong> ở trên để xem tồn sau điều chỉnh.</div></div>`;
@@ -644,7 +617,7 @@
         }
         Object.assign(tx, { qtyKg: sign * kg, qtyL: sign * L, unit });
         // Phiếu ghi luôn số đã nhập và quy cách lúc nạp (đổi quy cách sau này phiếu cũ vẫn đọc đúng)
-        if (pu) tx.input = { mode: 'pack', n: q, type: pack.type, kg: pack.kg, per: pack.per };
+        if (pack) tx.input = { mode: 'pack', n: q, type: pack.type, kg: pack.kg };
       }
       const chk = store.checkTx(tx, newTank ? { tank: newTank } : undefined);
       const r = chk.row;
@@ -719,7 +692,7 @@
       const fitLine = (kg, lead) => {
         const f = C.packFit(t, kg);
         if (!f) return '';
-        return f.items ? html`<div data-fit>${lead} vừa <strong>${KN.ui.packFitText(f)}</strong> (${fmt.kg(f.items * f.kg)}).</div>`
+        return f.items ? html`<div data-fit>${lead} vừa <strong>${fmt.n(f.items, 0)} ${f.type}</strong> (${fmt.kg(f.items * f.kg)}).</div>`
           : html`<div data-fit>Không còn đủ chỗ cho 1 ${f.type} (${fmt.kg(f.kg)}).</div>`;
       };
       if (!cur.hasData) {
