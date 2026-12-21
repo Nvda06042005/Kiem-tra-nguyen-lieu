@@ -300,15 +300,15 @@
   };
   const PIC_WIDEST = PICS['75m3'].w / PIC_H; // hình to nhất: rộng ÷ cao
   /**
-   * Hình của loại bồn: ảnh có sẵn; cỡ tự nhập → ảnh để trống của cỡ gần nhất (src = null). text: số m³ để in lên thân bồn
-   * (tote, phuy không có), ratio: cỡ hình theo thể tích.
+   * Hình của loại bồn: ảnh có sẵn; cỡ tự nhập → ảnh để trống của cỡ gần nhất (src = null). text: số để in lên thân bồn — theo tên
+   * loại, như số vẽ sẵn trong ảnh (bồn "2m3" in "2 m³" dù thật là 2,1 m³); tote, phuy không có. ratio: cỡ hình theo thể tích.
    */
   function picOf(model) {
     const { m3 } = C.modelInfo(model);
     const own = PICS[model];
     const near = m3 < 3.5 ? '2m3' : m3 < 10 ? '6m3' : m3 < 17 ? '14m3' : m3 < 26.5 ? '20m3' : m3 < 42 ? '35m3' : m3 < 61 ? '50m3' : '75m3';
     const pic = own || PICS[near];
-    return { ...pic, src: own ? own.src : null, text: pic.num ? `${fmt.n(m3, 2)} m³` : '', ratio: C.pictureRatio(m3) };
+    return { ...pic, src: own ? own.src : null, text: pic.num ? `${fmt.n(parseFloat(model), 2)} m³` : '', ratio: C.pictureRatio(m3) };
   }
   /**
    * Cỡ hình trong khung (0–1). o.spread = 1: đủ bậc, cho nơi nhiều bồn đứng cạnh nhau (Màn hình giám sát). Mặc định 0,7: nơi xem

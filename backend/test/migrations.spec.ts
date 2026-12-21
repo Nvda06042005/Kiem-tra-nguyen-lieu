@@ -46,8 +46,8 @@ describeDb('migration trên PostgreSQL', () => {
     expect(await applyMigrations(url, DIR)).toEqual([]);
     expect((await migrationStatus(url, DIR)).every((m) => m.applied)).toBe(true);
 
-    const tanks = await sql<{ id: string; code: string; name: string; shape: string; geometry: Record<string, unknown>; extra: Record<string, unknown> }>(
-      url, 'select id, code, name, shape, geometry, extra from kovanano_tanks order by code',
+    const tanks = await sql<{ id: string; code: string; name: string; shape: string; geometry: Record<string, unknown>; ref_height_mm: string; extra: Record<string, unknown> }>(
+      url, 'select id, code, name, shape, geometry, ref_height_mm, extra from kovanano_tanks order by code',
     );
     expect(tanks).toHaveLength(37); // 26 bồn 101–126 (005) + 205–208, 218, 219 (006) + 214, 215 (008) + 501, 502, 600 (011)
     const codes = tanks.map((t) => t.code);
@@ -88,7 +88,13 @@ describeDb('migration trên PostgreSQL', () => {
       const [model, two] = (t.extra.models as string[] | undefined) || [];
       const size = model && !two ? C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, ['2m3', 'tote'].includes(model) ? 1200 : 0, C.modelInfo(model).m3 * 1000) : DEFAULT_GEO;
       expect([t.code, t.geometry, t.extra.noD]).toEqual([t.code, { ...DEFAULT_GEO, D: size.D, H: size.H }, size.noD]);
+      // 018: chiều cao theo loại bồn, như trang web tự điền; mã 2 bồn (117, 125) theo loại của từng bồn, không ghi ở dòng của mã
+      expect([t.code, Number(t.ref_height_mm)]).toEqual([t.code, model && !two ? C.modelInfo(model).h || 0 : 0]);
     }
+    const heights = await sql<{ name: string; height_m: string }>(url, "select name, height_m from kovanano_tank_stock where code in ('101', '117', '125', '218', '502', '600')");
+    expect(heights.map((r) => [r.name, r.height_m && Number(r.height_m)])).toEqual([
+      ['101', 1.85], ['117 (6m3)', 2.1], ['117 (20m3)', 4.4], ['125 (20m3)', 4.4], ['125 (14m3)', 4.94], ['218', 2.5], ['502', 5.8], ['600', null],
+    ]);
 
     // 013, 015: quy cách nạp của bồn 101 — 1 phuy = 200 kg (015 bỏ pallet); các mã khác chưa khai báo
     expect(t101.extra.pack).toEqual({ type: 'phuy', kg: 200 });
@@ -424,6 +430,59 @@ describeDb('migration trên PostgreSQL', () => {
     const noStamp = (list: Record<string, unknown>[]) => list.map((x) => ({ ...x, inserted_at: null }));
     expect(noStamp(await slips())).toEqual(noStamp(before));
     expect(await stock()).toEqual(stockBefore);
+  });
+
+  it('018 trên cơ sở dữ liệu đang dùng: sáu loại bồn có chiều cao, 2m3 là 2,1 m³ và 7m3 là 7,2 m³; số đã nhập, bồn khác và phiếu giữ nguyên', async () => {
+    const db = await createDatabase('kovanano_migrations_018');
+    await applyMigrations(db, upTo(17));
+    const size = (D: number, m3: number) => JSON.stringify({ D, H: C.fitVcyl({ shape: 'vcyl', bottom: 'flat' }, D, m3 * 1000).H });
+    const parts = JSON.stringify([
+      { n: 1, capL: 2000, D: 1200, alert: { on: true, kg: 90, unit: 'kg' } }, { n: 2, capL: 10000 }, { n: 5, capL: 2150, H: 1900, off: true }, { n: 6 }, { n: 7, capL: 7000 },
+      { n: 8, geo: { shape: 'rect', L: 1000, W: 1000, H: 2000 } },
+    ]);
+    await sql(db, `
+      update kovanano_tanks set geometry = geometry || '${size(1274, 2.1)}' where id = 't104'; -- đã nhập 2,1 m³ và đường kính
+      update kovanano_tanks set geometry = geometry || '${size(1900, 6.65)}', extra = extra - 'noD' where id = 't109';
+      update kovanano_tanks set geometry = geometry || '${size(1900, 7)}', extra = extra - 'noD' where id = 't219'; -- mới nhập đường kính
+      update kovanano_tanks set ref_height_mm = 5000 where id in ('t205', 't117', 't102', 't501'); -- "điểm đo tham chiếu" của bản cũ
+      update kovanano_tanks set shape = 'hcyl', geometry = geometry || '{"L": 3000}' where id = 't206';
+      update kovanano_tanks set extra = extra || '{"models": ["2.1m3"]}', geometry = geometry || '${size(1200, 2.1)}' where id = 't110'; -- cỡ tự gõ
+      update kovanano_tanks set extra = extra || '{"models": ["2m3", "10m3", "2m3", "20m3", "7m3", "tote"], "parts": ${parts}, "basePart": 1}' where id = 't102';
+      insert into kovanano_tx (id, tank_id, type, ts, measured_kg, density, extra) values ('x1', 't104', 'measure', now(), 65.3, 1, '{}'), ('x2', 't102', 'measure', now(), 1500, 1.2, '{"part": 7}');`);
+    type Row = { id: string; code: string; shape: string; geometry: Record<string, any>; ref_height_mm: string; extra: Record<string, any> };
+    const read = () => sql<Row>(db, 'select * from kovanano_tanks order by id');
+    const slips = () => sql(db, 'select * from kovanano_tx order by id');
+    const [before, tx] = [await read(), await slips()];
+    expect(await applyMigrations(db, upTo(18))).toEqual(['018_tank_heights.sql']);
+    const after = await read();
+    const was = (id: string) => before.find((t) => t.id === id)!;
+    const now = (id: string) => after.find((t) => t.id === id)!;
+    // [thể tích L, đường kính mm (null = chưa nhập), chiều cao mm] — chưa ai nhập thể tích thì theo loại bồn
+    const brief = (id: string) => { const t = now(id); return [Math.round(C.geometry({ ...t.geometry, shape: 'vcyl' }).capacityL), t.extra.noD ? null : t.geometry.D, Number(t.ref_height_mm)]; };
+    expect(Object.fromEntries(['t101', 't104', 't109', 't110', 't120', 't218', 't219', 't205', 't207', 't502'].map((id) => [id, brief(id)]))).toEqual({
+      t101: [2100, 1200, 1850], t104: [2100, 1274, 1850], t109: [6650, 1900, 2100], t110: [2100, 1200, 1850], t120: [6000, null, 2100],
+      t218: [7200, null, 2500], t219: [7200, 1900, 2500], t205: [14000, null, 4940], t207: [14000, null, 4940], t502: [50000, null, 5800],
+    });
+    for (const id of ['t104', 't109', 't110', 't120', 't207', 't502']) expect(now(id).geometry).toEqual(was(id).geometry);
+    // Mã nhiều bồn: ghi vào từng bồn, số đã nhập của từng bồn giữ nguyên; bồn hộp (không phải trụ đứng) không có chiều cao này
+    expect(Number(now('t102').ref_height_mm)).toBe(0);
+    expect(now('t102').extra.parts).toEqual([
+      { n: 1, capL: 2100, D: 1200, H: 1850, alert: { on: true, kg: 90, unit: 'kg' } }, { n: 2, capL: 10000 }, { n: 5, capL: 2150, H: 1900, off: true }, { n: 6, H: 4400 },
+      { n: 7, capL: 7200, H: 2500 }, { n: 8, geo: { shape: 'rect', L: 1000, W: 1000, H: 2000 } },
+    ]);
+    // Mã 2 bồn chưa lưu riêng từng bồn: chiều cao theo loại của từng bồn, không theo số cũ ở dòng của mã
+    expect(Number(now('t117').ref_height_mm)).toBe(0);
+    expect(now('t117').geometry).toEqual(was('t117').geometry);
+    // Không đổi: 35, 75 m³ (số cũ giữ), tote, phuy, chưa chọn loại, mã 2 bồn, bồn nằm ngang
+    for (const id of ['t501', 't600', 't103', 't118', 't111', 't113', 't125', 't206']) expect(now(id)).toEqual(was(id));
+    expect(await slips()).toEqual(tx);
+    // Cột height_m của view = chiều cao trang web đang dùng cho từng bồn
+    const view = await sql<{ tank_id: string; height_m: string | null }>(db, 'select tank_id, height_m from kovanano_tank_stock');
+    const page = after.flatMap((t) => C.tankUnits({ ...t.extra, ...t.geometry, id: t.id, code: t.code, shape: t.shape, refHeightMm: Number(t.ref_height_mm) }));
+    expect(Object.fromEntries(view.map((v) => [v.tank_id, Number(v.height_m) * 1000]))).toEqual(Object.fromEntries(page.map((u: any) => [u.id, C.tankHeight(u)])));
+    const { granted } = (await sql<{ granted: boolean }>(db, `select exists (select 1 from information_schema.role_table_grants
+      where table_name = 'kovanano_tank_stock' and grantee in ('anon', 'authenticated', 'PUBLIC')) as granted`))[0];
+    expect(granted).toBe(false);
   });
 
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {

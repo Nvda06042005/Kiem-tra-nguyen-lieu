@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const KN = window.KN;
+  const C = window.KNCalc;
+  const fmt = KN.fmt;
   const { html, icon, badge } = KN.ui;
 
   const SOURCES = [
@@ -33,6 +35,18 @@
     ['g-src', 'Nguồn tham khảo'],
   ];
 
+  /** Kích thước các loại bồn của xưởng, lấy thẳng từ danh sách loại bồn đang dùng để tính. */
+  function sizeTable() {
+    const m = (v) => (v ? `${fmt.n(v, 2)} m` : '—');
+    return html`<div class="table-wrap"><table class="data">
+                <thead><tr><th>Loại bồn</th><th class="num">Thể tích</th><th class="num">Chiều cao</th><th class="num">Đường kính<br>tính ra</th></tr></thead>
+                <tbody>${Object.values(C.TANK_MODELS).map((x) => {
+    const H = (x.h || 0) / 1000;
+    return html`<tr><td>${x.label}</td><td class="num">${fmt.n(x.m3, 1)} m³</td><td class="num">${m(H)}</td><td class="num">${m(C.sheetDiameter(x.m3, H))}</td></tr>`;
+  })}</tbody>
+              </table></div>`;
+  }
+
   KN.pages.guide = {
     title: 'Hướng dẫn & công thức',
     render() {
@@ -46,8 +60,8 @@
             <section class="card" id="g-flow">
               <h2>1. Quy trình hằng ngày</h2>
               <ol class="steps">
-                <li><strong>Khai báo bồn</strong> (chỉ làm một lần): trang Bồn chứa → <strong>Thêm bồn</strong>, hoặc mở bồn có sẵn → <strong>Sửa</strong>. Bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy) thì thể tích tự điền, cỡ khác thì gõ số m³; đường kính (m) chưa biết thì để trống. Chọn thêm <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti) và <em>loại</em> (lỏng, bột, tote, phuy). Thể tích và % luôn tính theo kích thước bồn. Một mã có thêm bồn, đổi cỡ bồn, xóa bồn: xem mục 10. Hàng về bằng phuy, tote thì khai báo thêm <strong>quy cách nạp</strong> (mục 11).</li>
-                <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
+                <li><strong>Khai báo bồn</strong> (chỉ làm một lần): trang Bồn chứa → <strong>Thêm bồn</strong>, hoặc mở bồn có sẵn → <strong>Sửa</strong>. Bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy) thì thể tích, chiều cao tự điền, cỡ khác thì gõ số m³; đường kính hoặc chiều cao (m) chưa biết thì để trống (mục 2). Chọn thêm <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti) và <em>loại</em> (lỏng, bột, tote, phuy). Thể tích và % luôn tính theo kích thước bồn. Một mã có thêm bồn, đổi cỡ bồn, xóa bồn: xem mục 10. Hàng về bằng phuy, tote thì khai báo thêm <strong>quy cách nạp</strong> (mục 11).</li>
+                <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo, thể tích bồn (V) và đường kính đã điền sẵn: chưa đúng thì sửa, số mới lưu luôn vào bồn; rồi nhập số đo và tỉ trọng. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
                 <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn). Bồn đã khai báo <strong>quy cách nạp</strong> (trang Quy cách nạp trong menu Sổ kho, mục 11) thì khi nhập kg chọn được luôn <strong>số phuy</strong> (tote): chọn số phuy thì số kg tự điền, gõ số kg thì số phuy tự hiện; phiếu báo phần trống vừa bao nhiêu phuy / tote.</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống bề mặt trong bồn) và <em>tỉ trọng</em> (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
@@ -58,7 +72,15 @@
 
             <section class="card" id="g-geo">
               <h2>2. Cách tính thể tích bồn</h2>
-              <p>Mọi kích thước là kích thước <strong>bên trong</strong> bồn. Form bồn nhập theo mét; bên trong hệ thống quy ra mm, mức h đo từ điểm thấp nhất của bồn, thể tích tính ra mm³ rồi chia 1.000.000 để ra lít. R = D/2. Bồn trụ đứng nhập thể tích V và đường kính thì chiều cao thân bồn được tính ra sao cho dung tích đúng bằng V.</p>
+              <p>Mọi kích thước là kích thước <strong>bên trong</strong> bồn. Form bồn nhập theo mét; bên trong hệ thống quy ra mm, mức h đo từ điểm thấp nhất của bồn, thể tích tính ra mm³ rồi chia 1.000.000 để ra lít. R = D/2.</p>
+              <h3>Kích thước bồn của xưởng</h3>
+              ${sizeTable()}
+              <ul class="formula-list">
+                <li>Bồn trụ đứng: <code>V = 3,14 × r × r × chiều cao bồn</code> (chiều cao từ miệng bồn tới đáy). Biết hai trong ba số thì tính được số còn lại: <code>đường kính = 2 × √(V ÷ (3,14 × chiều cao))</code>, làm tròn 0,1 m — VD bồn 2m3: 2 × √(2,1 ÷ (3,14 × 1,85)) = <strong>1,2 m</strong>.</li>
+                <li>Bồn chưa nhập đường kính thì dùng đường kính tính ra ở bảng trên. Có số đo thật thì nhập ở nút <strong>Sửa</strong> của bồn hoặc ở phiếu Đo mức — đo <strong>bên trong</strong> bồn; lấy vòng ngoài chia 3,14 thì ra số lớn hơn.</li>
+                <li>Thể tích, đường kính, chiều cao không khớp nhau (lệch quá 5%) thì ngay dưới ô đường kính hiện dòng “Xem lại: …” kèm đường kính đúng ra phải có.</li>
+                <li>Loại chưa có chiều cao (dấu —): có số đo thì nhập vào ô Chiều cao bồn ở nút <strong>Sửa</strong>.</li>
+              </ul>
               <h3>Bồn trụ đứng</h3>
               <ul class="formula-list">
                 <li>Đáy phẳng: <code>V(h) = π·R²·h</code></li>
@@ -74,7 +96,7 @@
               </ul>
               <h3>Bồn hộp chữ nhật / IBC</h3>
               <ul class="formula-list"><li><code>V(h) = L·W·h</code></li></ul>
-              <p>Quy đổi ngược (thể tích → chiều cao): giải bằng phương pháp chia đôi (bisection) vì V(h) tăng đơn điệu, sai số dưới 0,001 mm.</p>
+              <p>Quy đổi ngược (thể tích → chiều cao): giải bằng phương pháp chia đôi (bisection) vì V(h) tăng đơn điệu, sai số dưới 0,001 mm. Bồn trụ đứng đã biết chiều cao thì tính từ miệng bồn xuống như lúc đo: <code>mức = chiều cao bồn − (dung tích − thể tích đang có) ÷ (3,14 × r × r)</code> — bồn cao 185 cm, đo trống 100 cm thì mức là 85 cm.</p>
             </section>
 
             <section class="card" id="g-measure">
@@ -84,8 +106,9 @@
                 <li><code>Khối lượng trong bồn (tấn) = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</code> — trong Excel: <code>=B3*B7-(3.14*B5*B5*(B6/100)*B7)</code>.</li>
                 <li>V: thể tích bồn (m³) · r = đường kính ÷ 2 (m) · h: chiều cao phần đo được (cm), đo từ miệng bồn xuống bề mặt trong bồn (phần trống) · Tỉ trọng: g/cm³ (= tấn/m³ = kg/L). Dùng đúng 3,14 như bảng Excel. Bảng này nằm ngay trong phiếu <strong>Đo mức</strong>.</li>
                 <li>Ví dụ: V 6,65 m³, đường kính 1,9 m (r 0,95 m), h 0,5 cm, tỉ trọng 1,3 → 6,65 × 1,3 − 3,14 × 0,95 × 0,95 × 0,005 × 1,3 = <strong>8,63 tấn</strong> (8.626,6 kg).</li>
-                <li>V và đường kính lấy theo bồn đã khai báo; sửa trong bảng thì hệ thống hỏi lưu luôn vào bồn (giữ kiểu đáy, tính lại chiều cao thân để dung tích đúng bằng V). Tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít của bồn (chưa đo lần nào thì tạm tính 1).</li>
-                <li>Mã gồm nhiều bồn (VD 117, 125): đo riêng từng bồn — ô Bồn có “117 — 6m3” và “117 — 20m3”. Thể tích điền sẵn theo loại bồn, đường kính của mỗi bồn chỉ phải nhập ở lần đo đầu.</li>
+                <li>V và đường kính lấy theo bồn đã khai báo; sửa trong bảng thì hệ thống hỏi lưu luôn vào bồn. Tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít của bồn (chưa đo lần nào thì tạm tính 1).</li>
+                <li>Chiều cao bồn (mục 2) ghi ngay dưới ô h. Đo tới đáy bồn — h bằng chiều cao bồn, VD bồn 2m3 là <strong>185 cm</strong> — là bồn hết: 0 tấn. Số đo lớn hơn chiều cao bồn thì phiếu báo “Bồn chỉ cao … cm”.</li>
+                <li>Mã gồm nhiều bồn (VD 117, 125): đo riêng từng bồn — ô Bồn có “117 — 6m3” và “117 — 20m3”. Thể tích, đường kính điền sẵn theo loại của từng bồn.</li>
               </ul>
               <h3>Các cách nhập khác (bồn nằm ngang, bồn hộp)</h3>
               <ul>
@@ -108,7 +131,7 @@
               <ul>
                 <li><strong>Khối lượng tồn</strong>: tồn sổ sách — lần đo gần nhất, cộng các lần nạp, trừ các lần xuất, cộng/trừ điều chỉnh.</li>
                 <li><strong>Tỉ trọng</strong>: tỉ trọng nhập ở lần đo mức gần nhất của bồn (chưa đo thì tạm tính 1). Tỉ trọng 1,2 g/cm³ = 1,2 kg/L.</li>
-                <li><strong>Dung tích bồn</strong>: thể tích khi bồn đầy, tính từ kích thước bên trong của bồn (công thức ở phần “Cách tính thể tích bồn”). Mã gồm nhiều bồn: mỗi bồn một dung tích riêng.</li>
+                <li><strong>Dung tích bồn</strong>: thể tích khi bồn đầy, tính từ kích thước bên trong của bồn (mục 2). Mã gồm nhiều bồn: mỗi bồn một dung tích riêng.</li>
               </ul>
               <h3>Cùng công thức ở các chỗ khác</h3>
               <ul class="formula-list">
@@ -193,7 +216,7 @@
               <ul>
                 <li><strong>Mã bồn mới</strong>: trang <em>Bồn chứa</em> → <strong>Thêm bồn</strong> → gõ mã, bấm hình bồn (hoặc gõ số m³).</li>
                 <li><strong>Mã đang có thêm một bồn, tote hoặc phuy nữa</strong> (VD bồn 101): mở bồn 101 → <strong>Thêm bồn</strong>. Bồn mới là một bồn riêng của mã 101: một dòng riêng ở mọi trang; nạp, xuất, đo mức, cảnh báo riêng. Số liệu của bồn đang có giữ nguyên. Một mã có bao nhiêu bồn cũng được.</li>
-                <li><strong>Đổi cỡ bồn</strong> (VD 7m3 thành 10m3): mở bồn → <strong>Sửa</strong> → gõ 10 vào ô thể tích, hoặc bấm hình khác → <strong>Lưu</strong>. Tồn kho (kg) và các phiếu đã ghi giữ nguyên, % tính lại theo cỡ mới.</li>
+                <li><strong>Đổi cỡ bồn</strong> (VD 7m3 thành 10m3): mở bồn → <strong>Sửa</strong> → gõ 10 vào ô thể tích, hoặc bấm hình khác → <strong>Lưu</strong>. Chiều cao đổi theo loại mới; đường kính, chiều cao cũng sửa ở đây. Tồn kho (kg) và các phiếu đã ghi giữ nguyên, % tính lại theo cỡ mới.</li>
                 <li><strong>Quy cách nạp</strong> (hàng về bằng phuy hoặc tote) không nằm trong nút Sửa của bồn: khai báo, sửa ở trang <strong>Quy cách nạp</strong> (menu <em>Sổ kho</em>) — xem mục 11.</li>
                 <li><strong>Xóa bồn</strong>: mở bồn → <strong>Xóa</strong>. Phần mềm hỏi lại, rồi xóa bồn đó cùng các phiếu của nó; các bồn khác của mã giữ nguyên. Bồn chỉ tạm không dùng thì gạt tắt (mục 7), đừng xóa.</li>
               </ul>
@@ -219,7 +242,7 @@
               <ul class="formula-list">
                 <li><code>Còn trống (kg) = Thể tích bồn (L) × Tỉ trọng − Khối lượng tồn (kg)</code> — đến đầy bồn, như mục 4.</li>
                 <li><code>Số phuy (tote) vừa = Phần nguyên của (Còn trống ÷ Khối lượng 1 phuy)</code></li>
-                <li>VD bồn 101 (2 m³, tỉ trọng 1) đang có 680 kg: còn trống 2.000 × 1 − 680 = <strong>1.320 kg</strong> → 1.320 ÷ 200 = 6,6 → vừa <strong>6 phuy</strong> (1.200 kg). Phiếu Nạp ghi dòng này ngay dưới số còn trống; trang Quy cách nạp tính lại với số của bồn đang chọn.</li>
+                <li>VD bồn 101 (2,1 m³, tỉ trọng 1) đang có 680 kg: còn trống 2.100 × 1 − 680 = <strong>1.420 kg</strong> → 1.420 ÷ 200 = 7,1 → vừa <strong>7 phuy</strong> (1.400 kg). Phiếu Nạp ghi dòng này ngay dưới số còn trống; trang Quy cách nạp tính lại với số của bồn đang chọn.</li>
               </ul>
             </section>
 

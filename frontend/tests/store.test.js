@@ -726,6 +726,31 @@ test('bồn chưa có đường kính (VD bồn 600 mới thêm): nhập ở phi
   assert.deepEqual(state(), [4217, true, true, 75000]);
 });
 
+test('chiều cao bồn: lưu vào cột ref_height_mm; mã gồm nhiều bồn lưu ở từng bồn; đo mức, bật / tắt, ngưỡng cảnh báo không làm mất', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const C = require('../js/calc.js');
+  const row = () => srv.db.tanks.get('t103');
+  await store.saveTank({ ...C.resizeTank(store.tank('t103'), 0, 2100), models: ['2m3'], refHeightMm: 1850 });
+  assert.deepEqual([row().ref_height_mm, row().extra.noD, 'refHeightMm' in row().extra], [1850, true, false]);
+  await store.addMeasure({ type: 'measure', tankId: 't103', ts: ago(5), measuredKg: 65.28, density: 1 }, C.resizeTank(store.tank('t103'), 1200, 2100));
+  await store.saveTank({ ...store.tank('t103'), alert: { on: true, kg: 90, unit: 'kg' } });
+  await store.setTankActive('t103', false);
+  await store.setTankActive('t103', true);
+  assert.deepEqual([row().ref_height_mm, row().geometry.D], [1850, 1200]);
+  near(store.metrics('t103').heightMm, 50, 0.01); // đo trống 180 cm ở bồn cao 185 cm
+
+  // Thêm một bồn nữa vào mã: chiều cao của từng bồn nằm ở parts, máy khác đọc ra đúng
+  await store.addTank('t103', { ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 10000), models: ['10m3'], refHeightMm: 2650 });
+  assert.deepEqual([row().ref_height_mm, clone(row().extra.parts).map((p) => p.H)], [0, [1850, 2650]]);
+  const b = device();
+  await b.store.open(srv.adapter());
+  assert.deepEqual(clone(b.store.unitsOf(b.store.tank('t103')).map(C.tankHeight)), [1850, 2650]);
+  await b.store.deleteTank('t103~1');
+  assert.deepEqual([row().ref_height_mm, 'parts' in row().extra], [2650, false]);
+});
+
 test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo trong MỘT lần ghi; bồn chưa gán nguyên liệu dùng tỉ trọng lần đo', async () => {
   const srv = server();
   const { store } = device();

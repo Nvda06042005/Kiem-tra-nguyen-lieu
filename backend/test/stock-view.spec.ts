@@ -34,7 +34,7 @@ async function openPage(base: string, token: string): Promise<{ store: any; C: a
 }
 
 interface ViewRow {
-  tank_id: string; code: string; part: number | null; name: string; size: string | null; in_use: boolean; volume_m3: string | null; balance_kg: string;
+  tank_id: string; code: string; part: number | null; name: string; size: string | null; in_use: boolean; volume_m3: string | null; height_m: string | null; balance_kg: string;
   balance_l: string; fill_pct: string | null; density: string; last_measure_kg: string | null; last_measure: string | null; last_refill: string | null; slips: string;
 }
 const readView = (url: string) =>
@@ -56,14 +56,14 @@ async function expectSameAsPage(url: string, { store, C }: { store: any; C: any 
     const [model] = C.tankModels(t);
     return {
       tank_id: t.id, code: t.code, part: t.part ?? null, name: C.tankRef(t), size: model ? C.modelInfo(model).label : null, in_use: C.tankActive(t),
-      volume_m3: m.capL > 0 ? round(m.capL / 1000, 2) : null, balance_kg: round(m.balanceKg, 2), balance_l: round(m.volL, 2), fill_pct: m.capL > 0 ? round(m.pct, 0) : null,
+      volume_m3: m.capL > 0 ? round(m.capL / 1000, 2) : null, height_m: C.tankHeight(t) / 1000 || null, balance_kg: round(m.balanceKg, 2), balance_l: round(m.volL, 2), fill_pct: m.capL > 0 ? round(round(m.pct, 1), 0) : null,
       density: m.density, last_measure_kg: m.lastMeasure ? m.lastMeasure.after : null, last_measure: vn(m.lastMeasure), last_refill: vn(m.lastRefill),
       slips: store.txOfTank(t.id).length,
     };
   });
   const inView = view.map((r) => ({
     tank_id: r.tank_id, code: r.code, part: r.part, name: r.name, size: r.size, in_use: r.in_use,
-    volume_m3: round(r.volume_m3, 2), balance_kg: round(r.balance_kg, 2), balance_l: round(r.balance_l, 2), fill_pct: round(r.fill_pct, 0),
+    volume_m3: round(r.volume_m3, 2), height_m: round(r.height_m, 3), balance_kg: round(r.balance_kg, 2), balance_l: round(r.balance_l, 2), fill_pct: round(r.fill_pct, 0),
     density: Number(r.density), last_measure_kg: round(r.last_measure_kg, 9), last_measure: r.last_measure, last_refill: r.last_refill, slips: Number(r.slips),
   }));
   expect(inView).toEqual(onPage);
@@ -115,6 +115,9 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     expect(kgOf(view, '125')).toEqual({ '125 (20m3)': -25.5, '125 (14m3)': 4000 });
     expect(view.filter((r) => r.code === '125').map((r) => [r.in_use, Number(r.volume_m3)])).toEqual([[false, 20], [true, 14.2]]);
     expect(view.find((r) => r.code === '101')).toMatchObject({ tank_id: 't101', part: null, name: '101', size: '2m3', last_measure: '17/12/2026 00:30' });
+    expect(view.filter((r) => ['101', '117', '125', '600'].includes(r.code)).map((r) => [r.name, round(r.height_m, 3)])).toEqual([
+      ['101', 1.85], ['117 (6m3)', 2.1], ['117 (20m3)', 4.4], ['125 (20m3)', 4.4], ['125 (14m3)', 4.94], ['600', null],
+    ]);
   });
 
   it('thêm, đổi cỡ, tắt, xóa bồn và ghi phiếu trên trang web: view cho cùng số', async () => {
@@ -124,7 +127,7 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     const slip = (tankId: string, type: string, o: object) => store.addTx({ tankId, type, ts: new Date(Date.UTC(2026, 11, 18, 1, minute++)).toISOString(), ...o });
 
     const tote = await store.addTank('t101', made('tote', 0));
-    const ten = await store.addTank('t101', made('10m3', 2200));
+    const ten = await store.addTank('t101', made('10m3', 2200, { refHeightMm: 2655 })); // chiều cao khai báo riêng cho bồn này
     await store.addTank('t101', made('tote', 0, { active: false }));
     await store.addTank('t101', made('tote', 1100));
     await slip('t101~1', 'usage', { qtyKg: 120.5 });
@@ -133,17 +136,23 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     await slip(ten, 'refill', { qtyKg: 1500 });
     let view = await expectSameAsPage(url, page);
     expect(view.filter((r) => r.code === '101').map((r) => [r.name, r.size, r.in_use, Number(r.volume_m3), Number(r.balance_kg), Number(r.fill_pct)])).toEqual([
-      ['101 (2m3)', '2m3', true, 2, 679.5, 27.2], ['101 (Tote số 1)', 'Tote', true, 1, 300, 30], ['101 (10m3)', '10m3', true, 10, 7500, 50], ['101 (Tote số 2)', 'Tote', false, 1, 0, 0],
+      ['101 (2m3)', '2m3', true, 2.1, 679.5, 25.9], ['101 (Tote số 1)', 'Tote', true, 1, 300, 30], ['101 (10m3)', '10m3', true, 10, 7500, 50], ['101 (Tote số 2)', 'Tote', false, 1, 0, 0],
       ['101 (Tote số 3)', 'Tote', true, 1, 0, 0],
     ]);
 
+    expect(view.filter((r) => r.code === '101').map((r) => round(r.height_m, 3))).toEqual([1.85, null, 2.655, null, null]);
+
     // Đổi cỡ 10m3 → 14m3, xóa tote số 1 cùng phiếu của nó (tote khác giữ số); 117 tắt một bồn, ghi phiếu mới; bồn chưa chọn loại
-    await store.saveTank({ ...C.resizeTank(store.tank(ten), 2400, 14000), models: ['14m3'] });
+    await store.saveTank({ ...C.resizeTank(store.tank(ten), 2400, 14000), models: ['14m3'], refHeightMm: 0 }); // chiều cao để trống: theo loại bồn
     await store.deleteTank(tote);
     await store.setTankActive('t117~2', false);
     await slip('t117~1', 'adjust', { qtyKg: 33.25 });
     await store.addTank('t113', { ...made('2m3', 0), ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 3456), models: [] });
+    await store.addTank('t122', { ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 7200), models: [] }); // đúng 7,2 m³ → gọi là 7m3
     view = await expectSameAsPage(url, page);
+    const big = view.find((r) => r.tank_id === ten)!;
+    expect([big.size, round(big.height_m, 3)]).toEqual(['14m3', 4.94]);
+    expect(view.filter((r) => r.code === '122').map((r) => [r.name, r.size])).toEqual([['122 (1,7m3)', null], ['122 (7m3)', null]]);
     expect(kgOf(view, '101')).toEqual({ '101 (2m3)': 679.5, '101 (14m3)': 7500, '101 (Tote số 2)': 0, '101 (Tote số 3)': 0 });
     expect(kgOf(view, '117')).toEqual({ '117 (6m3)': 2033.25, '117 (20m3)': 6600 });
     expect(view.filter((r) => r.code === '113').map((r) => [r.name, r.size])).toEqual([['113 (1,7m3)', null], ['113 (3,5m3)', null]]);

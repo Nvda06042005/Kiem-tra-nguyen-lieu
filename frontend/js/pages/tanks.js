@@ -507,8 +507,9 @@
     const p = geo.parts || {};
     const m = (mm) => fmt.n(mm / 1000, 3);
     if (p.kind === 'vcyl') {
-      const b = p.bottom && p.bottom !== 'flat' ? ` · ${((C.BOTTOM_TYPES[p.bottom] || {}).label || '').toLowerCase()}` : '';
-      return C.heightKnown(t) ? `Trụ đứng · đường kính ${m(p.D)} m · cao ${m(geo.maxH)} m${b}` : `Trụ đứng${b}`;
+      const D = C.tankDiameter(t, geo.capacityL);
+      return ['Trụ đứng', D && `đường kính ${t.noD ? `khoảng ${fmt.n(D / 1000, 2)}` : m(D)} m`, C.heightKnown(t) && `cao ${m(geo.maxH)} m`,
+        p.bottom && p.bottom !== 'flat' && ((C.BOTTOM_TYPES[p.bottom] || {}).label || '').toLowerCase()].filter(Boolean).join(' · ');
     }
     if (p.kind === 'hcyl') return `Trụ nằm ngang · đường kính ${m(p.D)} m · dài ${m(p.L)} m`;
     if (p.kind === 'rect') return `Hộp chữ nhật ${m(p.L)} × ${m(p.W)} × ${m(p.H)} m`;
@@ -628,7 +629,7 @@
     return html`<dl class="kv${t.part ? '' : ' cols-2'}">
             ${t.part ? '' : kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
             ${kv('Loại', C.TANK_KINDS[C.tankKind(t)].label, t.kind || t.part ? '' : 'tự theo hình bồn / nhóm — đổi ở nút Sửa')}
-            ${kv('Hình dạng', geoText(t, geo), C.heightKnown(t) ? '' : 'chưa có đường kính — nhập ở phiếu Đo mức')}
+            ${kv('Hình dạng', geoText(t, geo), !t.noD ? '' : C.heightKnown(t) ? 'đường kính tính từ thể tích và chiều cao' : 'chưa có đường kính — nhập ở phiếu Đo mức')}
             ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ')}
             ${kv('Tỉ trọng', fmt.n(m.density, 3), last ? 'theo lần đo mức gần nhất' : 'chưa đo — tạm tính 1')}
             ${t.part ? '' : kv('Hình bồn', C.tankModelText(t) || 'Vẽ theo hình dạng')}
@@ -693,7 +694,7 @@
   /** Thêm một bồn nữa (bồn, tote, phuy) vào mã. */
   const addBtn = (code) => html`<button type="button" class="btn" data-action="tank-add" data-tank="${code.id}" title="Thêm một bồn, tote hoặc phuy vào mã ${code.code}">${icon('plus')}Thêm bồn</button>`;
   /** Sửa, xóa một bồn. */
-  const editBtns = (t, cls = '') => html`<button type="button" class="btn${cls}" data-action="tank-edit" data-tank="${t.id}" aria-label="Sửa bồn ${C.tankRef(t)}" title="Sửa hình, thể tích, đường kính, cảnh báo…">${icon('pencil')}Sửa</button><button
+  const editBtns = (t, cls = '') => html`<button type="button" class="btn${cls}" data-action="tank-edit" data-tank="${t.id}" aria-label="Sửa bồn ${C.tankRef(t)}" title="Sửa hình, thể tích, đường kính, chiều cao, cảnh báo…">${icon('pencil')}Sửa</button><button
       type="button" class="btn btn-danger-ghost${cls}" data-action="tank-delete" data-tank="${t.id}" aria-label="Xóa bồn ${C.tankRef(t)}" title="Xóa bồn cùng giao dịch của bồn (có hỏi lại)">${icon('trash')}Xóa</button>`;
   const backLink = () => html`<a class="back" href="#/tanks">${icon('arrowLeft')}Bồn chứa</a>`;
   const tolNote = () => html`<p class="muted small">Phiếu đo mức báo khi chênh lệch so với sổ vượt ${fmt.n(KN.store.settings.varianceTolPct, 1)}%.</p>`;

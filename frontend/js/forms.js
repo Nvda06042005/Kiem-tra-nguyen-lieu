@@ -261,14 +261,25 @@
   const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
   /** Số nhập theo đơn vị → kg: tấn làm tròn tới gam (0,05 tấn = đúng 50 kg), lít theo tỉ trọng. */
   const unitToKg = (q, unit, dens) => (unit === 'kg' ? q : unit === 't' ? round(q * 1000, 3) : q * dens);
-  /** Một dòng nhập của bảng đo bồn (giống bảng Excel của xưởng); green = ô xanh nhập số đo. */
+  /** Một dòng nhập của bảng đo bồn (giống bảng Excel của xưởng); green = ô xanh nhập số đo; dưới tên ô có chỗ cho một câu nhắc ngắn. */
   const xlRow = (name, label, unit, green) => html`
     <tr class="${green ? 'xl-in' : ''}">
-      <th scope="row"><label for="xl-${name}">${label}</label></th>
-      <td class="xl-num"><input id="xl-${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" aria-required="true" aria-describedby="xl-${name}-err">
+      <th scope="row"><label for="xl-${name}">${label}</label><div class="xl-note" id="xl-${name}-note" data-note="${name}"></div></th>
+      <td class="xl-num"><input id="xl-${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" aria-required="true" aria-describedby="xl-${name}-note xl-${name}-err">
         <div class="field-error" id="xl-${name}-err" data-err="${name}"></div></td>
       <td>${unit}</td>
     </tr>`;
+  /** Ghi câu nhắc dưới tên ô name của một bảng kích thước; warn: màu cảnh báo. */
+  const setNote = (form, name, text, warn = false) => {
+    const el = form.querySelector(`[data-note="${name}"]`);
+    el.textContent = text;
+    el.classList.toggle('is-warn', warn);
+  };
+  /** Thể tích V (m³), đường kính D (m), chiều cao bồn H (m) không khớp nhau → câu nhắc kèm đường kính đúng ra phải có; khớp, thiếu số → ''. */
+  function misfit(V, D, H) {
+    const fit = C.wrongDiameter(V, D, H);
+    return fit ? `Xem lại: bồn ${fmt.n(V, 3)} m³ cao ${fmt.n(H, 3)} m thì đường kính khoảng ${fmt.n(fit, 2)} m.` : '';
+  }
 
   /**
    * Phiếu giao dịch không có ô số lô, nhà cung cấp, số chứng từ, người thực hiện (tên người làm), số mẻ / lệnh sản xuất,
@@ -320,7 +331,7 @@
             </table>
             <div class="xl-formula" data-slot="xl-formula"></div>
             <p class="help">Ô xanh: nhập số đo. Chiều cao phần đo được: đo từ miệng bồn xuống bề mặt trong bồn (phần trống), đơn vị cm.
-              Thể tích và đường kính lấy theo cấu hình bồn — sửa trực tiếp trong bảng nếu chưa đúng.</p>
+              Thể tích và đường kính lấy theo cấu hình bồn — sửa trực tiếp trong bảng nếu chưa đúng; chiều cao bồn sửa ở nút Sửa của bồn.</p>
             <label class="xl-save" data-slot="xl-save" hidden><input type="checkbox" name="xlSave" checked> <span data-slot="xl-save-text"></span></label>
           </div>
           <div data-slot="modes" hidden>
@@ -490,6 +501,7 @@
     /** Bồn trụ đứng đo theo bảng (công thức Excel của xưởng); hình dạng khác nhập theo các cách cũ. */
     const useSheet = (t) => !t || t.shape === 'vcyl';
     let sheetFor = null; // id bồn đã điền sẵn thể tích, đường kính, tỉ trọng vào bảng
+    let diaTyped = false; // người đo đã tự gõ ô đường kính (bồn chưa có đường kính thì trước đó ô này tự điền số tính ra)
     let alertFor = null; // id bồn đã điền ngưỡng cảnh báo
 
     function showSheet(t) {
@@ -501,9 +513,10 @@
       return on;
     }
 
-    /** Điền sẵn V, đường kính theo cấu hình bồn (chưa nhập đường kính lần nào thì để trống); tỉ trọng theo lần đo bảng gần nhất của bồn. */
+    /** Điền sẵn V, đường kính theo cấu hình bồn (chưa nhập đường kính lần nào: computeSheet điền số tính ra); tỉ trọng theo lần đo bảng gần nhất của bồn. */
     function prefillSheet(t, geo) {
       sheetFor = t.id;
+      diaTyped = false;
       const last = store.txOfTank(t.id).filter((x) => x.type === 'measure' && x.input && x.input.mode === 'sheet' && x.density > 0).pop();
       E('xlV').value = geo.valid ? fnum(round(geo.capacityL / 1000, 3)) : '';
       E('xlD').value = t.D > 0 && !t.noD ? fnum(round(t.D / 1000, 4)) : '';
@@ -514,6 +527,13 @@
     function computeSheet(t, geo, final) {
       if (t.id !== sheetFor) prefillSheet(t, geo);
       const V = readNum(E('xlV'));
+      const H = C.tankHeight(t) / 1000; // chiều cao bồn (m); 0 = chưa biết
+      // Bồn chưa có đường kính mà biết chiều cao: điền số tính ra, đi theo V cho tới khi người đo tự gõ
+      const guessed = !!t.noD && !diaTyped && C.sheetDiameter(V, H) > 0;
+      if (t.noD && !diaTyped) {
+        const auto = guessed ? fnum(C.sheetDiameter(V, H)) : '';
+        if (E('xlD').value !== auto) E('xlD').value = auto;
+      }
       const Dm = readNum(E('xlD'));
       const hCm = readNum(E('xlH'));
       const d = readNum(E('xlDen'));
@@ -533,9 +553,15 @@
       check('xlH', hCm, (v) => v >= 0, 'Chiều cao không được âm.', 'Nhập chiều cao phần đo được.');
       check('xlDen', d, (v) => v > 0 && v < 25, 'Tỉ trọng phải lớn hơn 0 (g/cm³).', 'Nhập tỉ trọng.');
       slot('xl-r').textContent = Dm > 0 ? fmt.n(Dm / 2, 4) : '—';
-      const s = ok ? C.sheetMass(V, Dm, hCm, d) : null;
-      if (s && s.tons < -1e-9) {
-        setErr('xlH', `Lớn hơn chiều cao bồn — tối đa ${fmt.n(s.maxHcm, 1)} cm.`);
+      const wrong = misfit(V, Dm, H);
+      setNote(form, 'xlD', guessed ? 'tính từ thể tích và chiều cao bồn' : wrong, !!wrong);
+      setNote(form, 'xlH', H ? `bồn cao ${fmt.n(H * 100, 1)} cm` : '');
+      const s = ok ? C.sheetMass(V, Dm, hCm, d, H) : null;
+      if (s && hCm > s.maxHcm + 1e-6) {
+        setErr('xlH', H ? `Bồn chỉ cao ${fmt.n(H * 100, 1)} cm.` : `Lớn hơn chiều cao bồn tính từ thể tích và đường kính (${fmt.n(s.maxHcm, 1)} cm).`);
+        ok = false;
+      } else if (s && wrong && s.tons < -1e-9) { // chưa tới đáy bồn mà công thức đã ra số âm: đường kính ghi quá lớn
+        setErr('xlD', 'Đường kính không khớp.');
         ok = false;
       }
       slot('xl-m').textContent = ok ? fmt.fixed(Math.max(0, s.tons), 2) : '—';
@@ -543,23 +569,25 @@
       slot('xl-formula').innerHTML = html`
         <div><span class="muted">Công thức:</span> Khối lượng = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</div>
         ${ok
-          ? html`<div class="xl-calc">= ${n4(V)} × ${n4(d)} − (3,14 × ${n4(s.r)} × ${n4(s.r)} × (${n4(hCm)} ÷ 100) × ${n4(d)})
-              = <strong>${fmt.fixed(Math.max(0, s.tons), 2)} tấn</strong> = ${fmt.kg(Math.max(0, s.kg), 1)}</div>
+          ? html`${s.empty ? html`<div class="xl-calc">Đo tới đáy bồn (${fmt.n(H * 100, 1)} cm): bồn hết, khối lượng <strong>0 tấn</strong>.</div>`
+            : html`<div class="xl-calc">= ${n4(V)} × ${n4(d)} − (3,14 × ${n4(s.r)} × ${n4(s.r)} × (${n4(hCm)} ÷ 100) × ${n4(d)})
+              = <strong>${fmt.fixed(Math.max(0, s.tons), 2)} tấn</strong> = ${fmt.kg(Math.max(0, s.kg), 1)}</div>`}
             <div class="muted">Thể tích còn trong bồn: ${fmt.n(Math.max(0, s.paintM3), 3)} m³ (${fmt.pct((Math.max(0, s.paintM3) / V) * 100)} thể tích bồn)</div>`
           : ''}`;
 
-      // Thể tích / đường kính khác cấu hình bồn → hỏi lưu vào cấu hình (mặc định có), ghi cùng kết quả đo
+      // Thể tích / đường kính khác cấu hình bồn → hỏi lưu vào cấu hình (mặc định có), ghi cùng kết quả đo. Đường kính chỉ là số tính
+      // ra (guessed) thì không ghi thành số đã đo của bồn
       const capM3 = geo.valid ? geo.capacityL / 1000 : 0;
-      const changed = ok && (Math.abs(V - capM3) > 0.0005 || !!t.noD || Math.abs(Dm * 1000 - (+t.D || 0)) > 0.05);
+      const changed = ok && (Math.abs(V - capM3) > 0.0005 || (!guessed && (!!t.noD || Math.abs(Dm * 1000 - (+t.D || 0)) > 0.05)));
       slot('xl-save').hidden = !changed;
       if (changed) {
-        slot('xl-save-text').innerHTML = html`Lưu thể tích ${fmt.n(V, 3)} m³ và đường kính ${fmt.n(Dm, 4)} m vào cấu hình bồn <strong>${C.tankRef(t)}</strong>
+        slot('xl-save-text').innerHTML = html`Lưu thể tích ${fmt.n(V, 3)} m³${guessed ? '' : ` và đường kính ${fmt.n(Dm, 4)} m`} vào cấu hình bồn <strong>${C.tankRef(t)}</strong>
           <span class="muted">(đang lưu: ${fmt.n(capM3, 3)} m³ · ${t.noD ? 'chưa có đường kính' : `${fmt.n((+t.D || 0) / 1000, 4)} m`})</span>`;
       }
       if (!ok) return null;
       let sized = null;
       if (changed && E('xlSave').checked) {
-        sized = C.resizeTank(t, round(Dm * 1000, 3), round(V * 1000, 3));
+        sized = C.resizeTank(t, guessed ? 0 : round(Dm * 1000, 3), round(V * 1000, 3));
         if (!sized) {
           setErr('xlV', 'Thể tích quá nhỏ so với đường kính và kiểu đáy của bồn.');
           return null;
@@ -814,6 +842,7 @@
             step(e.key === 'ArrowUp' ? 1 : -1);
           });
         }
+        if (type === 'measure') form.addEventListener('input', (e) => { if (e.target === E('xlD')) diaTyped = true; });
         form.addEventListener('input', update);
         form.addEventListener('change', (e) => {
           if (e.target.name === 'mode') {
@@ -871,7 +900,7 @@
         const t = store.tank(r.tx.tankId);
         const was = alertNorm(before && before.alert).on;
         const alertMsg = !alertChanged ? '' : r.alert.on ? (was ? 'đổi ngưỡng cảnh báo' : 'bật cảnh báo') : was ? 'tắt cảnh báo' : '';
-        const extras = [r.tank ? 'cập nhật thể tích, đường kính bồn' : '', alertMsg].filter(Boolean).join(', ');
+        const extras = [!r.tank ? '' : r.tank.noD ? 'cập nhật thể tích bồn' : 'cập nhật thể tích, đường kính bồn', alertMsg].filter(Boolean).join(', ');
         const name = C.tankRef(t);
         const byPack = KN.ui.txPackText(r.tx);
         const msg = {
@@ -907,14 +936,14 @@
   /** Dòng nhập của bảng kích thước (giống bảng đo mức): tên thông số | ô nhập | đơn vị. */
   const dimRow = (shape, name, label, unit, value) => html`
     <tr data-dim="${shape}">
-      <th scope="row"><label for="t-${shape}${name}">${label}</label></th>
-      <td class="xl-num"><input id="t-${shape}${name}" name="${shape}${name}" type="text" inputmode="decimal" autocomplete="off" value="${value}" aria-describedby="t-${shape}${name}-err">
+      <th scope="row"><label for="t-${shape}${name}">${label}</label><div class="xl-note" id="t-${shape}${name}-note" data-note="${shape}${name}"></div></th>
+      <td class="xl-num"><input id="t-${shape}${name}" name="${shape}${name}" type="text" inputmode="decimal" autocomplete="off" value="${value}" aria-describedby="t-${shape}${name}-note t-${shape}${name}-err">
         <div class="field-error" id="t-${shape}${name}-err" data-err="${shape}${name}"></div></td>
       <td>${unit}</td>
     </tr>`;
   const outRow = (shape, slotName, label, unit) => html`
     <tr data-dim="${shape}"><th scope="row">${label}</th><td class="xl-num"><output data-slot="${slotName}">—</output></td><td>${unit}</td></tr>`;
-  const DIM_INPUTS = { vcyl: ['vcylV', 'vcylD'], hcyl: ['hcylD', 'hcylL'], rect: ['rectL', 'rectW', 'rectH'], table: ['table'] };
+  const DIM_INPUTS = { vcyl: ['vcylV', 'vcylD', 'vcylH'], hcyl: ['hcylD', 'hcylL'], rect: ['rectL', 'rectW', 'rectH'], table: ['table'] };
   /** Tên theo cỡ của một bồn: "10m3", "Tote"; chưa chọn loại thì theo thể tích ("1,7m3"). */
   const sizeName = (t) => t.partName || C.sizeName(C.tankModels(t)[0], st().geoOf(t).capacityL);
 
@@ -935,6 +964,7 @@
     // nguyên hình dạng đó (ô ẩn "shape"). Chỉ điền sẵn kích thước của hình dạng đang dùng (bồn mới: để trống).
     const pre = (shape, mm) => (t && shape0 === shape ? toM(mm) : '');
     const V0 = t && shape0 === 'vcyl' && geo0.valid ? fnum(round(geo0.capacityL / 1000, 3)) : '';
+    const H0 = t ? toM(C.tankHeight(t)) : ''; // chiều cao bồn đang có (đã khai báo, hoặc theo loại bồn)
     const names = into ? store.unitsOf(into).map(sizeName) : [];
     const PICK_H = 66; // chiều cao khung hình trong ô chọn (px, khớp .mp-pic)
     const card = (value, img, name, sub) => html`
@@ -974,7 +1004,7 @@
           ${Object.entries(C.TANK_MODELS).map(([k, v]) => card(k, KN.charts.picImg(k, PICK_H), v.label, `${fmt.n(v.m3, 1)} m³`))}
           ${card('size', KN.charts.picImg('6m3', PICK_H, true), html`<span data-slot="size-name">Cỡ khác</span>`, 'gõ số m³')}
         </div>
-        <div class="help" id="t-model-help">Bấm hình để chọn, thể tích tự điền theo loại. Cỡ khác (VD 10 m³): gõ thẳng số m³ vào ô Thể tích bồn bên dưới.</div>
+        <div class="help" id="t-model-help">Bấm hình để chọn, thể tích và chiều cao tự điền theo loại. Cỡ khác (VD 10 m³): gõ thẳng số m³ vào ô Thể tích bồn bên dưới.</div>
       </fieldset>
       <input type="hidden" name="shape" value="${shape0}">
       <div class="tank-dims">
@@ -986,7 +1016,7 @@
               ${dimRow('vcyl', 'V', 'THỂ TÍCH BỒN (V)', 'm³', V0)}
               ${dimRow('vcyl', 'D', 'ĐƯỜNG KÍNH BỒN', 'm', base.noD ? '' : pre('vcyl', base.D))}
               ${outRow('vcyl', 'o-r', 'BÁN KÍNH BỒN', 'm')}
-              ${outRow('vcyl', 'o-h', 'CHIỀU CAO BỒN (tính ra)', 'm')}
+              ${dimRow('vcyl', 'H', 'CHIỀU CAO BỒN', 'm', H0)}
               ${dimRow('hcyl', 'D', 'ĐƯỜNG KÍNH BỒN', 'm', pre('hcyl', base.D))}
               ${dimRow('hcyl', 'L', 'CHIỀU DÀI BỒN', 'm', pre('hcyl', base.L))}
               ${outRow('hcyl', 'o-hv', 'THỂ TÍCH BỒN (tính ra)', 'm³')}
@@ -996,7 +1026,7 @@
               ${outRow('rect', 'o-rv', 'THỂ TÍCH BỒN (tính ra)', 'm³')}
             </tbody>
           </table>
-          <div class="help" data-dim="vcyl">Chưa biết đường kính thì để trống — nhập ở phiếu Đo mức cũng được.</div>
+          <div class="help" data-dim="vcyl">Chưa biết đường kính hoặc chiều cao thì để trống: hệ thống tính từ hai số còn lại (số mờ trong ô).</div>
           <div class="field" data-dim="table">
             <label for="t-table">Bảng hiệu chuẩn: mỗi dòng "chiều cao (mm) [Tab] thể tích (L)"</label>
             <textarea id="t-table" name="table" rows="8" spellcheck="false" placeholder="0&#9;0&#10;100&#9;52,5&#10;200&#9;148,3" aria-describedby="t-table-err">${shape0 === 'table' ? tableToText(base.table) : ''}</textarea>
@@ -1011,6 +1041,7 @@
 
     let form;
     let picked = model0;     // hình đang chọn: mã loại bồn · 'size' = cỡ tự nhập (theo V) · '' = chưa chọn
+    let heightTyped = false; // chiều cao tự theo loại bồn cho tới khi người dùng tự gõ
     let groupPicked = t ? C.tankGroup(base) : ''; // '' = nhóm tự theo mã bồn cho tới khi người dùng tự chọn
     // Loại chưa chọn riêng: tự theo hình bồn (tote / phuy) và nhóm (chất rắn → bột) cho tới khi người dùng tự chọn
     let kindTouched = !!(t && Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind));
@@ -1049,12 +1080,13 @@
         if (final || typed) errs[name] = typed ? `${label} phải là số lớn hơn 0.` : `Nhập ${label.toLowerCase()}.`;
         return NaN;
       };
+      const maybe = (name, label) => (F[name].value.trim() ? need(name, label) : 0); // ô được để trống
       let g = null;
       if (shape === 'vcyl') {
         const V = need('vcylV', 'Thể tích bồn');
-        const D = F.vcylD.value.trim() ? need('vcylD', 'Đường kính bồn') : 0;
-        if (V > 0 && D >= 0) {
-          g = C.resizeTank(base, fromM(D), Math.round(V * 1e6) / 1e3);
+        const D = maybe('vcylD', 'Đường kính bồn'), H = maybe('vcylH', 'Chiều cao bồn');
+        if (V > 0 && D >= 0 && H >= 0) {
+          g = C.resizeTank({ ...base, models: [modelNow()], refHeightMm: fromM(H) }, fromM(D), Math.round(V * 1e6) / 1e3);
           if (!g) errs.vcylV = 'Thể tích quá nhỏ so với đường kính bồn.';
         }
       } else if (shape === 'hcyl') {
@@ -1082,6 +1114,13 @@
       form.querySelectorAll('[data-dim]').forEach((el) => { el.hidden = el.dataset.dim !== shape; });
       form.querySelector('[data-dims]').hidden = shape === 'table';
       Object.values(DIM_INPUTS).flat().forEach((n) => setErr(n, ''));
+      const key = modelNow();
+      const info = C.modelInfo(key);
+      // Đổi loại bồn (bấm hình, gõ thể tích cỡ khác) → chiều cao của loại mới; về loại cũ thì trả lại số đang lưu của bồn
+      if (shape === 'vcyl' && !heightTyped) {
+        const h = t && key === model0 ? H0 : toM(info && info.h);
+        if (F.vcylH.value !== h) F.vcylH.value = h;
+      }
       const { g, geo, errs } = readDims(final);
       Object.entries(errs).forEach(([n, msg]) => setErr(n, msg));
       const dup = existing();
@@ -1089,8 +1128,6 @@
       // Nhóm: gõ mã đã có thì theo mã đó, chưa tự chọn thì theo mã bồn
       if (full) F.group.value = dup ? C.tankGroup(dup) : groupPicked || C.tankGroup({ code });
       // Ô hình đang chọn theo đúng loại sẽ lưu: gõ 10 ở bồn 7m3 → chuyển sang "Cỡ khác" (10m3), gõ lại 7 → về hình 7m3
-      const key = modelNow();
-      const info = C.modelInfo(key);
       const at = picked === 'size' || (info ? info.custom : t) ? 'size' : key;
       form.querySelectorAll('[name="model"]').forEach((r) => { r.checked = r.value === at; });
       slot('size-name').textContent = info && info.custom ? info.label : 'Cỡ khác';
@@ -1099,9 +1136,15 @@
       if (picBox.knPic !== sizePic) { picBox.innerHTML = sizePic; picBox.knPic = sizePic; }
       if (full && !kindTouched) F.kind.value = kindDefault();
       slot('cap-code').textContent = [code, info && (into || dup || mates.length) ? info.label : ''].filter(Boolean).join(' — ');
-      const D = C.parseNumber(F.vcylD.value);
+      // Đường kính, chiều cao để trống: hiện mờ số hệ thống sẽ dùng; ba số không khớp nhau thì nhắc
+      const upright = shape === 'vcyl' && g;
+      const D = upright ? C.tankDiameter(g, geo.capacityL) / 1000 : 0;
+      const m = (v) => (v > 0 ? fmt.n(v, 3) : '');
+      F.vcylD.placeholder = upright && g.noD ? m(D) : '';
+      F.vcylH.placeholder = upright && C.heightKnown(g) ? m(geo.maxH / 1000) : '';
       slot('o-r').textContent = D > 0 ? fmt.n(D / 2, 4) : '—';
-      slot('o-h').textContent = shape === 'vcyl' && g && !g.noD ? fmt.n(geo.maxH / 1000, 3) : '—';
+      const wrong = upright ? misfit(geo.capacityL / 1000, D, C.tankHeight(g) / 1000) : '';
+      setNote(form, 'vcylD', wrong, !!wrong);
       const m3 = (on) => (on && geo ? fmt.n(geo.capacityL / 1000, 3) : '—');
       slot('o-hv').textContent = m3(shape === 'hcyl');
       slot('o-rv').textContent = m3(shape === 'rect');
@@ -1131,7 +1174,7 @@
           ${KN.charts.tankSvg({ geo, tank: shown, alert: C.alertOf({ alert: alert && alert.value }), capL: geo.capacityL, density: 1, hasData: false, status: active ? 'nodata' : 'off', heightMm: 0, pct: 0 }, { size: 'lg', w: 240, h: 190 })}
           <dl class="kv">
             <div><dt>Dung tích bồn</dt><dd><strong>${fmt.n(geo.capacityL / 1000, 3)} m³</strong> (${fmt.L(geo.capacityL)})</dd></div>
-            ${g.noD ? '' : html`<div><dt>Chiều cao bồn</dt><dd>${fmt.n(geo.maxH / 1000, 3)} m</dd></div>`}
+            ${C.heightKnown(g) ? html`<div><dt>Chiều cao bồn</dt><dd>${fmt.n(geo.maxH / 1000, 3)} m</dd></div>` : ''}
           </dl>`;
       return { g, key, alert, active, dup, ok: !!g && !Object.keys(errs).length };
     }
@@ -1150,6 +1193,7 @@
         refresh(false);
         form.addEventListener('input', (e) => {
           if (e.target.name === 'model') return; // sự kiện change lo
+          if (e.target.name === 'vcylH') heightTyped = true;
           update();
         });
         form.addEventListener('change', (e) => {
@@ -1166,6 +1210,7 @@
               else picked = 'size';
             } else {
               picked = k;
+              heightTyped = false;
               F.shape.value = 'vcyl';
               // Chọn lại đúng hình cũ thì trả lại thể tích cũ (VD bồn 101 loại 2m3 nhưng V = 2,1 m³)
               F.vcylV.value = k === model0 && V0 ? V0 : fnum(C.modelInfo(k).m3);
