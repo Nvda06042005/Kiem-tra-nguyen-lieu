@@ -710,6 +710,11 @@ button.al-lim:focus-visible { outline: 2px solid var(--focus); outline-offset: 2
 .pack-line > .ic { width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; color: var(--text-3); }
 .pack-line .link-btn { font-size: 13px; padding: 0; margin-right: 6px; }
 .pack-line > span + .link-btn { margin-left: 8px; }
+/* Trang Quy cách nạp: quy cách viết to ở đầu thẻ; mã của bồn đang xem tô nền trong bảng các mã đã khai báo */
+.pack-hero { display: flex; align-items: center; gap: 10px; margin: 2px 0 14px; font-size: 19px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.pack-hero > .ic { width: 24px; height: 24px; flex: none; color: var(--accent); }
+.pk-table tr.is-sel > th, .pk-table tr.is-sel > td { background: var(--today-bg); }
+.pk-table tr.is-sel > th a { font-weight: 700; }
 @media (max-width: 480px) { .pack-body { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
 @media (prefers-reduced-motion: reduce) { .switch-track, .switch-track::after { transition: none; } }
 .input-group { display: flex; min-width: 0; }
@@ -1341,6 +1346,8 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .toc { position: sticky; top: 84px; }
 .toc-title { margin-bottom: 8px; }
 .toc ol { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+/* Tên mục dài xuống dòng: số thứ tự đứng ngang dòng đầu (nút là inline-block nên mặc định số bám theo dòng cuối) */
+.toc li > .link-btn { vertical-align: top; }
 .guide { display: flex; flex-direction: column; gap: 18px; max-width: 920px; }
 .guide > section { scroll-margin-top: 84px; } /* bấm mục lục: tiêu đề mục không bị thanh trên (dính đầu trang) che */
 .guide h2 { font-size: 18px; margin-bottom: 10px; }

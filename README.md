@@ -10,7 +10,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Một mã gồm nhiều bồn** (VD 117: 6m3 và 20m3 · 125: 20m3 và 14m3): trang của mã có nút **Thêm bồn** (bồn, tote hoặc phuy, bao nhiêu cũng được); mỗi bồn có nút **Sửa** (VD đổi 7m3 thành 10m3) và **Xóa** (có hỏi lại, xóa cùng giao dịch của bồn đó). Mỗi bồn là một bồn riêng ở mọi trang — phiếu nạp, xuất dùng, đo mức, điều chỉnh, tồn kho, %, còn nạp, ngưỡng cảnh báo, nút gạt, biểu đồ và lịch sử của bồn nào nằm ở bồn đó; bấm vào mã thì các bồn hiện cạnh nhau.
 - **Bật / tắt dùng bồn** (mọi bồn, tote, phuy): nút gạt xanh ✓ / đỏ ✕ ở cột Trạng thái của bảng Bồn chứa, trên thẻ bồn ở Màn hình giám sát, ở trang chi tiết và form sửa bồn. Tắt thì bồn hiện **Không dùng** (hình mờ có dấu ✕ đỏ) và tạm ngưng cảnh báo; tồn kho, lịch sử giữ nguyên.
 - **Ngưỡng cảnh báo** từng bồn (nút gạt ở cột Cảnh báo của bảng Bồn chứa, ở phiếu Đo mức hoặc form sửa bồn): nhập ngưỡng theo **kg** — ngay dưới ô tự hiện số kg đó bằng bao nhiêu % thể tích bồn; báo khi tồn dưới ngưỡng đó và khi bồn còn từ 5% thể tích trở xuống.
-- **Quy cách nạp** từng mã: hàng về bằng phuy hay tote, mỗi cái bao nhiêu kg, một pallet mấy cái (VD 101: 1 pallet = 4 phuy × 200 kg = 800 kg; tote: 1 tote = 1.000 kg). Khai báo ở nút **Sửa** của bồn hoặc ngay trên phiếu Nạp; phiếu **Nạp** nhập theo số pallet / phuy / tote, khối lượng tự tính, kèm dòng phần trống của bồn vừa bao nhiêu kiện. Phiếu cũ giữ đúng quy cách lúc nạp; Lịch sử nạp và file Excel có cột **Quy cách**.
+- **Quy cách nạp** từng mã: hàng về bằng phuy hay tote, mỗi cái bao nhiêu kg, một pallet mấy cái (VD 101: 1 pallet = 4 phuy × 200 kg = 800 kg; tote: 1 tote = 1.000 kg). Khai báo ở trang **Quy cách nạp** (menu Sổ kho: chọn bồn trước như Lịch sử nạp, có phần cách tính với số của bồn và bảng các mã đã khai báo) hoặc ngay trên phiếu Nạp; phiếu **Nạp** nhập theo số pallet / phuy / tote, khối lượng tự tính, kèm dòng phần trống của bồn vừa bao nhiêu kiện. Phiếu cũ giữ đúng quy cách lúc nạp; Lịch sử nạp và file Excel có cột **Quy cách**. Công thức ở trang Hướng dẫn & công thức, mục 11.
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
 - **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
 - **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
@@ -40,7 +40,7 @@ frontend/          giao diện: HTML/CSS/JavaScript thuần, không cần build 
   js/store.js        số liệu đang mở: đọc/ghi qua máy chủ, nhận thay đổi của máy khác
   js/calc.js         công thức: hình học bồn, các bồn của một mã, sổ kho, tiêu thụ, nhóm giám sát, ngưỡng cảnh báo
   js/paint-fx.js     hiệu ứng sơn bóng (WebGL) cho dải sơn ở thanh trên, chuyển từ React Bits "Metallic Paint"
-  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, nhật ký, hướng dẫn;
+  js/pages/          các trang (tổng quan, giám sát, bồn, nạp, tiêu thụ, quy cách nạp, nhật ký, hướng dẫn;
                      tài khoản & máy chủ, cài đặt & sao lưu không có trên menu: #/account, #/settings)
   assets/tanks/      hình các loại bồn (WebP nền trong) cho màn hình giám sát
   third-party/       giấy phép mã bên thứ ba (React Bits: MIT + Commons Clause)
@@ -72,7 +72,7 @@ Khi dùng thật:
    hoặc gõ số m³); sửa lại theo bồn thật như bảng Đo mức (thể tích V m³, đường kính D m); mã nào có thêm bồn, tote, phuy thì bấm **Thêm bồn** ở trang của mã;
    đổi **Nhóm giám sát** nếu bồn không thuộc nhóm mặc định; bật
    cảnh báo (nút gạt ở cột **Cảnh báo** của bảng Bồn chứa) nếu cần báo sớm; bồn, tote, phuy nào không dùng thì gạt tắt ở
-   cột **Trạng thái**; mã nào nhận hàng theo pallet, phuy, tote thì khai báo **Quy cách nạp** ở nút **Sửa**.
+   cột **Trạng thái**; mã nào nhận hàng theo pallet, phuy, tote thì khai báo ở trang **Quy cách nạp** (menu Sổ kho).
 2. **Đo mức** từng bồn một lần để ghi tồn đầu kỳ.
 3. Hằng ngày: ghi **Nạp** khi nhận hàng (theo kg, tấn, lít, hoặc theo số pallet / phuy / tote khi đã khai báo quy cách), **Xuất dùng** khi lấy cho sản xuất; **Điều chỉnh** khi cần sửa tồn sổ sách
    (chuyển bồn, hư hỏng, lấy mẫu…); **Đo mức** khi cần đối chiếu (nếu đo định kỳ thì nên cùng một giờ mỗi ngày). Bốn nút

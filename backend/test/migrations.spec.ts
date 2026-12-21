@@ -96,7 +96,10 @@ describeDb('migration trên PostgreSQL', () => {
     const specs = await sql<Record<string, unknown>>(url, 'select * from kovanano_refill_specs');
     expect(specs).toHaveLength(37);
     expect(specs.filter((s) => s.spec)).toEqual([
-      { tank_id: 't101', code: '101', pack_type: 'phuy', kg_each: '200', per_pallet: 4, pallet_kg: '800', spec: '1 pallet = 4 phuy × 200 kg = 800 kg' },
+      {
+        tank_id: 't101', code: '101', pack_type: 'phuy', kg_each: '200', per_pallet: 4, pallet_kg: '800', spec: '1 pallet = 4 phuy × 200 kg = 800 kg',
+        formula: 'Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg', // 014
+      },
     ]);
 
     const cols = await sql<{ column_name: string }>(url, "select column_name from information_schema.columns where table_name = 'kovanano_tx'");
@@ -248,6 +251,47 @@ describeDb('migration trên PostgreSQL', () => {
       const p = C.packOf(before.find((t) => t.code === s.code)!.extra);
       expect([s.code, p ? [p.type, p.kg, p.per, p.palletKg] : null]).toEqual([s.code, s.pack_type ? [s.pack_type, +s.kg_each!, s.per_pallet, +s.pallet_kg!] : null]);
     }
+  });
+
+  it('014 trên cơ sở dữ liệu đang dùng: view có thêm công thức khối lượng nạp của từng mã, cột cũ giữ nguyên; dữ liệu không đổi', async () => {
+    const db = await createDatabase('kovanano_migrations_014');
+    await applyMigrations(db, upTo(13));
+    const pack = (code: string, p: unknown) => `update kovanano_tanks set extra = extra || '${JSON.stringify({ pack: p })}' where code = '${code}';`;
+    await sql(db, [
+      pack('102', { type: 'tote', kg: 1000 }),
+      pack('103', { type: 'phuy', kg: 180.5, per: 4 }),
+      pack('104', { type: 'phuy', kg: 200, per: 2.5 }), // không hợp lệ → không có quy cách, không có công thức
+      pack('117', { type: 'phuy', kg: 1250.75, per: 4 }),
+      `insert into kovanano_tx (id, tank_id, type, ts, qty_kg, qty_l, density, unit, input) values
+         ('x1', 't101', 'refill', now(), 1600, 1600, 1, 'pallet', '{"mode": "pack", "n": 2, "type": "phuy", "kg": 200, "per": 4}');`,
+    ].join('\n'));
+    const read = () => sql(db, 'select * from kovanano_tanks order by id');
+    const slips = () => sql(db, 'select * from kovanano_tx order by id');
+    const [before, tx] = [await read(), await slips()];
+    expect(await applyMigrations(db, upTo(14))).toEqual(['014_refill_spec_formula.sql']);
+    expect(await read()).toEqual(before);
+    expect(await slips()).toEqual(tx);
+
+    const cols = await sql<{ column_name: string }>(db, "select column_name from information_schema.columns where table_name = 'kovanano_refill_specs' order by ordinal_position");
+    expect(cols.map((c) => c.column_name)).toEqual(['tank_id', 'code', 'pack_type', 'kg_each', 'per_pallet', 'pallet_kg', 'spec', 'formula']);
+    const specs = await sql<{ code: string; spec: string | null; formula: string | null }>(
+      db, "select code, spec, formula from kovanano_refill_specs where code in ('101', '102', '103', '104', '117', '118') order by code",
+    );
+    expect(specs).toEqual([
+      { code: '101', spec: '1 pallet = 4 phuy × 200 kg = 800 kg', formula: 'Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg' },
+      { code: '102', spec: '1 tote = 1.000 kg', formula: 'Khối lượng nạp = số tote × 1.000 kg' },
+      { code: '103', spec: '1 pallet = 4 phuy × 180,5 kg = 722 kg', formula: 'Khối lượng nạp = số pallet × 722 kg hoặc số phuy × 180,5 kg' },
+      { code: '104', spec: null, formula: null },
+      { code: '117', spec: '1 pallet = 4 phuy × 1.250,75 kg = 5.003 kg', formula: 'Khối lượng nạp = số pallet × 5.003 kg hoặc số phuy × 1.250,75 kg' },
+      { code: '118', spec: null, formula: null },
+    ]);
+    // Vẫn chạy với quyền của người xem; chú thích chỉ chỗ khai báo trên trang web và ghi công thức
+    const [view] = await sql<{ opts: string[]; note: string }>(
+      db, "select reloptions as opts, obj_description('public.kovanano_refill_specs'::regclass, 'pg_class') as note from pg_class where relname = 'kovanano_refill_specs'",
+    );
+    expect(view.opts).toContain('security_invoker=true');
+    expect(view.note).toContain('trang Quy cách nạp');
+    expect(view.note).toContain('pallet_kg = per_pallet × kg_each');
   });
 
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {

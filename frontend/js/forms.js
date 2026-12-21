@@ -231,7 +231,7 @@
         title: `Quy cách nạp ${many > 1 ? 'mã' : 'bồn'} ${t.code}`,
         size: 'sm',
         body: html`${packFields(t.pack, 'tp')}
-          <p class="help">${many > 1 ? `Dùng chung cho cả ${many} bồn của mã ${t.code}. ` : ''}Sửa hoặc bỏ sau ở nút Sửa của bồn. Phiếu đã ghi giữ nguyên số kg.</p>`,
+          <p class="help">${many > 1 ? `Dùng chung cho cả ${many} bồn của mã ${t.code}. ` : ''}Sửa hoặc bỏ sau ở trang Quy cách nạp (menu Sổ kho). Phiếu đã ghi giữ nguyên số kg.</p>`,
         footer: html`<button type="button" class="btn" data-close>Hủy</button><button type="submit" class="btn btn-primary">${icon('package')}Lưu quy cách</button>`,
         onMount: (dlg, f) => {
           const box = f.querySelector('.pack-box');
@@ -891,7 +891,7 @@
           <div class="help" id="t-kind-help">Lỏng, bột, tote hay phuy — hiện trên thẻ bồn, lọc được ở Màn hình giám sát.</div>
         </div>
       </div>
-      <div data-slot="code-note" aria-live="polite">${mates.length ? html`<p class="help code-note">Mã bồn, nhóm giám sát và quy cách nạp dùng chung cho cả ${fmt.n(mates.length + 1, 0)} bồn của mã ${t.code}; các mục còn lại là của riêng bồn ${sizeName(t)}.</p>` : ''}</div>
+      <div data-slot="code-note" aria-live="polite">${mates.length ? html`<p class="help code-note">Mã bồn và nhóm giám sát dùng chung cho cả ${fmt.n(mates.length + 1, 0)} bồn của mã ${t.code}; các mục còn lại là của riêng bồn ${sizeName(t)}.</p>` : ''}</div>
       <div class="use-field">
         <label class="switch">
           <input type="checkbox" role="switch" name="active" ${C.tankActive(base) ? 'checked' : ''} aria-describedby="t-use-help">
@@ -940,7 +940,6 @@
         <div class="geo-prev" data-slot="geo-prev"></div>
       </div>
       ${full ? alertFields(base.alert, 't') : ''}
-      ${full ? packFields(base.pack, 't') : ''}
       ${t && txCount ? html`<div class="callout tone-info">${icon('info')}<div>Bồn đã có ${fmt.n(txCount, 0)} giao dịch. Đổi kích thước không đổi tồn (kg) đã ghi, chỉ đổi cách quy ra chiều cao và % dung tích.</div></div>` : ''}`;
 
     let form;
@@ -1048,11 +1047,8 @@
         slot('use-state').textContent = active ? 'Đang dùng' : 'Không dùng';
         slot('use-help').textContent = active ? 'Bồn, tote hay phuy tạm không dùng thì tắt nút này.'
           : 'Hiện dấu ✕ đỏ, không cảnh báo. Tồn kho và lịch sử vẫn giữ nguyên.';
-        // Gõ mã đã có: bồn này thành một bồn nữa của mã đó (nhóm, quy cách nạp theo mã đó)
+        // Gõ mã đã có: bồn này thành một bồn nữa của mã đó (nhóm theo mã đó)
         F.group.disabled = !!dup;
-        slot('pack').hidden = !!dup;
-        if (!dup) packShow(slot('pack'), final);
-        else slot('pack').querySelectorAll('[aria-invalid]').forEach((el) => el.setAttribute('aria-invalid', 'false'));
         if (!t) {
           const has = dup ? store.unitsOf(dup).map(sizeName) : [];
           const note = dup ? String(html`<div class="callout tone-info">${icon('info')}<div>Mã <strong>${dup.code}</strong> đã có ${fmt.n(has.length, 0)} bồn: ${listText(has)}. Bấm <strong>Thêm vào mã ${dup.code}</strong> thì bồn này thành một bồn riêng nữa trong mã đó; muốn mã khác thì sửa lại ô Mã bồn.</div></div>`) : '';
@@ -1094,7 +1090,6 @@
           if (n === 'group') groupPicked = e.target.value;
           if (n === 'kind') kindTouched = true;
           onAlertChange(e);
-          if (n === 'packType') { onPackChange(e); return; }
           if (n === 'model') {
             const F = E();
             const k = e.target.value;
@@ -1123,13 +1118,11 @@
         const res = refresh(true);
         const target = into || res.dup; // mã nhận thêm bồn
         const code = target ? target.code : F.code.value.trim();
-        // Quy cách nạp: chỉ form của mã (thêm mã mới / sửa bồn); gõ mã đã có thì theo quy cách của mã đó
-        const pack = full && !res.dup ? packShow(slot('pack'), true).value : null;
         if (full) {
           setErr('code', code ? '' : 'Nhập mã bồn.');
           setErr('alertKg', res.alert.error || '');
         }
-        if (!code || !res.ok || (full && res.alert.error) || pack === undefined) {
+        if (!code || !res.ok || (full && res.alert.error)) {
           const bad = form.querySelector('[aria-invalid="true"]');
           if (bad) bad.focus();
           return;
@@ -1141,7 +1134,11 @@
           // loại tự đổi theo
           input.kind = F.kind.value === C.defaultKind({ code, group, models: input.models }) ? undefined : F.kind.value;
           input.alert = res.alert.value;
-          input.pack = pack || undefined;
+          // Quy cách nạp khai báo ở trang Quy cách nạp, không ở form này: sửa bồn giữ đúng quy cách đang lưu của mã (đọc lại lúc
+          // lưu vì máy khác có thể vừa đổi); mã mới chưa có quy cách
+          const stored = t ? store.tank(t.id) : null;
+          if (stored && stored.pack) input.pack = stored.pack;
+          else delete input.pack;
           if (!target) Object.assign(input, { code, group: group === C.tankGroup({ code }) ? undefined : group });
         }
         try {

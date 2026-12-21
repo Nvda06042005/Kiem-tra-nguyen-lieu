@@ -19,6 +19,7 @@
     ['Sổ kho', [
       ['refills', '#/refills', 'truck', 'Lịch sử nạp'],
       ['consumption', '#/consumption', 'chart', 'Tiêu thụ theo ngày'],
+      ['packs', '#/packs', 'package', 'Quy cách nạp'],
       ['log', '#/log', 'list', 'Nhật ký giao dịch'],
     ]],
     // Không còn trang Nguyên liệu (xưởng không quản lý tên nguyên liệu; tỉ trọng nhập khi đo mức) và trang Tính bồn
@@ -36,7 +37,7 @@
   /** Trang không tự vẽ lại khi máy khác thay đổi dữ liệu (đang có ô nhập của người dùng). */
   const STATIC_PAGES = new Set(['guide']);
   /** Nút thao tác cần quyền ghi dữ liệu (tài khoản "Chỉ xem" không dùng được). */
-  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-add|tank-edit|tank-delete|tank-use|tx-delete)$/;
+  const WRITE_ACTIONS = /^(refill|usage|measure|adjust|tank-new|tank-add|tank-edit|tank-delete|tank-use|tank-pack|tx-delete)$/;
   /** Dòng bản quyền ở chân trang (cả màn hình đăng nhập). */
   const COPYRIGHT = `© ${window.KNCalc.vnParts(Date.now()).y} · Bản quyền thuộc quản lý KovaNanoPro`;
 
@@ -582,6 +583,7 @@
       case 'tank-edit': F.openTank(el.dataset.tank); break;
       case 'tank-delete': F.deleteTank(el.dataset.tank); break;
       case 'tank-use': switchUse(el); break;
+      case 'tank-pack': F.openPack(el.dataset.tank); break;
       case 'tx-delete': deleteTx(el.dataset.id); break;
       case 'backup': backup(); break;
       case 'theme': applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true); break;
