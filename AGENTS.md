@@ -7,6 +7,8 @@
 - Chữ trên giao diện, thông báo lỗi của API và tài liệu viết **tiếng Việt có dấu**.
 - **Cơ sở dữ liệu**: chỉ thêm file migration mới (`cd backend && npm run build && npm run migrate -- new ten_thay_doi`),
   không sửa/xóa file đã chạy. Bảng mới bật RLS, không tạo chính sách; dữ liệu kho thì gắn trigger nhật ký.
+- **Đường kính bồn** do xưởng tự nhập (quyết định 21/12/2026): chưa nhập thì để trống, ghi “chưa có dữ liệu” (`extra.noD`); không tự tính,
+  tự điền hay gợi ý số.
 - **Quyền** kiểm tra ở máy chủ (`@Roles` trong controller); ẩn nút trên giao diện chỉ để dễ dùng.
 - Đổi địa chỉ API: sửa cùng lúc `PRODUCTION_API` trong `frontend/js/config.js` và `connect-src` trong `vercel.json`.
 - **Bí mật** (`DATABASE_URL`, mật khẩu cơ sở dữ liệu, `AUTH_SECRET_KEY`, `ADMIN_PASSWORD`, khóa `service_role`) không bao giờ

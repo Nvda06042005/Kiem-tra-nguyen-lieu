@@ -248,13 +248,6 @@
     const info = modelInfo(tankModels(t)[0]);
     return pos(t.refHeightMm) || (info && info.h) || 0;
   }
-  /**
-   * Đường kính (mm) dùng để tính của bồn trụ đứng có thể tích capL (L): số đã nhập; chưa nhập (noD) mà biết chiều cao bồn thì suy
-   * ra từ thể tích và chiều cao (sheetDiameter); chưa biết cả hai → 0.
-   */
-  function tankDiameter(t, capL) {
-    return t.noD ? 1000 * sheetDiameter(capL / 1000, tankHeight(t) / 1000) : num(t.D);
-  }
 
   /** Tên theo cỡ của một bồn: tên loại ("10m3", "Tote"); chưa chọn loại thì theo thể tích ("1,7m3"). */
   function sizeName(key, capL) {
@@ -284,7 +277,7 @@
       };
     });
     const k = own ? -1 : sizeOwner(t);
-    if (k >= 0) Object.assign(parts[k], { capL: litres(geometry(t)), D: num(t.D), H: pos(t.refHeightMm) });
+    if (k >= 0) Object.assign(parts[k], { capL: litres(geometry(t)), D: t.noD ? null : pos(t.D), H: pos(t.refHeightMm) });
     return nameParts(parts);
   }
   /**
@@ -382,7 +375,8 @@
   }
   /**
    * Bồn trụ đứng t với đường kính Dmm (mm) và thể tích capL (L) mới; null nếu thể tích không đủ cho kiểu đáy bồn. Dmm = 0: chưa
-   * biết đường kính → noD = true, D chỉ là số tạm để có dung tích (không hiển thị, không dùng để tính — xem tankDiameter).
+   * có đường kính → noD = true, D chỉ là số tạm để có dung tích, không hiển thị ở đâu. Đường kính do xưởng tự nhập: không tự tính
+   * hay gợi ý từ thể tích và chiều cao.
    */
   function resizeTank(t, Dmm, capL) {
     const known = num(Dmm) > 0;
@@ -633,7 +627,8 @@
    * g = { shape, D, H, L, W, bottom, coneH, coneD, dishZ, heads, headZ, table }, kèm refHeightMm / models của bồn trụ đứng
    * Bồn trụ đứng đã biết chiều cao thật (tankHeight): dung tích vẫn theo kích thước đã lưu; mức trong bồn tính từ miệng bồn xuống
    * như bảng đo, nên bồn cao 185 cm vừa đo trống 100 cm thì mức đúng 85 cm. Chiều cao tính ngược từ thể tích và đường kính (calcH)
-   * lệch vài phần trăm vì hai số đó là số làm tròn, chỉ dùng khi chưa biết chiều cao thật.
+   * lệch vài phần trăm vì hai số đó là số làm tròn, chỉ dùng khi chưa biết chiều cao thật. Chưa có đường kính (noD): mức chia đều
+   * theo thể tích, bồn đầy nửa thể tích là nửa chiều cao.
    * Trả về { valid, errors, maxH, calcH, capacityL, volumeAt(hMm), heightAt(L), parts }.
    */
   function geometry(g) {
@@ -720,12 +715,11 @@
     }
     const capacityL = valid ? volumeAt(calcH) : 0;
     if (realH && capacityL > 0) {
-      const D = tankDiameter(g, capacityL);
-      const perMm = (SHEET_PI * (D / 2) * (D / 2)) / MM3_PER_L; // lít trên mỗi mm chiều cao
+      const perMm = g.noD ? capacityL / realH : (SHEET_PI * (num(g.D) / 2) * (num(g.D) / 2)) / MM3_PER_L; // lít trên mỗi mm chiều cao
       volumeAt = (h) => (num(h) > 0 ? clamp(capacityL - perMm * (realH - num(h)), 0, capacityL) : 0);
       heightAt = (v) => (num(v) > 0 ? clamp(realH - (capacityL - num(v)) / perMm, 0, realH) : 0);
       maxH = realH;
-      parts = { ...parts, D, H: (parts.H * realH) / calcH, bottomH: (parts.bottomH * realH) / calcH }; // để vẽ hình bồn
+      parts = { ...parts, H: (parts.H * realH) / calcH, bottomH: (parts.bottomH * realH) / calcH }; // để vẽ hình bồn
     }
     if (valid && capacityL <= 0) errors.push('Dung tích tính được bằng 0 — kiểm tra lại kích thước.');
     return { shape, valid: valid && capacityL > 0, errors, maxH, calcH, capacityL, volumeAt, heightAt, parts };
@@ -748,7 +742,8 @@
    */
   function sheetMass(V, D, hCm, density, H = 0) {
     const r = D / 2;
-    const empty = H > 0 && hCm >= H * 100 - 1e-6; // đo tới đáy bồn
+    const deep = H * 100; // chiều cao bồn, cm
+    const empty = deep > 0 && hCm >= deep - 1e-6; // đo tới đáy bồn
     const tons = empty ? 0 : V * density - SHEET_PI * r * r * (hCm / 100) * density;
     const emptyM3 = SHEET_PI * r * r * (hCm / 100);
     const zero = r > 0 ? (V / (SHEET_PI * r * r)) * 100 : 0; // h (cm) làm công thức ra 0
@@ -759,30 +754,11 @@
       paintM3: empty ? 0 : V - emptyM3,
       empty,
       /**
-       * Số đo h lớn nhất nhập được (cm): chiều cao bồn — nhưng số xưởng ghi đã bỏ bớt số lẻ (bồn 7m3 ghi 250, tính ra 254) nên vẫn nhận
-       * tới chỗ công thức ra 0 khi đường kính khớp; chưa biết chiều cao bồn thì là chỗ công thức ra 0.
+       * Số đo h lớn nhất nhập được (cm): chiều cao bồn. Số xưởng ghi đã bỏ bớt số lẻ (bồn 7m3 ghi 250, công thức ra 0 ở 254) nên nhận
+       * tới chỗ công thức ra 0 khi chỗ đó chỉ sâu hơn chiều cao bồn không quá 5%; chưa biết chiều cao bồn thì là chỗ công thức ra 0.
        */
-      maxHcm: H > 0 ? Math.max(H * 100, wrongDiameter(V, D, H) ? 0 : zero) : zero,
+      maxHcm: !deep || (zero > deep && deep >= zero * 0.95) ? zero : deep,
     };
-  }
-  /**
-   * Đường kính (m) của bồn trụ thể tích V (m³), cao H (m): V = 3,14 × r² × H (cùng hằng số 3,14 với bảng đo); thiếu số → 0.
-   * Bồn thật có đường kính tròn số, còn chiều cao xưởng ghi đã bỏ bớt số lẻ (7,2 m³, đường kính 1,9 m là cao 2,54 m, ghi 2,5 m) nên
-   * tính ngược ra 1,915 m. Vì vậy làm tròn tới 0,1 m khi chỉ lệch không quá 2% thể tích — sáu loại bồn của xưởng ra 1,2 · 1,9 · 1,9 ·
-   * 1,9 · 2,4 · 3,3 m; lệch hơn thì giữ số tính ra (3 số lẻ).
-   */
-  function sheetDiameter(V, H) {
-    if (!(V > 0 && H > 0)) return 0;
-    const d = 2 * Math.sqrt(V / (SHEET_PI * H)), tidy = Math.round(d * 10) / 10;
-    return Math.abs((tidy * tidy) / (d * d) - 1) <= 0.02 ? tidy : Math.round(d * 1000) / 1000;
-  }
-  /**
-   * Ba số V (m³), đường kính D (m), chiều cao bồn H (m) có khớp nhau không: lệch quá 5% thể tích → trả về đường kính đúng ra phải
-   * có (m) để nhắc xem lại, VD bồn 2,1 m³ cao 1,85 m mà ghi 1,274 m (số đo vòng ngoài ÷ 3,14) → 1,2 m. Khớp hoặc thiếu số → 0.
-   */
-  function wrongDiameter(V, D, H) {
-    const fit = sheetDiameter(V, H);
-    return fit && D > 0 && Math.abs((SHEET_PI * (D / 2) * (D / 2) * H) / V - 1) > 0.05 ? fit : 0;
   }
 
   /**
@@ -1180,9 +1156,9 @@
     TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
     PACK_TYPES, packNorm, packOf, packWhole, packNear, packCount, txPack, packFit,
     sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper,
-    tankHeight, tankDiameter, heightKnown,
+    tankHeight, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,
-    SHEET_PI, sheetMass, sheetDiameter, wrongDiameter, fitVcyl,
+    SHEET_PI, sheetMass, fitVcyl,
     pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,
     txCompare, replay, balanceAt, dailyLedger, periodSummary, sumLedgers, averageDaily, fifoLots, tankMetrics,
     parseNumber, parseTableText, niceTicks,

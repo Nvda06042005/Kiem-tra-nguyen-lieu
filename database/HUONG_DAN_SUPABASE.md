@@ -48,6 +48,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `016_refill_slip_drum_count.sql` | Phiếu Nạp nhập kg và **chọn luôn số phuy / tote**: sửa chú thích cột `unit`, `input` của giao dịch theo cách ghi mới (`qty_kg` là số kg thật, số phuy ở `input`). Không đổi dòng dữ liệu nào. |
 | `017_clear_all_slips.sql` | Yêu cầu ngày 21/12/2026: **xóa hết phiếu** (Đo mức, Nạp, Xuất, Điều chỉnh) đã lưu tới 16:41 hôm đó để mọi bồn về 0. Danh sách bồn, thể tích, đường kính, quy cách nạp, ngưỡng cảnh báo và phiếu nhập sau đó giữ nguyên. Phiếu đã xóa còn trong nhật ký (xem **Lấy lại phiếu đã xóa** bên dưới); thiếu bản sao thì hủy cả lô. |
 | `018_tank_heights.sql` | **Chiều cao bồn** theo số đo của xưởng ngày 21/12/2026 (từ miệng bồn tới đáy): 2,1 m³ = 1,85 m · 6 m³ = 2,1 m · 7,2 m³ = 2,5 m · 14 m³ = 4,94 m · 20 m³ = 4,4 m · 50 m³ = 5,8 m, ghi vào cột `ref_height_mm` (mm; mã gồm nhiều bồn: `extra.parts[].H`). Bồn 2m3 còn để đúng 2 m³ thành 2,1 m³, 7m3 còn để đúng 7 m³ thành 7,2 m³; thể tích khác và đường kính đã nhập thì giữ. View `kovanano_tank_stock` thêm cột `height_m`. 35m3, 75m3, tote, phuy chưa có số đo. Không động tới phiếu. Tự kiểm tra ở cuối. |
+| `019_diameters_not_entered.sql` | **Đường kính do xưởng tự nhập** (yêu cầu ngày 21/12/2026): bồn nào còn mang số tạm 1,2 m từ lúc tạo mà nhật ký không có lần nào người dùng nhập thì ghi đúng là **chưa có đường kính** (`extra.noD = true`; mã gồm nhiều bồn: bỏ `D` ở `extra.parts[]`). Đường kính đã nhập trên trang web giữ nguyên; thể tích, chiều cao, phiếu không đổi. View `kovanano_tank_stock` thêm cột `diameter_m` (trống = chưa có). Tự kiểm tra ở cuối. |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -68,7 +69,7 @@ select day, created_at, materials, tanks, tx, pg_size_pretty(octet_length(data):
 ```
 
 `kovanano_tank_stock` cũng mở được như một bảng trong **Table Editor**. Mỗi dòng là một bồn: `name` tên bồn (VD `117 (6m3)`), `in_use`
-đang dùng hay đã tắt, `volume_m3` thể tích, `height_m` chiều cao bồn (trống = chưa có số đo), `balance_kg` / `balance_l` tồn kho, `fill_pct` % thể tích, `density` tỉ trọng của lần đo gần
+đang dùng hay đã tắt, `volume_m3` thể tích, `diameter_m` đường kính xưởng đã nhập, `height_m` chiều cao bồn (trống = chưa có số), `balance_kg` / `balance_l` tồn kho, `fill_pct` % thể tích, `density` tỉ trọng của lần đo gần
 nhất, `last_measure_vn` / `last_refill_vn` lần đo, lần nạp gần nhất (giờ Việt Nam), `slips` số phiếu. View chỉ để xem, không sửa được.
 
 `kovanano_refill_specs` cũng vậy, mỗi dòng một mã bồn: `pack_type` phuy hoặc tote, `kg_each` kg mỗi phuy / tote, `spec` viết

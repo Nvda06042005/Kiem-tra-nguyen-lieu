@@ -14,11 +14,11 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Lần nạp còn trong bồn**: lượng còn lại của từng lần nạp (ước tính FIFO).
 - **Lịch sử nạp** và **Tiêu thụ theo ngày**: chọn bồn trước (hàng nút 101, 102, …), đầu trang hiện bồn đó như trang chi tiết bồn; chọn từ ngày – đến ngày → các lần nạp của bồn (kèm tồn trước/sau, mức sau khi nạp), hoặc bồn đã dùng bao nhiêu mỗi ngày (sổ cân đối từng ngày).
 - **Nhật ký giao dịch** lọc theo bồn, loại và khoảng ngày; các bảng bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
-- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy), thể tích và chiều cao bồn tự điền theo loại (sửa được); cỡ khác thì gõ thẳng số m³ (VD 10 → **10m3**, hình bồn in đúng số đó). Đường kính hoặc chiều cao chưa biết thì để trống: hệ thống tính từ hai số còn lại.
+- **Hình dạng bồn** chọn bằng hình khi thêm / sửa bồn — tên như trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy), thể tích và chiều cao bồn tự điền theo loại (sửa được); cỡ khác thì gõ thẳng số m³ (VD 10 → **10m3**, hình bồn in đúng số đó). Đường kính do xưởng tự nhập: chưa có thì ô để trống, ghi “chưa có dữ liệu” — hệ thống không tự điền.
 - **Điều chỉnh tồn**: chọn rõ *Tăng tồn* hoặc *Giảm tồn* rồi nhập lượng (kg / tấn / lít); nhật ký và Excel ghi “Điều chỉnh tăng” / “Điều chỉnh giảm”.
 - **Giờ Việt Nam**: mọi ngày giờ trên trang (đồng hồ, bảng, phiếu, Excel) theo giờ Việt Nam (UTC+7), dù máy đặt múi giờ nào.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
-- **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống bề mặt trong bồn) và tỉ trọng → khối lượng = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn. Phiếu ghi sẵn chiều cao bồn, đo tới đáy bồn là 0 tấn, đo quá chiều cao bồn thì báo; thể tích, đường kính, chiều cao không khớp nhau thì nhắc xem lại.
+- **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống bề mặt trong bồn) và tỉ trọng → khối lượng = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn. Phiếu ghi sẵn chiều cao bồn, đo tới đáy bồn là 0 tấn, đo quá chiều cao bồn thì báo; bồn chưa có đường kính thì nhập ngay trong phiếu, số vừa nhập lưu luôn vào bồn.
 - Cảnh báo dưới ngưỡng / gần hết / vượt mức nạp, cảnh báo chênh lệch khi đo mức; xuất Excel (.xlsx) mọi báo cáo theo **một mẫu báo cáo chuẩn** (logo và tên KovaNanoPro, phần đầu văn bản, tên báo cáo, bảng có STT với đúng các cột như trên web, dòng tổng, chỗ ký, in A4 ngang); **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 1 năm — 365 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
@@ -69,7 +69,7 @@ Khi dùng thật:
 
 1. **Bồn chứa → bấm mã bồn → Sửa**: 37 mã bồn có sẵn (101–126, 205–208, 214, 215, 218, 219, 501, 502, 600; 117 và 125 gồm 2 bồn nên bảng có 39 bồn), đã gán loại bồn theo
    xưởng, dung tích, chiều cao điền sẵn theo loại (bảng ở mục **Cách tính**; 113, 115, 122 chưa chọn loại: bấm hình ở mục **Hình dạng bồn**,
-   hoặc gõ số m³); sửa lại theo bồn thật như bảng Đo mức (thể tích V m³, đường kính D m, chiều cao m); mã nào có thêm bồn, tote, phuy thì bấm **Thêm bồn** ở trang của mã;
+   hoặc gõ số m³); sửa lại theo bồn thật như bảng Đo mức (thể tích V m³, chiều cao m) và nhập **đường kính D** (m) — bồn nào xưởng chưa nhập thì để trống; mã nào có thêm bồn, tote, phuy thì bấm **Thêm bồn** ở trang của mã;
    đổi **Nhóm giám sát** nếu bồn không thuộc nhóm mặc định; bật
    cảnh báo (nút gạt ở cột **Cảnh báo** của bảng Bồn chứa) nếu cần báo sớm; bồn, tote, phuy nào không dùng thì gạt tắt ở
    cột **Trạng thái**; mã nào nhận hàng theo phuy, tote thì khai báo ở trang **Quy cách nạp** (menu Sổ kho).
@@ -100,13 +100,12 @@ Kích thước tính bằng mm, thể tích bằng lít (1 L = 1.000.000 mm³), 
 | Hộp chữ nhật / IBC | L·W·h |
 | Theo bảng hiệu chuẩn (chiều cao → lít) | Nội suy tuyến tính giữa hai dòng: V₁ + (V₂ − V₁)·(h − h₁)/(h₂ − h₁) |
 
-Bồn của xưởng (số đo ngày 21/12/2026; chiều cao từ miệng bồn tới đáy, đường kính tính ra = 2·√(V ÷ (3,14 × chiều cao)), làm tròn 0,1 m):
+Bồn của xưởng (số đo ngày 21/12/2026; chiều cao từ miệng bồn tới đáy; đường kính xưởng tự nhập cho từng bồn):
 
 | Loại bồn | 2m3 | 6m3 | 7m3 | 14m3 | 20m3 | 50m3 | 35m3, 75m3, Tote, Phuy |
 |---|---|---|---|---|---|---|---|
 | Thể tích (m³) | 2,1 | 6 | 7,2 | 14 | 20 | 50 | 35 · 75 · 1 · 0,2 |
 | Chiều cao (m) | 1,85 | 2,1 | 2,5 | 4,94 | 4,4 | 5,8 | chưa có |
-| Đường kính tính ra (m) | 1,2 | 1,9 | 1,9 | 1,9 | 2,4 | 3,3 | — |
 
 Form bồn chỉ nhập bồn trụ đứng (thể tích V, đường kính D, chiều cao); các công thức trụ nằm ngang, hộp, bảng
 hiệu chuẩn vẫn dùng cho bồn đã nhập theo các dạng đó từ trước. Quy đổi ngược thể tích → chiều cao: chia đôi (bisection)

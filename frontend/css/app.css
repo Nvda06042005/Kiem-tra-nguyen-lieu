@@ -1257,7 +1257,6 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .xl-sheet th label { font: inherit; color: inherit; cursor: pointer; }
 .xl-note { margin-top: 1px; font-size: 12px; font-weight: 400; color: color-mix(in srgb, currentColor 78%, transparent); }
 .xl-note:empty { display: none; }
-.xl-note.is-warn { font-weight: 500; color: var(--warning-ink); }
 .xl-sheet td:last-child { width: 5.5em; color: var(--text-2); }
 .xl-sheet tr > :last-child { white-space: nowrap; }
 .xl-sheet .xl-num { width: 9.5em; text-align: right; }

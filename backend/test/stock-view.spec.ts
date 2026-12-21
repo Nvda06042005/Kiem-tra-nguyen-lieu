@@ -34,7 +34,7 @@ async function openPage(base: string, token: string): Promise<{ store: any; C: a
 }
 
 interface ViewRow {
-  tank_id: string; code: string; part: number | null; name: string; size: string | null; in_use: boolean; volume_m3: string | null; height_m: string | null; balance_kg: string;
+  tank_id: string; code: string; part: number | null; name: string; size: string | null; in_use: boolean; volume_m3: string | null; diameter_m: string | null; height_m: string | null; balance_kg: string;
   balance_l: string; fill_pct: string | null; density: string; last_measure_kg: string | null; last_measure: string | null; last_refill: string | null; slips: string;
 }
 const readView = (url: string) =>
@@ -54,16 +54,17 @@ async function expectSameAsPage(url: string, { store, C }: { store: any; C: any 
   const onPage = store.tanksSorted().map((t: any) => {
     const m = store.metrics(t.id);
     const [model] = C.tankModels(t);
+    const dia = ['vcyl', 'hcyl'].includes(t.shape) && !t.noD && t.D > 0 ? t.D / 1000 : null; // chưa ai nhập thì trống
     return {
       tank_id: t.id, code: t.code, part: t.part ?? null, name: C.tankRef(t), size: model ? C.modelInfo(model).label : null, in_use: C.tankActive(t),
-      volume_m3: m.capL > 0 ? round(m.capL / 1000, 2) : null, height_m: C.tankHeight(t) / 1000 || null, balance_kg: round(m.balanceKg, 2), balance_l: round(m.volL, 2), fill_pct: m.capL > 0 ? round(round(m.pct, 1), 0) : null,
+      volume_m3: m.capL > 0 ? round(m.capL / 1000, 2) : null, diameter_m: round(dia, 3), height_m: C.tankHeight(t) / 1000 || null, balance_kg: round(m.balanceKg, 2), balance_l: round(m.volL, 2), fill_pct: m.capL > 0 ? round(round(m.pct, 1), 0) : null,
       density: m.density, last_measure_kg: m.lastMeasure ? m.lastMeasure.after : null, last_measure: vn(m.lastMeasure), last_refill: vn(m.lastRefill),
       slips: store.txOfTank(t.id).length,
     };
   });
   const inView = view.map((r) => ({
     tank_id: r.tank_id, code: r.code, part: r.part, name: r.name, size: r.size, in_use: r.in_use,
-    volume_m3: round(r.volume_m3, 2), height_m: round(r.height_m, 3), balance_kg: round(r.balance_kg, 2), balance_l: round(r.balance_l, 2), fill_pct: round(r.fill_pct, 0),
+    volume_m3: round(r.volume_m3, 2), diameter_m: round(r.diameter_m, 3), height_m: round(r.height_m, 3), balance_kg: round(r.balance_kg, 2), balance_l: round(r.balance_l, 2), fill_pct: round(r.fill_pct, 0),
     density: Number(r.density), last_measure_kg: round(r.last_measure_kg, 9), last_measure: r.last_measure, last_refill: r.last_refill, slips: Number(r.slips),
   }));
   expect(inView).toEqual(onPage);
@@ -118,6 +119,8 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     expect(view.filter((r) => ['101', '117', '125', '600'].includes(r.code)).map((r) => [r.name, round(r.height_m, 3)])).toEqual([
       ['101', 1.85], ['117 (6m3)', 2.1], ['117 (20m3)', 4.4], ['125 (20m3)', 4.4], ['125 (14m3)', 4.94], ['600', null],
     ]);
+    // Đường kính: chỉ hai số đã nhập ở trên, không bồn nào khác có số
+    expect(Object.fromEntries(view.filter((r) => r.diameter_m !== null).map((r) => [r.name, Number(r.diameter_m)]))).toEqual({ '117 (20m3)': 2.4, '125 (14m3)': 2.1 });
   });
 
   it('thêm, đổi cỡ, tắt, xóa bồn và ghi phiếu trên trang web: view cho cùng số', async () => {
@@ -140,7 +143,7 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
       ['101 (Tote số 3)', 'Tote', true, 1, 0, 0],
     ]);
 
-    expect(view.filter((r) => r.code === '101').map((r) => round(r.height_m, 3))).toEqual([1.85, null, 2.655, null, null]);
+    expect(view.filter((r) => r.code === '101').map((r) => [round(r.diameter_m, 3), round(r.height_m, 3)])).toEqual([[null, 1.85], [null, null], [2.2, 2.655], [null, null], [1.1, null]]);
 
     // Đổi cỡ 10m3 → 14m3, xóa tote số 1 cùng phiếu của nó (tote khác giữ số); 117 tắt một bồn, ghi phiếu mới; bồn chưa chọn loại
     await store.saveTank({ ...C.resizeTank(store.tank(ten), 2400, 14000), models: ['14m3'], refHeightMm: 0 }); // chiều cao để trống: theo loại bồn

@@ -507,8 +507,7 @@
     const p = geo.parts || {};
     const m = (mm) => fmt.n(mm / 1000, 3);
     if (p.kind === 'vcyl') {
-      const D = C.tankDiameter(t, geo.capacityL);
-      return ['Trụ đứng', D && `đường kính ${t.noD ? `khoảng ${fmt.n(D / 1000, 2)}` : m(D)} m`, C.heightKnown(t) && `cao ${m(geo.maxH)} m`,
+      return ['Trụ đứng', !t.noD && `đường kính ${m(p.D)} m`, C.heightKnown(t) && `cao ${m(geo.maxH)} m${C.tankHeight(t) ? '' : ' (tính ra)'}`,
         p.bottom && p.bottom !== 'flat' && ((C.BOTTOM_TYPES[p.bottom] || {}).label || '').toLowerCase()].filter(Boolean).join(' · ');
     }
     if (p.kind === 'hcyl') return `Trụ nằm ngang · đường kính ${m(p.D)} m · dài ${m(p.L)} m`;
@@ -629,7 +628,7 @@
     return html`<dl class="kv${t.part ? '' : ' cols-2'}">
             ${t.part ? '' : kv('Nhóm giám sát', C.TANK_GROUPS[C.tankGroup(t)].label, C.tankLabel(t) ? `tên gọi ${C.tankLabel(t)}` : '')}
             ${kv('Loại', C.TANK_KINDS[C.tankKind(t)].label, t.kind || t.part ? '' : 'tự theo hình bồn / nhóm — đổi ở nút Sửa')}
-            ${kv('Hình dạng', geoText(t, geo), !t.noD ? '' : C.heightKnown(t) ? 'đường kính tính từ thể tích và chiều cao' : 'chưa có đường kính — nhập ở phiếu Đo mức')}
+            ${kv('Hình dạng', geoText(t, geo), t.noD ? 'chưa có đường kính — nhập ở nút Sửa hoặc phiếu Đo mức' : '')}
             ${kv('Dung tích', geo.valid ? `${fmt.n(geo.capacityL / 1000, 3)} m³ · ${fmt.L(geo.capacityL)}` : 'Chưa hợp lệ')}
             ${kv('Tỉ trọng', fmt.n(m.density, 3), last ? 'theo lần đo mức gần nhất' : 'chưa đo — tạm tính 1')}
             ${t.part ? '' : kv('Hình bồn', C.tankModelText(t) || 'Vẽ theo hình dạng')}

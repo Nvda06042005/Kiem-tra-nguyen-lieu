@@ -290,15 +290,10 @@ test('chiều cao bồn: số đã khai báo, chưa có thì theo loại bồn; 
   assert.equal(C.tankHeight(kindTank('10m3', 0, { refHeightMm: 2650 })), 2650);
   for (const t of [null, {}, { shape: 'hcyl', models: ['2m3'], refHeightMm: 900 }, { shape: 'vcyl' }, { shape: 'vcyl', refHeightMm: -5 }]) assert.equal(C.tankHeight(t), 0);
 
-  // Đường kính suy từ thể tích và chiều cao của xưởng ra đúng các cỡ 1,2 · 1,9 · 2,4 · 3,3 m
+  // Đường kính người dùng nhập
   for (const [key, D] of [['2m3', 1200], ['6m3', 1900], ['7m3', 1900], ['14m3', 1900], ['20m3', 2400], ['50m3', 3300]]) {
-    const t = kindTank(key), m3 = C.modelInfo(key).m3, H = C.tankHeight(t) / 1000;
-    assert.equal(C.tankDiameter(t, m3 * 1000), D, key);
-    // Chiều cao xưởng ghi là số cao thật bỏ bớt số lẻ: 7,2 ÷ (3,14 × 0,95²) = 2,54 → 2,5
-    const real = m3 / (3.14 * (D / 2000) ** 2);
-    assert.ok(real >= H && real - H < (/[.]\d\d/.test(String(H)) ? 0.01 : 0.1), `${key}: ${real} → ${H}`);
-    assert.equal(C.tankDiameter(kindTank(key, D), m3 * 1000), D, 'đã nhập đường kính thì dùng số đã nhập');
-    assert.equal(C.wrongDiameter(m3, D / 1000, H), 0, `${key} ${D} mm là khớp`);
+    const m3 = C.modelInfo(key).m3, H = C.tankHeight(kindTank(key, D)) / 1000;
+    const real = m3 / (3.14 * (D / 2000) ** 2); // chỗ công thức ra 0: 7,2 ÷ (3,14 × 0,95²) = 2,54, xưởng ghi 2,5
     // Trong lòng bồn: đúng từng số của công thức Excel; bằng chiều cao bồn: bồn hết
     for (const h of [0, 0.5, 100, H * 100 - 1]) assert.equal(C.sheetMass(m3, D / 1000, h, 1.3, H).tons, C.sheetMass(m3, D / 1000, h, 1.3).tons, `${key} h ${h}`);
     const end = C.sheetMass(m3, D / 1000, H * 100, 1.3, H);
@@ -308,31 +303,47 @@ test('chiều cao bồn: số đã khai báo, chưa có thì theo loại bồn; 
     near(end.maxHcm, real * 100, 1e-9, key);
     assert.equal(C.sheetMass(m3, D / 1000, end.maxHcm, 1.3, H).kg, 0);
   }
-  // Bồn 104: 2,1 m³ cao 1,85 m mà ghi đường kính 1,274 m (đo vòng ngoài) → nhắc 1,2 m; thiếu số thì không nhắc
-  assert.equal(C.wrongDiameter(2.1, 1.274, 1.85), 1.2);
-  assert.deepEqual([C.wrongDiameter(6, 1.86, 2.1), C.wrongDiameter(6, 1.955, 2.1)].map((x) => x > 0), [false, true], 'nhắc khi lệch quá 5% thể tích');
-  // Cỡ khác: tròn 0,1 m khi lệch không quá 2% thể tích, lệch hơn thì giữ số tính ra
-  assert.deepEqual([C.sheetDiameter(8, 2.5), C.sheetDiameter(10, 3), C.sheetDiameter(75, 7)], [2, 2.061, 3.7]);
+  // Bồn 104 (2,1 m³ cao 1,85 m) nhập đường kính 1,274 m, đo 180 cm: công thức Excel ra số âm (phiếu báo lỗi, không lưu số âm)
   assert.ok(C.sheetMass(2.1, 1.274, 180, 1, 1.85).tons < 0);
-  assert.deepEqual([C.sheetMass(2.1, 1.274, 180, 1, 1.85), C.sheetMass(2.1, 1, 180, 1, 1.85)].map((s) => s.maxHcm), [185, 185], 'đường kính không khớp: số đo lớn nhất là chiều cao bồn');
   near(C.sheetMass(2.1, 1.2, 180, 1, 1.85).kg, 65.28, 1e-9);
-  assert.deepEqual([C.wrongDiameter(2.1, 1.274, 0), C.wrongDiameter(0, 1.2, 1.85), C.wrongDiameter(2.1, 0, 1.85), C.wrongDiameter(NaN, 1.2, 1.85), C.sheetDiameter(2.1, 0)], [0, 0, 0, 0, 0]);
+  // Chỗ công thức ra 0 sâu hơn chiều cao bồn quá 5% (hoặc nông hơn): số đo lớn nhất vẫn là chiều cao bồn
+  const max = (D, H) => C.sheetMass(2.1, D, 100, 1, H).maxHcm;
+  assert.deepEqual([max(1.274, 1.85), max(1, 1.85), max(1.171, 1.85)], [185, 185, 185]);
+  near(max(1.19, 1.85), 210 / (3.14 * 0.595 ** 2), 1e-9);
+  near(max(1.2), 210 / (3.14 * 0.36), 1e-9, 'chưa biết chiều cao bồn: chỗ công thức ra 0');
+  assert.equal(max(0, 1.85), 185);
+});
+
+test('đường kính chưa nhập: không có số nào được tính ra hay điền thay; chỉ có khi người dùng nhập', () => {
+  // Biết cả thể tích và chiều cao (bồn 2m3: 2,1 m³ cao 1,85 m) thì vẫn là chưa có đường kính
+  for (const key of ['2m3', '6m3', '7m3', '14m3', '20m3', '50m3', 'tote']) assert.equal(kindTank(key).noD, true, key);
+  assert.ok(!Object.keys(C).some((k) => /diameter/i.test(k)), 'không có hàm tính đường kính');
+  // Mã gồm nhiều bồn: đường kính của từng bồn chỉ có khi đã nhập; số tạm của mã (noD) không thành đường kính của bồn nào
+  const two = { id: 't117', code: '117', ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 6650), models: ['6m3', '20m3'] };
+  assert.deepEqual(C.tankParts(two).map((p) => [p.capL, p.D]), [[6650, null], [null, null]]);
+  assert.deepEqual(C.tankUnits(two).map((u) => [u.capL, u.noD]), [[6650, true], [20000, true]]);
+  // Thêm bồn vào mã 101 chưa có đường kính, rồi nhập đường kính cho bồn vừa thêm: bồn kia vẫn chưa có
+  let t = C.addUnit({ id: 't101', code: '101', ...kindTank('2m3', 0, { refHeightMm: 1850 }) }, kindTank('tote'), 2);
+  assert.deepEqual(t.parts.map((p) => 'D' in p), [false, false]);
+  t = C.withUnit(t, C.resizeTank(C.tankUnits(t)[1], 1100, 1000));
+  assert.deepEqual(C.tankUnits(t).map((u) => (u.noD ? null : u.D)), [null, 1100]);
 });
 
 test('chiều cao mức theo chiều cao bồn thật: vừa đo trống bao nhiêu thì mức đúng bằng phần còn lại; dung tích không đổi', () => {
-  for (const [key, D] of [['2m3', 1200], ['2m3', 1274], ['7m3', 1900], ['50m3', 3300], ['2m3', 0], ['20m3', 0]]) {
+  for (const [key, D] of [['2m3', 1200], ['2m3', 1274], ['7m3', 1900], ['50m3', 3300], ['2m3', 0], ['20m3', 0]]) { // 0: chưa nhập đường kính
     const t = kindTank(key, D), g = C.geometry(t), H = C.tankHeight(t), V = g.capacityL / 1000;
     assert.equal(g.maxH, H);
     near(g.capacityL, C.modelInfo(key).m3 * 1000, 1e-5, 'dung tích vẫn theo thể tích đã khai báo');
     near(g.calcH, C.geometry({ ...t, models: [] }).maxH, 1e-12);
-    for (const h of [10, 60, 100]) near(g.heightAt(C.sheetMass(V, C.tankDiameter(t, g.capacityL) / 1000, h, 1, H / 1000).paintM3 * 1000), H - h * 10, 1e-9, `${key} D ${D} đo ${h} cm`);
+    if (D) for (const h of [10, 60, 100]) near(g.heightAt(C.sheetMass(V, D / 1000, h, 1, H / 1000).paintM3 * 1000), H - h * 10, 1e-9, `${key} D ${D} đo ${h} cm`);
+    else for (const f of [0.1, 0.5, 0.75]) near(g.heightAt(g.capacityL * f), H * f, 1e-9, `${key} chưa có đường kính: đầy ${f} thể tích là ${f} chiều cao`);
     assert.deepEqual([g.heightAt(0), g.heightAt(-5), g.heightAt(g.capacityL), g.heightAt(1e9), g.volumeAt(0), g.volumeAt(H), g.volumeAt(H * 2)], [0, 0, H, H, 0, g.capacityL, g.capacityL]);
     let last = 0;
     for (let v = 0; v <= g.capacityL; v += g.capacityL / 40) { assert.ok(g.heightAt(v) >= last); last = g.heightAt(v); }
   }
   // Chưa biết cả đường kính lẫn chiều cao thì chưa có chiều cao mức; biết một trong hai là có
   assert.deepEqual([kindTank('2m3'), kindTank('2m3', 1200), kindTank('75m3'), kindTank('75m3', 3900), kindTank('75m3', 0, { refHeightMm: 7000 }), { shape: 'hcyl' }].map(C.heightKnown), [true, true, false, true, true, true]);
-  near(C.geometry(kindTank('75m3', 0, { refHeightMm: 7000 })).heightAt(37500), 7000 - 37500 / (3.14 * 1.85 ** 2), 0.01);
+  near(C.geometry(kindTank('75m3', 0, { refHeightMm: 7000 })).heightAt(37500), 3500, 0.01);
   // Bồn đáy côn từ trước: vẫn theo hình học của nó
   const cone = { shape: 'vcyl', D: 1500, H: 2000, bottom: 'cone', coneH: 800, refHeightMm: 2900 };
   assert.equal(C.geometry(cone).maxH, 2800);
@@ -482,7 +493,7 @@ test('mã gồm 2 bồn: sửa một bồn không đụng bồn kia; chỉ lưu 
   near(metrics(one, 5000).pct, 83.333, 0.01);
   near(metrics(two, 5000).pct, 25, 0.01);
   near(metrics(two, 5000).ullageL, 14000, 0.1);
-  near(metrics(two, 5000).heightMm, 4400 - 15000 / (3.14 * 1.2 ** 2), 0.01); // bồn cao 4,4 m, đường kính tính ra 2,4 m, còn trống 15 m³
+  near(metrics(two, 5000).heightMm, 1100, 0.01); // bồn cao 4,4 m chưa có đường kính: đầy 1/4 thể tích là 1/4 chiều cao
 
   // Nhập đường kính bồn 20m3: chỉ lưu đường kính, thể tích vẫn theo loại bồn; kích thước chung của mã giữ nguyên
   let t = C.withUnit(base, C.resizeTank(two, 2400, 20000));
@@ -695,7 +706,7 @@ test('mã 117 (hai bồn từ trước): đổi cỡ, thêm hoặc xóa một b�
   assert.deepEqual([of(t2, old20), of(t2, keep(both))], [[[2, false]], [[2, false]]]);
 });
 
-test('đường kính chưa biết: vẫn có dung tích, chưa có chiều cao; nhập đường kính thì có', () => {
+test('chưa có đường kính lẫn chiều cao: vẫn có dung tích, chưa có chiều cao mức; nhập đường kính thì có', () => {
   const t = C.resizeTank({ id: 't1', code: '1', shape: 'vcyl', bottom: 'flat' }, 0, 10000);
   assert.equal(t.noD, true);
   assert.ok(!('capL' in t), 'bồn một mã không cần lưu thể tích riêng');
