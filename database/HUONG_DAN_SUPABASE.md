@@ -42,6 +42,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `010_tank_stock_per_tank.sql` | View `kovanano_tank_stock` tính lại theo **từng bồn** (mã gồm nhiều bồn như 117, 125 hoặc mã đã thêm bồn: mỗi bồn một dòng), số liệu như trên trang web; sửa chú thích của bảng sao lưu. Không đổi dòng dữ liệu nào. |
 | `011_powder_tanks_501_502_600.sql` | Bồn bột: thêm bồn 501 (35 m³), 502 (50 m³), 600 (75 m³); bồn 214, 215 thành bồn 50 m³; cả năm thuộc nhóm Kiểm soát chất rắn, loại Bột. Đường kính, thể tích đo thật đã nhập thì giữ; mã đã gồm nhiều bồn thì không đổi; không động tới giao dịch. Tự kiểm tra ở cuối: sai thì hủy cả lô. |
 | `012_volume_by_tank_type.sql` | Bồn chưa ai nhập kích thước (đang chung số tạm 1,696 m³) lấy dung tích theo loại: 2m3 = 2 m³, 6m3 = 6 m³, 7m3 = 7 m³, 14m3 = 14 m³, tote = 1 m³, phuy = 0,2 m³. Bồn đã nhập số, bồn chưa chọn loại (113, 115, 122), mã 2 bồn và bồn đang có tồn nhiều hơn cỡ bồn giữ nguyên; không động tới giao dịch. Tự kiểm tra ở cuối như 011. |
+| `013_refill_pack_spec.sql` | **Quy cách nạp**: view `kovanano_refill_specs` (quy cách nạp của từng mã bồn: phuy hay tote, kg mỗi cái, số cái trên một pallet); điền sẵn bồn 101 = 1 pallet = 4 phuy × 200 kg = 800 kg (101 đã có quy cách hợp lệ thì giữ); chú thích cột `extra` của bồn, `unit` và `input` của giao dịch. Không đổi giao dịch nào. Tự kiểm tra ở cuối. |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -51,6 +52,7 @@ Supabase Dashboard → dự án KovaNano → **SQL Editor** → **New query**. C
 
 ```sql
 select * from public.kovanano_tank_stock;                             -- tồn kho từng bồn, số như trên trang web
+select code, spec from public.kovanano_refill_specs where spec is not null;  -- quy cách nạp đã khai báo
 select username, full_name, role, is_active, last_login_at
   from public.kovanano_users order by role, username;                 -- tài khoản
 select at, table_name, op, row_id, actor
@@ -63,6 +65,11 @@ select day, created_at, materials, tanks, tx, pg_size_pretty(octet_length(data):
 `kovanano_tank_stock` cũng mở được như một bảng trong **Table Editor**. Mỗi dòng là một bồn: `name` tên bồn (VD `117 (6m3)`), `in_use`
 đang dùng hay đã tắt, `volume_m3` thể tích, `balance_kg` / `balance_l` tồn kho, `fill_pct` % thể tích, `density` tỉ trọng của lần đo gần
 nhất, `last_measure_vn` / `last_refill_vn` lần đo, lần nạp gần nhất (giờ Việt Nam), `slips` số phiếu. View chỉ để xem, không sửa được.
+
+`kovanano_refill_specs` cũng vậy, mỗi dòng một mã bồn: `pack_type` phuy hoặc tote, `kg_each` kg mỗi phuy / tote, `per_pallet` số
+phuy / tote trên một pallet, `pallet_kg` kg một pallet, `spec` viết gọn (VD `1 pallet = 4 phuy × 200 kg = 800 kg`); mã chưa khai
+báo thì các cột này trống. Khai báo, sửa hay bỏ quy cách trên trang web (nút **Sửa** của bồn, hoặc ngay trên phiếu **Nạp**).
+Phiếu nạp theo quy cách có `unit` = `pallet` / `phuy` / `tote`, số đã nhập ở `input`; `qty_kg` vẫn là kg.
 
 ### Quay dữ liệu về thời điểm trước
 

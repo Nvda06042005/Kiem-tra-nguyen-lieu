@@ -27,7 +27,7 @@
     ['g-status', 'Trạng thái bồn'],
     ['g-views', 'Tổng quan, giám sát & bộ lọc'],
     ['g-lots', 'Truy xuất theo lần nạp'],
-    ['g-tank', 'Thêm, sửa, xóa bồn'],
+    ['g-tank', 'Thêm, sửa, xóa bồn, quy cách nạp'],
     ['g-data', 'Lưu trữ & sao lưu'],
     ['g-src', 'Nguồn tham khảo'],
   ];
@@ -47,7 +47,7 @@
               <ol class="steps">
                 <li><strong>Khai báo bồn</strong> (chỉ làm một lần): trang Bồn chứa → <strong>Thêm bồn</strong>, hoặc mở bồn có sẵn → <strong>Sửa</strong>. Bấm hình bồn của xưởng (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy) thì thể tích tự điền, cỡ khác thì gõ số m³; đường kính (m) chưa biết thì để trống. Chọn thêm <em>nhóm giám sát</em> (chất lỏng, chất rắn, pasti) và <em>loại</em> (lỏng, bột, tote, phuy). Thể tích và % luôn tính theo kích thước bồn. Một mã có thêm bồn, đổi cỡ bồn, xóa bồn: xem mục 10.</li>
                 <li><strong>Đo mức lần đầu</strong> cho mỗi bồn → hệ thống ghi nhận là <em>tồn đầu kỳ</em>. Trong bảng đo nhập đúng thể tích bồn (V), đường kính và tỉ trọng — thể tích, đường kính lưu luôn vào bồn. Trong phiếu Đo mức có nút gạt <strong>Đặt ngưỡng cảnh báo</strong> (xem mục 6). Sau đó không cần đi đo lại: Nạp và Xuất dùng tự cộng trừ, % và phần còn trống tự tính.</li>
-                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn).</li>
+                <li><strong>Mỗi lần nhận hàng → “Nạp”</strong>: phiếu báo bồn còn trống bao nhiêu tấn (nạp thêm chừng đó là đầy bồn); nhập lượng nạp theo kg, tấn hoặc lít (lít quy đổi theo tỉ trọng của bồn). Bồn đã khai báo <strong>quy cách nạp</strong> (mục 10) thì nhập số pallet, phuy hoặc tote — khối lượng tự tính, phiếu báo phần trống vừa bao nhiêu phuy / tote.</li>
                 <li><strong>Mỗi lần lấy cho sản xuất → “Xuất dùng”</strong>: ghi khối lượng lấy ra (kg, tấn hoặc lít).</li>
                 <li><strong>Khi cần đối chiếu → “Đo mức”</strong> (không bắt buộc): bồn trụ đứng nhập theo bảng giống Excel của xưởng — <em>chiều cao phần đo được</em> (cm, từ miệng bồn xuống bề mặt trong bồn) và <em>tỉ trọng</em> (g/cm³); bồn hình dạng khác nhập chiều cao, khoảng trống, thể tích hoặc khối lượng. Hệ thống so với sổ sách, ghi <em>chênh lệch</em> và cảnh báo nếu vượt ngưỡng.</li>
                 <li><strong>Khi cần sửa tồn sổ sách mà không đo lại → “Điều chỉnh”</strong> (nút trên thanh trên cùng, cạnh Nạp, Xuất dùng, Đo mức; ví dụ chuyển bồn, hư hỏng, lấy mẫu): chọn <strong>Tăng tồn</strong> (trong bồn thực tế nhiều hơn số trên phần mềm) hoặc <strong>Giảm tồn</strong> (ít hơn), rồi nhập lượng theo kg, tấn hoặc lít. Nhật ký ghi rõ “Điều chỉnh tăng” / “Điều chỉnh giảm”.</li>
@@ -188,11 +188,12 @@
             </section>
 
             <section class="card" id="g-tank">
-              <h2>10. Thêm, sửa, xóa bồn</h2>
+              <h2>10. Thêm, sửa, xóa bồn, quy cách nạp</h2>
               <ul>
                 <li><strong>Mã bồn mới</strong>: trang <em>Bồn chứa</em> → <strong>Thêm bồn</strong> → gõ mã, bấm hình bồn (hoặc gõ số m³).</li>
                 <li><strong>Mã đang có thêm một bồn, tote hoặc phuy nữa</strong> (VD bồn 101): mở bồn 101 → <strong>Thêm bồn</strong>. Bồn mới là một bồn riêng của mã 101: một dòng riêng ở mọi trang; nạp, xuất, đo mức, cảnh báo riêng. Số liệu của bồn đang có giữ nguyên. Một mã có bao nhiêu bồn cũng được.</li>
                 <li><strong>Đổi cỡ bồn</strong> (VD 7m3 thành 10m3): mở bồn → <strong>Sửa</strong> → gõ 10 vào ô thể tích, hoặc bấm hình khác → <strong>Lưu</strong>. Tồn kho (kg) và các phiếu đã ghi giữ nguyên, % tính lại theo cỡ mới.</li>
+                <li><strong>Quy cách nạp</strong> (nguyên liệu về bằng phuy hoặc tote): mở bồn → <strong>Sửa</strong> → mục <em>Quy cách nạp</em> chọn <strong>Phuy</strong> hoặc <strong>Tote</strong>, nhập mỗi phuy / tote nặng bao nhiêu kg và một pallet có mấy phuy / tote. VD bồn 101: mỗi phuy 200 kg, một pallet 4 phuy → <strong>1 pallet = 800 kg</strong>. Cũng khai báo được ngay trong phiếu Nạp (dòng <em>Khai báo quy cách nạp</em>). Sau đó phiếu Nạp của bồn chọn sẵn đơn vị <em>pallet</em>: gõ 2 là 2 pallet = 8 phuy = 1.600 kg (vẫn chọn được phuy, kg, tấn, lít). Mã gồm nhiều bồn dùng chung một quy cách. Lịch sử nạp, Nhật ký và file Excel ghi rõ số pallet / phuy của từng lần nạp; đổi quy cách sau này không đổi các phiếu đã ghi.</li>
                 <li><strong>Xóa bồn</strong>: mở bồn → <strong>Xóa</strong>. Phần mềm hỏi lại, rồi xóa bồn đó cùng các phiếu của nó; các bồn khác của mã giữ nguyên. Bồn chỉ tạm không dùng thì gạt tắt (mục 7), đừng xóa.</li>
               </ul>
             </section>

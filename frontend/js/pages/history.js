@@ -61,12 +61,13 @@
   const RF_COLS = [
     { k: 'ts', label: 'Thời gian' },
     { k: 'kg', label: 'Lượng nạp (kg)', num: true },
+    { k: 'pack', label: 'Quy cách', name: 'Quy cách nạp', title: 'Nạp theo quy cách (pallet, phuy, tote) — bấm để xếp theo số phuy / tote' },
     { k: 'L', label: 'Thể tích (L)', num: true },
     { k: 'before', label: 'Tồn trước (kg)', num: true },
     { k: 'after', label: 'Tồn sau (kg)', num: true },
     { k: 'pct', label: 'Mức sau nạp', num: true },
   ];
-  const rfGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'kg' ? o.kg : k === 'L' ? o.L
+  const rfGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'kg' ? o.kg : k === 'L' ? o.L : k === 'pack' ? (o.pk ? o.pk.items : null)
     : k === 'before' ? (o.r ? o.r.before : null) : k === 'after' ? (o.r ? o.r.after : null) : o.pctAfter);
 
   function refillData() {
@@ -77,6 +78,8 @@
       const geo = st.geoOf(o.t);
       o.kg = o.r ? o.r.delta : o.x.qtyKg;
       o.L = o.x.qtyL != null ? o.x.qtyL : o.kg / dens;
+      o.pk = C.txPack(o.x); // nạp theo quy cách: số pallet / phuy / tote đã nhập
+      o.packText = KN.ui.txPackText(o.x);
       const capL = geo.valid ? geo.capacityL : 0;
       o.pctAfter = capL > 0 && o.r ? (o.r.after / dens / capL) * 100 : null;
     });
@@ -129,6 +132,13 @@
       </div>`;
   }
 
+  /** Tổng số phuy / tote của các phiếu nạp theo quy cách (VD "48 phuy"); không có phiếu nào, hoặc lẫn phuy với tote → ''. */
+  function packTotal(rows) {
+    const pks = rows.map((o) => o.pk).filter(Boolean);
+    if (!pks.length || pks.some((p) => p.type !== pks[0].type)) return '';
+    return `${fmt.n(pks.reduce((a, p) => a + p.items, 0), 3)} ${pks[0].type}`;
+  }
+
   function refillBody(t, res) {
     const { rows } = res;
     const kg = rows.reduce((a, o) => a + o.kg, 0);
@@ -154,13 +164,14 @@
               <tbody>${shown.map((o) => html`<tr>
                 <td class="nowrap">${fmt.dt(o.x.ts)}</td>
                 <td class="num strong">${fmt.n(o.kg, 1)}</td>
+                <td class="nowrap">${o.packText || html`<span class="muted">—</span>`}</td>
                 <td class="num">${fmt.n(o.L, 1)}</td>
                 <td class="num">${o.r ? fmt.n(o.r.before, 1) : '—'}</td>
                 <td class="num">${o.r ? fmt.n(o.r.after, 1) : '—'}</td>
                 <td class="num">${o.pctAfter == null ? '—' : fmt.pct(o.pctAfter)}</td>
                 <td class="actions">${delBtn(o.x)}</td>
               </tr>`)}</tbody>
-              <tfoot><tr><th scope="row">Tổng ${fmt.n(rows.length, 0)} lần nạp</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="4"></td></tr></tfoot>
+              <tfoot><tr><th scope="row">Tổng ${fmt.n(rows.length, 0)} lần nạp</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="nowrap">${packTotal(rows)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="4"></td></tr></tfoot>
             </table></div>${more(shown.length, rows.length)}`
           : empty('Không có lần nạp nào', `Bồn ${C.tankRef(t)} không có phiếu nạp trong khoảng thời gian đã chọn.`, html`<button type="button" class="btn btn-primary" data-action="refill" data-tank="${t.id}">${icon('refill')}Ghi phiếu nạp</button>`)}
       </section>`;
@@ -191,13 +202,14 @@
       columns: [
         { header: 'Thời gian', type: 'datetime', width: 17 },
         { header: 'Lượng nạp (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Quy cách', type: 'text', width: 26 },
         { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 13 },
         { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
         { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 14 },
         { header: 'Mức sau nạp', type: 'number', decimals: 1, pct: true, width: 12 },
       ],
-      rows: res.rows.map((o) => [new Date(o.x.ts), o.kg, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
-      totals: [`Tổng ${fmt.n(res.rows.length, 0)} lần nạp`, kg, L, null, null, null],
+      rows: res.rows.map((o) => [new Date(o.x.ts), o.kg, o.packText, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
+      totals: [`Tổng ${fmt.n(res.rows.length, 0)} lần nạp`, kg, packTotal(res.rows), L, null, null, null],
       empty: `Bồn ${C.tankRef(t)} không có phiếu nạp trong khoảng thời gian đã chọn.`,
     }]);
   }

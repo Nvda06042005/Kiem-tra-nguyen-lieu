@@ -90,6 +90,15 @@ describeDb('migration trên PostgreSQL', () => {
       expect([t.code, t.geometry, t.extra.noD]).toEqual([t.code, { ...DEFAULT_GEO, D: size.D, H: size.H }, size.noD]);
     }
 
+    // 013: quy cách nạp của bồn 101 — 1 pallet = 4 phuy × 200 kg; các mã khác chưa khai báo
+    expect(t101.extra.pack).toEqual({ type: 'phuy', kg: 200, per: 4 });
+    expect(tanks.filter((t) => t.extra.pack).map((t) => t.code)).toEqual(['101']);
+    const specs = await sql<Record<string, unknown>>(url, 'select * from kovanano_refill_specs');
+    expect(specs).toHaveLength(37);
+    expect(specs.filter((s) => s.spec)).toEqual([
+      { tank_id: 't101', code: '101', pack_type: 'phuy', kg_each: '200', per_pallet: 4, pallet_kg: '800', spec: '1 pallet = 4 phuy × 200 kg = 800 kg' },
+    ]);
+
     const cols = await sql<{ column_name: string }>(url, "select column_name from information_schema.columns where table_name = 'kovanano_tx'");
     expect(cols.map((c) => c.column_name)).not.toContain('demo');
     const rls = await sql<{ relname: string; relrowsecurity: boolean }>(
@@ -196,6 +205,49 @@ describeDb('migration trên PostgreSQL', () => {
     for (const id of ['t101', 't111', 't103', 't113', 't115', 't122', 't117', 't125', 't214', 't215', 't501', 't502', 't600']) expect(now(id)).toEqual(was(id));
     expect(changed).toHaveLength(37 - 13);
     expect(await slips()).toEqual(tx);
+  });
+
+  it('013 trên cơ sở dữ liệu đang dùng: giữ quy cách đã khai báo; view đọc quy cách như trang web; giao dịch không đổi', async () => {
+    const db = await createDatabase('kovanano_migrations_013');
+    await applyMigrations(db, upTo(12));
+    const pack = (code: string, p: unknown) => `update kovanano_tanks set extra = extra || '${JSON.stringify({ pack: p })}' where code = '${code}';`;
+    await sql(db, [
+      pack('101', { type: 'tote', kg: 1000, per: 1 }), // đã khai báo trên trang → giữ nguyên, không đổi thành phuy
+      pack('102', { type: 'tote', kg: 1000 }), // không ghi số tote một pallet → 1
+      pack('103', { type: 'phuy', kg: 180.5, per: 4 }),
+      pack('104', { type: 'phuy', kg: 200, per: 2.5 }), // số phuy một pallet không nguyên → không hợp lệ
+      pack('105', { type: 'bao', kg: 25, per: 40 }), // loại lạ → không hợp lệ
+      pack('106', { type: 'phuy', kg: 0, per: 4 }),
+      pack('117', { type: 'phuy', kg: 1250.75, per: 4 }), // mã 2 bồn: một dòng cho cả mã
+      `insert into kovanano_tx (id, tank_id, type, ts, qty_kg, qty_l, density, unit, input) values
+         ('x1', 't101', 'refill', now(), 1600, 1600, 1, 'pallet', '{"mode": "pack", "n": 2, "type": "phuy", "kg": 200, "per": 4}');`,
+    ].join('\n'));
+    type Row = { id: string; code: string; extra: Record<string, any> };
+    const read = () => sql<Row>(db, 'select * from kovanano_tanks order by id');
+    const slips = () => sql(db, 'select * from kovanano_tx order by id');
+    const [before, tx] = [await read(), await slips()];
+    expect(await applyMigrations(db, upTo(13))).toEqual(['013_refill_pack_spec.sql']);
+    expect(await read()).toEqual(before);
+    expect(await slips()).toEqual(tx);
+
+    type Spec = { code: string; pack_type: string | null; kg_each: string | null; per_pallet: number | null; pallet_kg: string | null; spec: string | null };
+    const specs = await sql<Spec>(db, "select code, pack_type, kg_each, per_pallet, pallet_kg, spec from kovanano_refill_specs where code in ('101', '102', '103', '104', '105', '106', '117', '118') order by code");
+    const none = { pack_type: null, kg_each: null, per_pallet: null, pallet_kg: null, spec: null };
+    expect(specs).toEqual([
+      { code: '101', pack_type: 'tote', kg_each: '1000', per_pallet: 1, pallet_kg: '1000', spec: '1 tote = 1.000 kg' },
+      { code: '102', pack_type: 'tote', kg_each: '1000', per_pallet: 1, pallet_kg: '1000', spec: '1 tote = 1.000 kg' },
+      { code: '103', pack_type: 'phuy', kg_each: '180.5', per_pallet: 4, pallet_kg: '722.0', spec: '1 pallet = 4 phuy × 180,5 kg = 722 kg' },
+      { code: '104', ...none },
+      { code: '105', ...none },
+      { code: '106', ...none },
+      { code: '117', pack_type: 'phuy', kg_each: '1250.75', per_pallet: 4, pallet_kg: '5003.00', spec: '1 pallet = 4 phuy × 1.250,75 kg = 5.003 kg' },
+      { code: '118', ...none },
+    ]);
+    // Cùng điều kiện hợp lệ với trang web (C.packOf)
+    for (const s of specs) {
+      const p = C.packOf(before.find((t) => t.code === s.code)!.extra);
+      expect([s.code, p ? [p.type, p.kg, p.per, p.palletKg] : null]).toEqual([s.code, s.pack_type ? [s.pack_type, +s.kg_each!, s.per_pallet, +s.pallet_kg!] : null]);
+    }
   });
 
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {

@@ -520,6 +520,8 @@
   function txDetail(x, r) {
     const bits = [];
     if (x.type === 'refill') {
+      const byPack = KN.ui.txPackText(x); // nhập theo quy cách nạp, VD "2 pallet = 8 phuy × 200 kg"
+      if (byPack) bits.push(byPack);
       if (x.lot) bits.push('Lô ' + x.lot);
       if (x.supplier) bits.push(x.supplier);
       if (x.docNo) bits.push('CT ' + x.docNo);
@@ -632,6 +634,7 @@
             ${t.part ? '' : kv('Hình bồn', C.tankModelText(t) || 'Vẽ theo hình dạng')}
             ${kv('Lần đo gần nhất', last ? fmt.dt(last.tx.ts) : '—', last && !last.opening && last.before > 0 ? `chênh lệch ${fmt.signed((last.variance / last.before) * 100, '%', 2)}` : '')}
             ${kv('Lần nạp gần nhất', m.lastRefill ? fmt.dt(m.lastRefill.tx.ts) : '—', m.lastRefill ? fmt.kg(m.lastRefill.delta, 0) : '')}
+            ${kv('Quy cách nạp', KN.ui.packText(C.packOf(t)) || 'Chưa khai báo', C.packOf(t) ? (t.part ? 'chung cho cả mã' : '') : 'khai báo ở nút Sửa hoặc phiếu Nạp')}
           </dl>`;
   }
 

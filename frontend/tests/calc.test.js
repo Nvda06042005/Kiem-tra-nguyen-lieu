@@ -745,3 +745,48 @@ test('chia trục đẹp', () => {
   const n = C.niceTicks(-120, 380, 5);
   assert.equal(n.ticks[0], -200);
 });
+
+test('quy cách nạp: 1 pallet = 4 phuy × 200 kg = 800 kg; tote; số nhập theo pallet / phuy ra kg; giá trị sai thì bỏ', () => {
+  // Bồn 101 theo xưởng: 1 pallet 800 kg, mỗi phuy 200 kg
+  const t101 = { code: '101', pack: { type: 'phuy', kg: 200, per: 4 } };
+  assert.deepEqual(C.packOf(t101), { type: 'phuy', kg: 200, per: 4, palletKg: 800 });
+  assert.deepEqual(C.packUnits(t101), [{ unit: 'pallet', kg: 800, items: 4 }, { unit: 'phuy', kg: 200, items: 1 }]);
+  // Tote: không ghi số tote một pallet → 1; một pallet một tote thì chỉ nhập theo số tote
+  const tote = { pack: { type: 'tote', kg: '1000' } };
+  assert.deepEqual(C.packOf(tote), { type: 'tote', kg: 1000, per: 1, palletKg: 1000 });
+  assert.deepEqual(C.packUnits(tote), [{ unit: 'tote', kg: 1000, items: 1 }]);
+  assert.deepEqual(C.packNorm({ type: 'tote', kg: 1250.12345, per: 2, palletKg: 9, extra: 1 }), { type: 'tote', kg: 1250.123, per: 2 });
+  // Sai / chưa khai báo → null (không có đơn vị pallet, phuy)
+  for (const pack of [undefined, null, 'phuy', {}, { type: 'bao', kg: 25, per: 40 }, { type: 'phuy', kg: 0, per: 4 }, { type: 'phuy', kg: -5 },
+    { type: 'phuy', kg: 200, per: 2.5 }, { type: 'phuy', kg: 200, per: 0 }, { type: 'phuy', kg: 200, per: 101 }, { type: 'tote', kg: 100001 }]) {
+    assert.equal(C.packOf({ pack }), null, JSON.stringify(pack));
+    assert.deepEqual(C.packUnits({ pack }), []);
+  }
+  // Phiếu nạp theo quy cách: 2 pallet = 8 phuy = 1.600 kg; 3 phuy = 600 kg; quy cách chép trong phiếu (đổi quy cách sau không đổi phiếu)
+  const slip = (unit, n, p = { type: 'phuy', kg: 200, per: 4 }) => ({ type: 'refill', qtyKg: 1, unit, input: { mode: 'pack', n, ...p } });
+  assert.deepEqual(C.txPack(slip('pallet', 2)), { n: 2, unit: 'pallet', type: 'phuy', kg: 200, per: 4, items: 8, totalKg: 1600 });
+  assert.deepEqual(C.txPack(slip('phuy', 3)), { n: 3, unit: 'phuy', type: 'phuy', kg: 200, per: 4, items: 3, totalKg: 600 });
+  assert.equal(C.txPack(slip('pallet', 1.5)).items, 6);
+  assert.equal(C.txPack(slip('tote', 2, { type: 'tote', kg: 1000, per: 1 })).totalKg, 2000);
+  for (const x of [{ type: 'refill', unit: 'kg', qtyKg: 5 }, slip('tote', 2), slip('kg', 2), slip('pallet', 0), { ...slip('pallet', 2), input: { mode: 'sheet', n: 2 } }]) {
+    assert.equal(C.txPack(x), null, JSON.stringify(x));
+  }
+  // Phần trống vừa bao nhiêu phuy nguyên: 1.300 kg → 6 phuy = 1 pallet + 2 phuy
+  assert.deepEqual(C.packFit(t101, 1300), { type: 'phuy', kg: 200, per: 4, palletKg: 800, items: 6, pallets: 1, loose: 2 });
+  assert.deepEqual(C.packFit(t101, 1600), { type: 'phuy', kg: 200, per: 4, palletKg: 800, items: 8, pallets: 2, loose: 0 });
+  assert.deepEqual(C.packFit(t101, 150), { type: 'phuy', kg: 200, per: 4, palletKg: 800, items: 0, pallets: 0, loose: 0 });
+  assert.equal(C.packFit(tote, 2500).items, 2);
+  assert.equal(C.packFit({ code: '102' }, 1000), null);
+});
+
+test('quy cách nạp là của cả mã: sửa một bồn của mã gồm nhiều bồn thì mọi bồn cùng quy cách', () => {
+  const t117 = { id: 't117', code: '117', shape: 'vcyl', D: 1200, H: 1500, bottom: 'flat', models: ['6m3', '20m3'], pack: { type: 'phuy', kg: 200, per: 4 } };
+  const [a, b] = C.tankUnits(t117);
+  assert.deepEqual([C.packOf(a), C.packOf(b)].map((p) => p.palletKg), [800, 800]);
+  const next = C.withUnit(t117, { ...b, pack: { type: 'tote', kg: 1000, per: 1 } });
+  assert.deepEqual(next.pack, { type: 'tote', kg: 1000, per: 1 });
+  assert.ok(next.parts.every((p) => !('pack' in p)), 'không lưu riêng ở từng bồn');
+  assert.deepEqual(C.tankUnits(next).map((u) => C.packOf(u).type), ['tote', 'tote']);
+  const none = C.withUnit(next, { ...C.tankUnits(next)[0], pack: undefined });
+  assert.ok(!('pack' in none));
+});
