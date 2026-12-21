@@ -701,8 +701,17 @@ button.al-lim:focus-visible { outline: 2px solid var(--focus); outline-offset: 2
 .pack-body .field { margin-bottom: 0; }
 .pack-sum { font-size: 13px; line-height: 1.45; }
 .pack-sum:empty { display: none; }
+/* Ô đếm có nút − / + hai bên (phiếu Nạp: số phuy, số tote) */
+.stepper { display: flex; min-width: 0; }
+.stepper > input { flex: 1; min-width: 0; border-radius: 0; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stepper > .btn { flex: none; width: 46px; padding: 0; border-radius: var(--radius-sm); touch-action: manipulation; }
+.stepper > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -1px; }
+.stepper > .btn:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+.stepper > .btn[aria-disabled="true"] { cursor: default; }
+.stepper > .btn[aria-disabled="true"] > .ic { opacity: .35; }
+.stepper > :focus-visible { position: relative; z-index: 1; } /* viền chọn không bị ô bên cạnh che */
 /* Phiếu Nạp: quy cách nạp của bồn đang chọn + nút sửa / khai báo */
-.pack-line { font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.pack-line { margin: -6px 0 14px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .pack-line:empty { display: none; }
 .pack-line > .ic { width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; color: var(--text-3); }
 .pack-line .link-btn { font-size: 13px; padding: 0; margin-right: 6px; }

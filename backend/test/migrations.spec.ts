@@ -358,6 +358,34 @@ describeDb('migration trên PostgreSQL', () => {
     expect(view.note).not.toContain('pallet');
   });
 
+  it('016 trên cơ sở dữ liệu đang dùng: phiếu nạp nhập kg kèm số phuy — chỉ sửa chú thích, phiếu cũ và mới đều đọc ra số phuy', async () => {
+    const db = await createDatabase('kovanano_migrations_016');
+    await applyMigrations(db, upTo(15));
+    await sql(db, `insert into kovanano_tx (id, tank_id, type, ts, qty_kg, qty_l, density, unit, input) values
+         ('x1', 't101', 'refill', '2026-12-20 08:00+07', 1600, 1600, 1, 'pallet', '{"mode": "pack", "n": 2, "type": "phuy", "kg": 200, "per": 4}'),
+         ('x2', 't101', 'refill', '2026-12-21 08:00+07', 600, 600, 1, 'phuy', '{"mode": "pack", "n": 3, "type": "phuy", "kg": 200}'),
+         ('x3', 't101', 'refill', '2026-12-21 09:00+07', 780, 780, 1, 'kg', '{"mode": "pack", "n": 4, "type": "phuy", "kg": 200}'),
+         ('x4', 't101', 'refill', '2026-12-21 10:00+07', 50, 50, 1, 'kg', null);`);
+    const read = () => Promise.all(['kovanano_tanks', 'kovanano_tx'].map((t) => sql(db, `select * from ${t} order by id`)));
+    const before = await read();
+    expect(await applyMigrations(db, upTo(16))).toEqual(['016_refill_slip_drum_count.sql']);
+    expect(await read()).toEqual(before);
+
+    const notes = await sql<{ name: string; note: string }>(db, `select a.attname as name, col_description(a.attrelid, a.attnum) as note
+      from pg_attribute a where a.attrelid = 'public.kovanano_tx'::regclass and a.attname in ('unit', 'input') order by 1`);
+    expect(notes.map((n) => n.name)).toEqual(['input', 'unit']);
+    expect(notes[0].note).toContain('{mode: pack, n: số phuy/tote, type, kg: kg mỗi phuy/tote lúc nạp}');
+    expect(notes[1].note).toContain('phiếu cũ nhập theo quy cách nạp: phuy, tote, pallet');
+    for (const n of notes) expect(n.note).toContain('qty_kg');
+
+    // Trang web đọc số phuy như chú thích; tồn kho cộng số kg thật (780, không phải 4 × 200)
+    const slips = await sql<{ id: string; unit: string; input: unknown; qty_kg: string }>(db, 'select id, unit, input, qty_kg from kovanano_tx order by id');
+    const count = (s: (typeof slips)[number]) => C.txPack({ type: 'refill', unit: s.unit, input: s.input, qtyKg: +s.qty_kg })?.items ?? null;
+    expect(slips.map((s) => [s.id, count(s)])).toEqual([['x1', 8], ['x2', 3], ['x3', 4], ['x4', null]]);
+    const [stock] = await sql<{ kg: string }>(db, "select balance_kg as kg from kovanano_tank_stock where tank_id = 't101'");
+    expect(+stock.kg).toBe(1600 + 600 + 780 + 50);
+  });
+
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {
     const uid = '11111111-2222-3333-4444-555555555555';
     await sql(url, `

@@ -777,7 +777,7 @@ test('ánh xạ dòng: planRows/fromRows giữ nguyên dữ liệu qua máy ch�
   assert.equal(M.canon('tx', back), M.canon('tx', tx));
 });
 
-test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng; phiếu nạp ghi số phuy và quy cách lúc nạp', async () => {
+test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng; phiếu nạp theo kg ghi kèm số phuy và quy cách lúc nạp', async () => {
   const srv = pairServer();
   const { store } = device();
   await store.open(srv.adapter());
@@ -791,13 +791,14 @@ test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng
   await tick();
   assert.deepEqual(C.packOf(other.store.tank('t101')), { type: 'phuy', kg: 200 });
 
-  // Phiếu nạp 3 phuy = 600 kg: unit, input đi qua máy chủ nguyên vẹn
-  await store.addTx({ type: 'refill', tankId: 't101', ts: ago(5), qtyKg: 600, qtyL: 600, density: 1, unit: 'phuy', input: { mode: 'pack', n: 3, type: 'phuy', kg: 200 } });
+  // Phiếu nạp 590 kg của 3 phuy (cân thực tế): qty_kg, unit, input đi qua máy chủ nguyên vẹn; tồn kho theo số kg thật
+  await store.addTx({ type: 'refill', tankId: 't101', ts: ago(5), qtyKg: 590, qtyL: 590, density: 1, unit: 'kg', input: { mode: 'pack', n: 3, type: 'phuy', kg: 200 } });
   const row = [...srv.db.tx.values()].find((r) => r.tank_id === 't101');
-  assert.deepEqual([row.qty_kg, row.unit, row.input], [600, 'phuy', { mode: 'pack', n: 3, type: 'phuy', kg: 200 }]);
+  assert.deepEqual([row.qty_kg, row.unit, row.input], [590, 'kg', { mode: 'pack', n: 3, type: 'phuy', kg: 200 }]);
   await tick();
   const x = other.store.txOfTank('t101')[0];
-  assert.deepEqual(C.txPack(x), { type: 'phuy', kg: 200, items: 3, totalKg: 600 });
+  assert.deepEqual(C.txPack(x), { type: 'phuy', kg: 200, items: 3, totalKg: 600, even: false });
+  assert.equal(other.store.metrics('t101').balanceKg, 590);
   // Đổi quy cách sau đó: phiếu cũ vẫn là 3 phuy × 200 kg
   await store.saveTank({ ...store.tank('t101'), pack: { type: 'tote', kg: 1000 } });
   assert.equal(C.txPack(store.txOfTank('t101')[0]).totalKg, 600);

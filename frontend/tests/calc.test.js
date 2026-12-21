@@ -759,16 +759,21 @@ test('quy cách nạp: 1 phuy = 200 kg; tote; số phuy / tote ra kg; giá trị
   for (const pack of [undefined, null, 'phuy', {}, { type: 'bao', kg: 25 }, { type: 'phuy' }, { type: 'phuy', kg: 0 }, { type: 'phuy', kg: -5 }, { type: 'tote', kg: 100001 }]) {
     assert.equal(C.packOf({ pack }), null, JSON.stringify(pack));
   }
-  // Phiếu nạp theo quy cách: 3 phuy = 600 kg; quy cách chép trong phiếu (đổi quy cách sau không đổi phiếu)
-  const slip = (unit, n, p = { type: 'phuy', kg: 200 }) => ({ type: 'refill', qtyKg: 1, unit, input: { mode: 'pack', n, ...p } });
-  assert.deepEqual(C.txPack(slip('phuy', 3)), { type: 'phuy', kg: 200, items: 3, totalKg: 600 });
-  assert.equal(C.txPack(slip('tote', 2, { type: 'tote', kg: 1000 })).totalKg, 2000);
-  // Phiếu ghi theo pallet trước khi bỏ pallet vẫn đọc được, ra số phuy: 2 pallet × 4 phuy = 8 phuy = 1.600 kg
+  // Phiếu nạp nhập theo kg, tấn, lít kèm số phuy đã chọn: 3 phuy = 600 kg; quy cách chép trong phiếu (đổi quy cách sau không đổi phiếu)
+  const slip = (unit, n, qtyKg, p = { type: 'phuy', kg: 200 }) => ({ type: 'refill', qtyKg, unit, input: { mode: 'pack', n, ...p } });
+  assert.deepEqual(C.txPack(slip('kg', 3, 600)), { type: 'phuy', kg: 200, items: 3, totalKg: 600, even: true });
+  assert.deepEqual(C.txPack(slip('t', 2, 2000, { type: 'tote', kg: 1000 })), { type: 'tote', kg: 1000, items: 2, totalKg: 2000, even: true });
+  assert.equal(C.txPack(slip('L', 3, 600.0004)).even, true); // lít đổi ra kg lệch vài phần nghìn gam
+  // Cân thực tế 780 kg của 4 phuy: vẫn là 4 phuy, số kg của phiếu khác 4 × 200
+  assert.deepEqual(C.txPack(slip('kg', 4, 780)), { type: 'phuy', kg: 200, items: 4, totalKg: 800, even: false });
+  // Phiếu ghi trước đây theo đơn vị phuy, và theo pallet (2 pallet × 4 phuy = 8 phuy = 1.600 kg), vẫn đọc được ra số phuy
   const old = { type: 'phuy', kg: 200, per: 4 };
-  assert.deepEqual(C.txPack(slip('pallet', 2, old)), { type: 'phuy', kg: 200, items: 8, totalKg: 1600 });
-  assert.equal(C.txPack(slip('pallet', 1.5, old)).items, 6);
-  assert.equal(C.txPack(slip('phuy', 3, old)).items, 3);
-  for (const x of [{ type: 'refill', unit: 'kg', qtyKg: 5 }, slip('tote', 2), slip('kg', 2), slip('phuy', 0), slip('pallet', 2), { ...slip('phuy', 2), input: { mode: 'sheet', n: 2 } }]) {
+  assert.deepEqual(C.txPack(slip('phuy', 3, 600)), { type: 'phuy', kg: 200, items: 3, totalKg: 600, even: true });
+  assert.deepEqual(C.txPack(slip('pallet', 2, 1600, old)), { type: 'phuy', kg: 200, items: 8, totalKg: 1600, even: true });
+  assert.equal(C.txPack(slip('pallet', 1.5, 1200, old)).items, 6);
+  assert.equal(C.txPack(slip('phuy', 3, 600, old)).items, 3);
+  for (const x of [null, { type: 'refill', unit: 'kg', qtyKg: 5 }, { type: 'refill', unit: 'kg', qtyKg: 5, input: null }, slip('phuy', 0, 0), slip('kg', 'x', 5), slip('pallet', 2, 400),
+    slip('kg', 2, 50, { type: 'bao', kg: 25 }), { ...slip('phuy', 2, 400), input: { mode: 'sheet', n: 2 } }]) {
     assert.equal(C.txPack(x), null, JSON.stringify(x));
   }
   // Phần trống vừa bao nhiêu phuy nguyên: 1.300 kg → 6 phuy
@@ -777,6 +782,35 @@ test('quy cách nạp: 1 phuy = 200 kg; tote; số phuy / tote ra kg; giá trị
   assert.equal(C.packFit(t101, 150).items, 0);
   assert.equal(C.packFit(tote, 2500).items, 2);
   assert.equal(C.packFit({ code: '102' }, 1000), null);
+});
+
+test('phiếu Nạp: số phuy hiện cạnh số kg đang nhập — đúng số phuy chẵn, cân thực tế lệch chút ít, chưa rõ thì để trống', () => {
+  const p = { type: 'phuy', kg: 200 };
+  // Đúng số nguyên lần → tự hiện, dù trước đó chọn số khác
+  assert.equal(C.packCount(p, 800, 0), 4);
+  assert.equal(C.packCount(p, 1000, 4), 5);
+  assert.equal(C.packCount(p, 800.0000001, 0), 4); // sai số khi đổi từ tấn, lít
+  assert.equal(C.packCount({ type: 'phuy', kg: 180.5 }, 541.5, 0), 3);
+  // Cân thực tế: giữ số phuy đã chọn khi lệch không quá nửa phuy…
+  assert.equal(C.packCount(p, 780, 4), 4);
+  assert.equal(C.packCount(p, 815.5, 4), 4);
+  assert.equal(C.packCount(p, 700, 4), 4);
+  assert.equal(C.packCount(p, 980, 4), 0); // gần 5 phuy hơn
+  // … hoặc không quá 5% khi nhiều phuy: 20 phuy cân được 3.880 kg
+  assert.equal(C.packCount(p, 3880, 20), 20);
+  assert.equal(C.packCount(p, 3650, 20), 0);
+  // Chưa chọn số phuy và không phải số chẵn → chưa rõ
+  assert.equal(C.packCount(p, 780, 0), 0);
+  assert.equal(C.packCount(p, 30, 0), 0);
+  // Nửa phuy: gõ 2,5 phuy = 500 kg
+  assert.equal(C.packCount(p, 500, 2.5), 2.5);
+  // Ô kg trống, bồn chưa khai báo quy cách
+  assert.equal(C.packCount(p, NaN, 4), 0);
+  assert.equal(C.packCount(p, 0, 0), 0);
+  assert.equal(C.packCount(null, 800, 4), 0);
+  // Chọn số phuy sau khi đã gõ kg: 780 kg là cân thực tế của 4 phuy, không phải của 3 hay 5 phuy
+  assert.deepEqual([3, 4, 5].map((n) => C.packNear(p, 780, n)), [false, true, false]);
+  assert.deepEqual([C.packWhole(p, 800), C.packWhole(p, 780), C.packWhole(p, 200), C.packWhole(p, 0)], [4, 0, 1, 0]);
 });
 
 test('quy cách nạp là của cả mã: sửa một bồn của mã gồm nhiều bồn thì mọi bồn cùng quy cách', () => {

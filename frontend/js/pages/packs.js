@@ -2,8 +2,8 @@
  * KovaNano — Trang Quy cách nạp (menu Sổ kho). Như Lịch sử nạp và Tiêu thụ theo ngày: chọn bồn trước → quy cách nạp của mã đó
  * (hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg), nút khai báo / sửa (hộp thoại KN.forms.openPack qua
  * data-action="tank-pack" trong app.js), cách tính khối lượng nạp với đúng số của bồn; cuối trang là bảng các mã đã khai báo.
- * Quy cách lưu ở extra.pack của mã (C.packNorm), dùng chung cho mọi bồn của mã; phiếu Nạp của mã đã khai báo nhập theo số
- * phuy / tote. Công thức chung: Hướng dẫn & công thức, mục 11.
+ * Quy cách lưu ở extra.pack của mã (C.packNorm), dùng chung cho mọi bồn của mã; phiếu Nạp của mã đã khai báo có ô Số phuy /
+ * Số tote cạnh ô số kg. Công thức chung: Hướng dẫn & công thức, mục 11.
  */
 (function () {
   'use strict';
@@ -51,13 +51,13 @@
       return html`<section class="card" data-slot="pack-spec">
         <header class="card-head"><div><h2>Quy cách nạp ${who}</h2>${shared}</div></header>
         ${empty('Chưa khai báo quy cách nạp',
-          'Hàng về bằng phuy hay tote thì khai báo mỗi phuy / tote nặng bao nhiêu kg — phiếu Nạp sẽ nhập theo số phuy, tote, khối lượng (kg) tự tính. Hàng về bằng xe bồn thì không cần khai báo: phiếu Nạp nhập kg, tấn, lít như thường.', btn)}
+          'Hàng về bằng phuy hay tote thì khai báo mỗi phuy / tote nặng bao nhiêu kg — khi nhập kg trên phiếu Nạp chọn được số phuy, tote. Hàng về bằng xe bồn thì không cần khai báo: phiếu Nạp nhập kg, tấn, lít như thường.', btn)}
       </section>`;
     }
     return html`<section class="card" data-slot="pack-spec">
       <header class="card-head wrap"><div><h2>Quy cách nạp ${who}</h2>${shared}</div>${btn}</header>
       <p class="pack-hero">${icon('package')}<strong>${KN.ui.packText(p)}</strong></p>
-      <p class="muted">Hàng về bằng ${p.type}: phiếu Nạp nhập theo số ${p.type}, khối lượng (kg) tự tính.</p>
+      <p class="muted">Phiếu Nạp có ô Số ${p.type} cạnh ô số kg: chọn số ${p.type} thì số kg tự điền, gõ số kg thì số ${p.type} tự hiện.</p>
     </section>`;
   }
 
@@ -67,6 +67,7 @@
     const dens = m && m.density > 0 ? m.density : 1;
     const exKg = 3 * p.kg;
     const lines = [html`<li><code>Khối lượng nạp = Số ${p.type} × ${fmt.kg(p.kg)}</code> — VD 3 ${p.type} = 3 × ${fmt.n(p.kg)} = <strong>${fmt.kg(exKg)}</strong>.</li>`];
+    lines.push(html`<li><code>Số ${p.type} = Khối lượng nạp ÷ ${fmt.kg(p.kg)}</code> — VD ${fmt.kg(4 * p.kg)} ÷ ${fmt.n(p.kg)} = <strong>4 ${p.type}</strong>. Cân thực tế lệch chút ít thì chọn số ${p.type}, phiếu vẫn ghi đúng số kg đã cân.</li>`);
     lines.push(html`<li><code>Thể tích nạp = Khối lượng nạp ÷ Tỉ trọng</code> — tỉ trọng của bồn ${fmt.n(dens, 3)} kg/L (${m && m.lastMeasure ? 'lần đo mức gần nhất' : 'chưa đo — tạm tính 1'}): ${fmt.kg(exKg)} ÷ ${fmt.n(dens, 3)} = <strong>${fmt.L(exKg / dens)}</strong>.</li>`);
     if (m && m.capL > 0) {
       if (m.hasData) {

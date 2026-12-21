@@ -26,7 +26,7 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20, 35, 50, 75 m³, tote, phuy, và 7 hình để trống chữ số (`…-trong.webp`) cho cỡ tự nhập và cho lúc hình vẽ nhỏ, số có sẵn trong ảnh bị mờ (khi đó số m³ được in lại bằng chữ). Loại bồn lưu ở trường `models` trong cột `extra` của `kovanano_tanks`, không cần cột mới; tên hiện trên trang đúng như mã trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy — `TANK_MODELS` trong `calc.js`, kèm thể tích `m3` và tên file hình). Cỡ khác thì mã là số m³ (`10m3`, `2.5m3`): `charts.js` lấy hình trống của cỡ gần nhất rồi in số m³ lên thân bồn. Thể tích vẫn tính theo kích thước bồn; chọn hình ở form bồn chỉ điền sẵn V. Bồn có sẵn chưa ai nhập kích thước thì thể tích lấy theo loại (migration 012); chưa có đường kính thì `extra.noD = true`, D chỉ là số tạm để ra đúng dung tích, không hiển thị. |
 | `frontend/assets/report-logo.png` | Logo KOVA + chữ KovaNanoPro (PNG 560×112, nền trong) đặt ở góc trên mọi file Excel báo cáo. |
 | `frontend/js/pages/` | Từng trang: Tổng quan (chọn kỳ từ ngày – đến ngày; khối “Tổng tồn kho trong kỳ” = phép tính Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ, cùng chữ và số với phần đầu file Excel; bảng mọi bồn), Giám sát (mở ra là Giám sát tổng, lọc theo nhóm chất lỏng / chất rắn / pasti và theo loại lỏng / bột / tote / phuy), Bồn (lọc từng cột như Excel; trang chi tiết của mã gồm nhiều bồn xếp mỗi hàng hai bồn, mỗi bồn một cột), Lịch sử nạp, Tiêu thụ và Quy cách nạp (chọn bồn trước bằng hàng nút, `#/refills?tank=…`, `#/consumption?tank=…`, `#/packs?tank=…`), Nhật ký (bấm tên cột để sắp xếp), Hướng dẫn (menu "Trợ giúp"; `#/guide?sec=g-pack` mở thẳng một mục), Tài khoản, Cài đặt. Trang Nguyên liệu và trang Tính bồn đã bỏ (xưởng không theo dõi tên nguyên liệu; bảng `kovanano_materials` chỉ giữ dữ liệu cũ; tính khối lượng dùng phiếu Đo mức). Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
-| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), kèm nút gạt đặt ngưỡng cảnh báo. Một form bồn (`openTank`) cho cả thêm mã mới, thêm bồn vào mã đã có, sửa một bồn: mã bồn, nhóm giám sát, loại (lỏng / bột / tote / phuy), “Hình dạng bồn” chọn bằng hình (2m3 … Phuy → tự điền thể tích V theo loại, sửa được; “Cỡ khác” → gõ số m³). Gõ V là số tròn khác cỡ đang chọn thì bồn đổi sang cỡ đó (7m3 → 10 = 10m3), số lẻ lệch không quá 15% thì giữ cỡ (`modelForVolume`). Đường kính để trống được (`noD`): có dung tích và %, chưa có chiều cao mức. Không còn ô chọn hình dạng: bồn mới luôn là trụ đứng; bồn đã có hình dạng khác (nằm ngang, hộp, bảng hiệu chuẩn) giữ nguyên qua ô ẩn `shape` và vẫn hiện đúng các ô kích thước của nó; kích thước dạng bảng như Đo mức (trụ đứng: V m³ và đường kính m), ngưỡng cảnh báo (chỉ nhập kg, hiện % thể tích ngay dưới ô). `deleteTank`: hỏi lại rồi xóa một bồn cùng giao dịch của bồn đó. Phiếu Điều chỉnh: chọn *Tăng tồn* / *Giảm tồn* (bắt buộc, gõ dấu − trước số cũng tự chọn Giảm), ô số lượng luôn dương; lưu `qty_kg` có dấu như trước. `openAlert` / `alertOff`: hộp thoại ngưỡng cảnh báo và tắt nhanh cho nút gạt ở cột “Cảnh báo” của bảng Bồn chứa. `setUse`: bật / tắt dùng một bồn ngay (nút gạt `KN.ui.useSwitch`, bấm ở trang nào cũng qua `data-action="tank-use"` trong `app.js`). `openPack`: hộp thoại **Quy cách nạp**, mở từ trang Quy cách nạp (`data-action="tank-pack"` trong `app.js`) hoặc từ phiếu Nạp; form bồn không có mục quy cách. Phiếu Nạp của mã đã khai báo nhập theo số phuy / tote, xem mục **Quy cách nạp**. |
+| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), kèm nút gạt đặt ngưỡng cảnh báo. Một form bồn (`openTank`) cho cả thêm mã mới, thêm bồn vào mã đã có, sửa một bồn: mã bồn, nhóm giám sát, loại (lỏng / bột / tote / phuy), “Hình dạng bồn” chọn bằng hình (2m3 … Phuy → tự điền thể tích V theo loại, sửa được; “Cỡ khác” → gõ số m³). Gõ V là số tròn khác cỡ đang chọn thì bồn đổi sang cỡ đó (7m3 → 10 = 10m3), số lẻ lệch không quá 15% thì giữ cỡ (`modelForVolume`). Đường kính để trống được (`noD`): có dung tích và %, chưa có chiều cao mức. Không còn ô chọn hình dạng: bồn mới luôn là trụ đứng; bồn đã có hình dạng khác (nằm ngang, hộp, bảng hiệu chuẩn) giữ nguyên qua ô ẩn `shape` và vẫn hiện đúng các ô kích thước của nó; kích thước dạng bảng như Đo mức (trụ đứng: V m³ và đường kính m), ngưỡng cảnh báo (chỉ nhập kg, hiện % thể tích ngay dưới ô). `deleteTank`: hỏi lại rồi xóa một bồn cùng giao dịch của bồn đó. Phiếu Điều chỉnh: chọn *Tăng tồn* / *Giảm tồn* (bắt buộc, gõ dấu − trước số cũng tự chọn Giảm), ô số lượng luôn dương; lưu `qty_kg` có dấu như trước. `openAlert` / `alertOff`: hộp thoại ngưỡng cảnh báo và tắt nhanh cho nút gạt ở cột “Cảnh báo” của bảng Bồn chứa. `setUse`: bật / tắt dùng một bồn ngay (nút gạt `KN.ui.useSwitch`, bấm ở trang nào cũng qua `data-action="tank-use"` trong `app.js`). `openPack`: hộp thoại **Quy cách nạp**, mở từ trang Quy cách nạp (`data-action="tank-pack"` trong `app.js`) hoặc từ phiếu Nạp; form bồn không có mục quy cách. Phiếu Nạp của mã đã khai báo có ô Số phuy / Số tote cạnh ô số kg, xem mục **Quy cách nạp**. |
 | `frontend/js/xlsx.js` | Ghi file .xlsx không cần thư viện (ZIP lưu không nén + Office Open XML). Mọi nút “Xuất Excel” gọi `KN.ui.exportXlsx(tên file, phần đầu, sheet)` → **báo cáo chuẩn**: logo + dòng nhận diện, phần đầu văn bản (đơn vị bên trái; Quốc hiệu – Tiêu ngữ – ngày lập bên phải), TÊN BÁO CÁO, các dòng “nhãn: giá trị”, “I. TÊN PHẦN”, bảng có cột STT (cùng các cột, bộ lọc và thứ tự như bảng trên web), dòng tổng, chỗ ký; A4 ngang vừa một trang chiều ngang, lặp dòng tiêu đề bảng khi in, chân trang “Báo cáo xuất từ KovaNanoPro · ngày giờ | Trang x/y”. Số giữ dạng số (định dạng #,##0.0; cột có dấu +/−; cột %), ngày giờ là ngày giờ Excel theo giờ Việt Nam. |
 | `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `backup` (sao lưu tự động mỗi ngày), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
@@ -149,7 +149,7 @@ chọn, biểu đồ và file Excel (37 mã có sẵn → 39 bồn). Không cầ
 
 ## Quy cách nạp (phuy, tote)
 
-Khai báo hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, để phiếu Nạp nhập theo số phuy / tote thay vì gõ kg (VD 101:
+Khai báo hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, để khi nhập kg trên phiếu Nạp chọn được luôn số phuy / tote (VD 101:
 1 phuy = 200 kg). Không tính theo pallet — bản đầu có, xưởng bỏ ngày 21/12/2026 (migration 015).
 
 - **Lưu** ở `extra.pack = { type, kg }` của dòng `kovanano_tanks`: `type` là `'phuy'` hoặc `'tote'`; `kg` khối lượng một phuy /
@@ -160,22 +160,30 @@ Khai báo hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, đ�
 - **Khai báo**: trang **Quy cách nạp** (`frontend/js/pages/packs.js`, `#/packs?tank=…`, menu Sổ kho) — chọn bồn trước như Lịch sử
   nạp; thẻ quy cách của mã có nút *Khai báo quy cách nạp* / *Sửa quy cách* (hộp thoại `KN.forms.openPack`: Không / Phuy / Tote,
   kg mỗi cái), thẻ *Cách tính* với đúng số của bồn (tỉ trọng, còn trống, vừa bao nhiêu phuy), bảng các mã
-  đã khai báo (bấm tên cột để sắp xếp). Cũng khai báo được ngay trên phiếu Nạp (hộp thoại mở chồng lên phiếu; lưu xong phiếu tự
-  chuyển sang đơn vị phuy / tote). Form thêm / sửa bồn **không** có mục quy cách: khi lưu, form gửi lại đúng `pack`
+  đã khai báo (bấm tên cột để sắp xếp). Cũng khai báo được ngay trên phiếu Nạp (hộp thoại mở chồng lên phiếu; lưu xong phiếu hiện
+  ngay ô Số phuy / Số tote). Form thêm / sửa bồn **không** có mục quy cách: khi lưu, form gửi lại đúng `pack`
   đang lưu của mã (đọc lại lúc lưu, máy khác có thể vừa đổi) vì `C.withUnit` lấy `pack` từ bồn gửi lên; mã mới chưa có quy cách.
-- **Phiếu Nạp**: đơn vị có thêm `phuy` / `tote` ở đầu và chọn sẵn; khối lượng = số phuy / tote × kg mỗi cái. Phiếu lưu `qty_kg`
-  (kg, như mọi phiếu), `unit` = `phuy` / `tote` và `input` = `{ mode: 'pack', n, type, kg }` — bản chép quy cách lúc nạp, nên
-  sửa quy cách về sau không đổi phiếu cũ (`C.txPack` đọc lại). Phiếu ghi theo pallet trước khi bỏ (`unit` = `pallet`, `input` có
-  `per`) giữ nguyên trong cơ sở dữ liệu, `C.txPack` đổi ra số phuy / tote. Tồn kho, view `kovanano_tank_stock` và mọi báo cáo
-  vẫn tính theo `qty_kg`.
+- **Phiếu Nạp**: nhập số lượng theo kg, tấn, lít như mọi phiếu; bồn đã khai báo có thêm ô *Số phuy* (*Số tote*) bên cạnh với nút
+  − / +, không bắt buộc. Hai ô đi cùng nhau (`openTx`, trạng thái `picked` / `typed` / `filled`):
+  - chọn số phuy → số lượng tự điền = số phuy × kg mỗi phuy, viết theo đơn vị đang chọn (giữ đúng số kg, không lệch vì làm tròn
+    khi đổi ra tấn, lít); đổi đơn vị thì viết lại, vẫn chừng đó phuy;
+  - gõ số lượng → số phuy tự hiện khi đúng số nguyên lần (`C.packWhole`); cân thực tế lệch không quá nửa phuy (nhiều phuy: 5% tổng,
+    `C.packNear`) thì giữ số phuy đã chọn, chọn số phuy sau khi gõ cũng giữ số cân; còn lại ô để trống, dòng dưới ghi "≈ 3,9 phuy";
+  - đổi sang bồn khác cùng loại phuy / tote: giữ số phuy, tính lại số kg theo quy cách của bồn đó.
+- **Lưu phiếu**: `qty_kg` là số kg thật, `unit` là đơn vị đã nhập; có số phuy thì thêm `input` = `{ mode: 'pack', n, type, kg }` — bản
+  chép quy cách lúc nạp, nên sửa quy cách về sau không đổi phiếu cũ. `C.txPack` đọc lại; số kg khác `n × kg` thì chỉ hiện "4 phuy"
+  thay cho "4 phuy × 200 kg" (`KN.ui.txPackText`). Phiếu cũ nhập theo đơn vị phuy / tote (`unit` = `phuy`, `tote`) hoặc pallet
+  (`unit` = `pallet`, `input` có `per`) giữ nguyên trong cơ sở dữ liệu, vẫn đọc ra số phuy / tote. Tồn kho, view
+  `kovanano_tank_stock` và mọi báo cáo tính theo `qty_kg`.
 - Phiếu Nạp ghi thêm phần trống của bồn vừa bao nhiêu phuy / tote (`C.packFit`: "Theo quy cách nạp, phần trống vừa 6 phuy
   (1.200 kg)"). Trang chi tiết bồn có dòng *Quy cách nạp*; Lịch sử nạp có cột *Quy cách* (dòng tổng ghi "4 phuy" khi các
   phiếu cùng một loại), file Excel cũng vậy; Nhật ký ghi quy cách ở phần chi tiết phiếu.
 - **Supabase**: migration 013 tạo view `kovanano_refill_specs` (mỗi mã một dòng, cùng luật hợp lệ với `C.packNorm`; chưa khai báo
   thì các cột quy cách để trống) và điền sẵn 101; 014 thêm cột `formula`; 015 bỏ pallet: xóa `per` khỏi `pack` của các mã, bỏ
-  cột `per_pallet`, `pallet_kg` của view (VD `spec` = `1 phuy = 200 kg`, `formula` = `Khối lượng nạp = số phuy × 200 kg`).
+  cột `per_pallet`, `pallet_kg` của view (VD `spec` = `1 phuy = 200 kg`, `formula` = `Khối lượng nạp = số phuy × 200 kg`); 016 sửa
+  chú thích cột `unit`, `input` của giao dịch theo cách ghi phiếu ở trên.
   `backend/test/migrations.spec.ts` so view với `C.packOf`; đổi luật ở `calc.js` thì viết migration mới cho view.
-- **Công thức** (trang Hướng dẫn & công thức, mục 11): khối lượng nạp = số phuy / tote × kg mỗi cái; thể tích = khối lượng ÷
+- **Công thức** (trang Hướng dẫn & công thức, mục 11): khối lượng nạp = số phuy / tote × kg mỗi cái, ngược lại số phuy = khối lượng ÷ kg mỗi cái; thể tích = khối lượng ÷
   tỉ trọng; phần trống vừa ⌊còn trống ÷ kg mỗi cái⌋ phuy / tote (`C.packFit`).
 
 ## Ngày giờ theo giờ Việt Nam

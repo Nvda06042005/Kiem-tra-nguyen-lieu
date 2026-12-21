@@ -45,6 +45,7 @@ không tạo chính sách (chỉ máy chủ API truy cập), và thêm trigger n
 | `013_refill_pack_spec.sql` | **Quy cách nạp**: view `kovanano_refill_specs` (quy cách nạp của từng mã bồn: phuy hay tote, kg mỗi cái, số cái trên một pallet); điền sẵn bồn 101 = 1 pallet = 4 phuy × 200 kg = 800 kg (101 đã có quy cách hợp lệ thì giữ); chú thích cột `extra` của bồn, `unit` và `input` của giao dịch. Không đổi giao dịch nào. Tự kiểm tra ở cuối. |
 | `014_refill_spec_formula.sql` | View `kovanano_refill_specs` thêm cột `formula`: cách tính khối lượng nạp của từng mã (VD `Khối lượng nạp = số pallet × 800 kg hoặc số phuy × 200 kg`); chú thích view ghi công thức và chỗ khai báo trên trang web (trang **Quy cách nạp** trong menu Sổ kho). Các cột cũ giữ nguyên, không đổi dòng dữ liệu nào. Tự kiểm tra ở cuối. |
 | `015_refill_spec_without_pallet.sql` | Quy cách nạp **bỏ pallet**, chỉ còn phuy hay tote và số kg mỗi cái: xóa `per` (số phuy một pallet) khỏi quy cách của các mã đã khai báo (VD 101: 1 phuy = 200 kg); view `kovanano_refill_specs` bỏ cột `per_pallet`, `pallet_kg`; sửa chú thích cột `extra`, `unit`, `input`. Không đổi giao dịch nào: phiếu đã ghi theo pallet giữ nguyên, trang web đọc ra số phuy. Tự kiểm tra ở cuối. |
+| `016_refill_slip_drum_count.sql` | Phiếu Nạp nhập kg và **chọn luôn số phuy / tote**: sửa chú thích cột `unit`, `input` của giao dịch theo cách ghi mới (`qty_kg` là số kg thật, số phuy ở `input`). Không đổi dòng dữ liệu nào. |
 
 ## Việc làm trong SQL Editor của Supabase
 
@@ -72,8 +73,14 @@ nhất, `last_measure_vn` / `last_refill_vn` lần đo, lần nạp gần nhất
 gọn (VD `1 phuy = 200 kg`), `formula` cách tính khối lượng nạp (VD `Khối lượng nạp = số phuy × 200 kg`); mã chưa khai báo thì các
 cột này trống. Khai báo, sửa hay bỏ quy cách trên trang web (trang **Quy cách nạp** trong menu Sổ kho, hoặc ngay trên
 phiếu **Nạp**).
-Phiếu nạp theo quy cách có `unit` = `phuy` / `tote` (phiếu ghi trước khi bỏ pallet có thể là `pallet`), số đã nhập ở `input`;
-`qty_kg` vẫn là kg.
+Phiếu nạp có chọn số phuy / tote thì số đó nằm ở cột `input` (`n`), kèm kg mỗi cái lúc nạp (`kg`); `qty_kg` là số kg thật, `unit` là
+đơn vị đã nhập (phiếu cũ có thể là `phuy`, `tote`, `pallet`). Xem các lần nạp kèm số phuy:
+
+```sql
+select ts at time zone 'Asia/Ho_Chi_Minh' as luc, tank_id, qty_kg,
+       (input ->> 'n')::numeric * case when unit = 'pallet' then (input ->> 'per')::numeric else 1 end as so_phuy, input ->> 'type' as loai
+  from public.kovanano_tx where type = 'refill' and input ->> 'mode' = 'pack' order by ts desc limit 50;
+```
 
 ### Quay dữ liệu về thời điểm trước
 

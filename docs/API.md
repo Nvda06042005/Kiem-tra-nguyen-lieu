@@ -77,9 +77,10 @@ Gửi lên `apply` (mục nào không đổi thì bỏ):
 - Ghi tất cả trong một transaction: lỗi một dòng thì không ghi dòng nào.
 - Thứ tự: xóa (giao dịch → bồn, kèm giao dịch của bồn → nguyên liệu, bồn đang dùng nguyên liệu đó được bỏ liên kết) rồi ghi.
 - `tx.insert` gửi lại mã giao dịch đã có → 409 (chống ghi trùng khi bấm hai lần hoặc gửi lại sau lỗi mạng).
-- Phiếu nạp theo quy cách nạp: `qty_kg` vẫn là kg; `unit` là `phuy` hoặc `tote`, `input` =
-  `{ "mode": "pack", "n": 3, "type": "phuy", "kg": 200 }` (bản chép quy cách lúc nạp). Máy chủ lưu nguyên, không tính lại; quy
-  cách của mã nằm ở `extra.pack` của bồn (xem `docs/KIEN_TRUC.md`, mục Quy cách nạp). Phiếu cũ có thể có `unit` = `pallet`.
+- Phiếu nạp có chọn số phuy / tote: `qty_kg` là số kg thật, `unit` là đơn vị đã nhập (`kg`, `t`, `L`) như mọi phiếu; số phuy ở `input` =
+  `{ "mode": "pack", "n": 4, "type": "phuy", "kg": 200 }` (`kg`: bản chép quy cách lúc nạp). Cân thực tế có thể khác `n × kg`
+  (VD `qty_kg` 780). Máy chủ lưu nguyên, không tính lại; quy cách của mã nằm ở `extra.pack` của bồn (xem `docs/KIEN_TRUC.md`,
+  mục Quy cách nạp). Phiếu cũ có thể có `unit` = `phuy`, `tote` hoặc `pallet`.
 - `settings` chỉ quản trị viên được đổi. Tối đa 200.000 dòng một lần (khôi phục file sao lưu).
 - `rows` / `deleted` trả về các dòng đúng như đã lưu, để trang cập nhật ngay.
 

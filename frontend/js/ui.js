@@ -409,10 +409,10 @@
   }
   /** Quy cách nạp viết gọn (p: C.packOf của bồn): "1 phuy = 200 kg", "1 tote = 1.000 kg"; chưa khai báo → ''. */
   const packText = (p) => (p ? `1 ${p.type} = ${fmt.kg(p.kg)}` : '');
-  /** Phiếu nạp nhập theo quy cách: "3 phuy × 200 kg"; phiếu khác → ''. */
+  /** Số phuy / tote ghi ở phiếu nạp: "4 phuy × 200 kg"; cân thực tế khác số phuy × kg (VD 780 kg) thì chỉ "4 phuy"; không ghi → ''. */
   function txPackText(x) {
     const p = C.txPack(x);
-    return p ? `${fmt.n(p.items, 3)} ${p.type} × ${fmt.kg(p.kg)}` : '';
+    return p ? `${fmt.n(p.items, 3)} ${p.type}${p.even ? ` × ${fmt.kg(p.kg)}` : ''}` : '';
   }
   function tankOptions(selected, { all = false, allLabel = 'Tất cả bồn', onlyValid = false } = {}) {
     const st = KN.store;

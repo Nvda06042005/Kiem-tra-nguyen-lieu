@@ -125,8 +125,8 @@
 
   /* ------------------------------------------------------------------ *
    *  Quy cách nạp (VD bồn 101: 1 phuy = 200 kg) — khung trong hộp thoại "Quy cách nạp" (mở từ trang Quy cách nạp và phiếu Nạp).
-   *  Của cả mã bồn; lưu trong bồn: tank.pack = { type: 'phuy' | 'tote', kg } (xem C.packNorm). Chọn "Không": phiếu Nạp chỉ nhập
-   *  theo kg, tấn, lít.
+   *  Của cả mã bồn; lưu trong bồn: tank.pack = { type: 'phuy' | 'tote', kg } (xem C.packNorm). Chọn "Không": phiếu Nạp không có ô
+   *  Số phuy / Số tote.
    * ------------------------------------------------------------------ */
   const PACK_CHOICES = [['', 'Không'], ['phuy', 'Phuy'], ['tote', 'Tote']];
   const packSame = (a, b) => JSON.stringify(C.packNorm(a)) === JSON.stringify(C.packNorm(b));
@@ -176,8 +176,8 @@
     const r = readPack(box, final);
     box.querySelector('[data-err="packKg"]').textContent = r.error;
     inPack(box, 'kg').setAttribute('aria-invalid', r.error ? 'true' : 'false');
-    inPack(box, 'sum').textContent = !type ? 'Hàng về bằng phuy hay tote thì chọn ở trên — phiếu Nạp nhập theo số phuy, tote, khối lượng tự tính.'
-      : r.value ? `Phiếu Nạp nhập theo số ${type}, khối lượng (kg) tự tính.` : '';
+    inPack(box, 'sum').textContent = !type ? 'Hàng về bằng phuy hay tote thì chọn ở trên — khi nhập kg trên phiếu Nạp chọn được số phuy, tote.'
+      : r.value ? `Phiếu Nạp có ô Số ${type}: chọn số ${type} thì số kg tự điền.` : '';
     return r;
   }
   /** Bấm Phuy / Tote: ô kg còn để số điền sẵn của loại kia (hoặc trống) thì đổi sang số hay gặp của loại vừa chọn. */
@@ -256,11 +256,11 @@
   ];
   let lastMode = 'height';
   const CONV_HELP = 'Nhập theo kg, tấn hoặc lít — lít quy đổi theo tỉ trọng của bồn (lấy ở lần đo mức gần nhất).';
-  const BASE_UNITS = [['kg', 'kg'], ['t', 'tấn'], ['L', 'L']];
-  /** Các lựa chọn đơn vị của ô số lượng: phiếu Nạp của bồn đã khai báo quy cách (p: C.packOf) có phuy / tote ở đầu. */
-  const unitOptions = (p) => html`${p ? html`<option value="${p.type}">${p.type}</option>` : ''}${BASE_UNITS.map(([v, l]) => html`<option value="${v}">${l}</option>`)}`;
+  const UNITS = [['kg', 'kg'], ['t', 'tấn'], ['L', 'L']];
   const tons = (kg) => `${fmt.n(kg / 1000, 2)} tấn`;
   const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
+  /** Số nhập theo đơn vị → kg: tấn làm tròn tới gam (0,05 tấn = đúng 50 kg), lít theo tỉ trọng. */
+  const unitToKg = (q, unit, dens) => (unit === 'kg' ? q : unit === 't' ? round(q * 1000, 3) : q * dens);
   /** Một dòng nhập của bảng đo bồn (giống bảng Excel của xưởng); green = ô xanh nhập số đo. */
   const xlRow = (name, label, unit, green) => html`
     <tr class="${green ? 'xl-in' : ''}">
@@ -349,16 +349,29 @@
               <div class="help" id="tx-dir-help">Chọn <strong>Tăng</strong> khi trong bồn thực tế nhiều hơn số trên phần mềm, <strong>Giảm</strong> khi ít hơn.</div>
               <div class="field-error" data-err="dir"></div>
             </fieldset>` : ''}
-          <div class="field">
-            <label for="tx-qty"><span data-slot="qty-label">${qtyLabel}</span> <span class="req" aria-hidden="true">*</span></label>
-            <div class="input-group">
-              <input id="tx-qty" name="qty" type="text" inputmode="decimal" required autocomplete="off" placeholder="0">
-              <select name="unit" aria-label="Đơn vị">${unitOptions(null)}</select>
+          <div data-slot="qty-row">
+            <div class="field">
+              <label for="tx-qty"><span data-slot="qty-label">${qtyLabel}</span> <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-group">
+                <input id="tx-qty" name="qty" type="text" inputmode="decimal" required autocomplete="off" placeholder="0">
+                <select name="unit" aria-label="Đơn vị">${UNITS.map(([v, l]) => html`<option value="${v}">${l}</option>`)}</select>
+              </div>
+              <div class="help" data-slot="conv">${CONV_HELP}</div>
+              <div class="field-error" data-err="qty"></div>
             </div>
-            <div class="help" data-slot="conv">${CONV_HELP}</div>
-            <div class="field-error" data-err="qty"></div>
-            ${type === 'refill' ? html`<div class="pack-line" data-slot="pack-line"></div>` : ''}
-          </div>`}
+            ${type === 'refill' ? html`
+            <div class="field" data-slot="pack-field" hidden>
+              <label for="tx-pack-n" data-slot="pack-label"></label>
+              <div class="stepper">
+                <button type="button" class="btn" data-step="-1">${icon('minus')}</button>
+                <input id="tx-pack-n" name="packN" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="tx-pack-note tx-pack-err">
+                <button type="button" class="btn" data-step="1">${icon('plus')}</button>
+              </div>
+              <div class="help" id="tx-pack-note" data-slot="pack-note"></div>
+              <div class="field-error" id="tx-pack-err" data-err="packN"></div>
+            </div>` : ''}
+          </div>
+          ${type === 'refill' ? html`<div class="pack-line" data-slot="pack-line"></div>` : ''}`}
       <div data-slot="preview" aria-live="polite"></div>
       ${type === 'measure' ? alertFields(null, 'tx') : ''}`;
 
@@ -388,32 +401,91 @@
       if (r) r.checked = true;
     }
 
-    /**
-     * Phiếu Nạp: đơn vị theo quy cách nạp của bồn đang chọn. Bồn đã khai báo → chọn sẵn phuy / tote; bồn chưa khai báo → kg, tấn,
-     * L. Vừa khai báo / sửa quy cách của bồn đang chọn (hộp thoại Quy cách nạp) thì chuyển sang đơn vị của quy cách đó.
+    /*
+     * Phiếu Nạp của bồn đã khai báo quy cách nạp: ô "Số phuy" (tote) đứng cạnh ô số lượng, hai ô đi cùng nhau.
+     *   - Chọn số phuy → ô số lượng tự điền số phuy × kg mỗi phuy, theo đơn vị đang chọn.
+     *   - Gõ số lượng → số phuy tự hiện khi đúng số nguyên lần (800 kg → 4); cân thực tế lệch chút ít (780 kg) thì giữ số phuy đã
+     *     chọn; chưa rõ thì để trống, chọn số phuy sau vẫn giữ số cân đã gõ (C.packCount, C.packNear).
      */
-    let unitsTank, unitsKey;
-    function syncUnits(t) {
+    let spec = null;      // quy cách nạp của bồn đang chọn; null: chưa khai báo, chưa chọn bồn, phiếu loại khác
+    let specDens = 1;     // tỉ trọng của bồn đang chọn
+    let specKey;          // bồn + quy cách + tỉ trọng đang hiện
+    let picked = 0;       // số phuy / tote người dùng đã chọn (0: chưa chọn)
+    let typed = null;     // số lượng người dùng tự gõ gần nhất { text, q }, theo đơn vị đang chọn
+    let filled = null;    // ô số lượng đang là số tự điền { n, kg } — dùng đúng số kg này, không lệch vì làm tròn khi viết ra tấn, lít
+
+    const qtyKg = (dens) => (filled ? filled.kg : unitToKg(readNum(E('qty')), E('unit').value, dens));
+    /** Số trong ô Số phuy: 0 khi để trống, NaN khi gõ sai. */
+    const readCount = () => {
+      const text = E('packN').value.trim();
+      const n = text ? C.parseNumber(text) : 0;
+      return n >= 0 ? n : NaN;
+    };
+    const showCount = (n) => { E('packN').value = n > 0 ? fnum(n) : ''; };
+    /** Ô số lượng = n phuy × kg mỗi phuy. */
+    function fillQty(n) {
+      const kg = round(n * spec.kg, 3);
+      const unit = E('unit').value;
+      E('qty').value = fnum(unit === 'kg' ? kg : unit === 't' ? round(kg / 1000, 6) : round(kg / specDens, 3));
+      filled = { n, kg };
+    }
+    /** Ô Số phuy theo số lượng đang có. */
+    const countFromQty = () => showCount(C.packCount(spec, qtyKg(specDens), picked));
+
+    /** Đổi bồn, đổi quy cách của bồn đang chọn, bồn vừa có tỉ trọng mới → vẽ lại ô Số phuy và dòng quy cách, tính lại số đang tự điền. */
+    function syncPack(t) {
       if (type !== 'refill') return;
       const p = C.packOf(t);
-      const key = JSON.stringify(p);
-      const id = t ? t.id : '';
-      if (id === unitsTank && key === unitsKey) return;
-      const sel = E('unit');
-      const was = sel.value;
-      sel.innerHTML = unitOptions(p);
-      sel.value = p ? p.type : BASE_UNITS.some(([v]) => v === was) ? was : 'kg';
-      unitsTank = id;
-      unitsKey = key;
+      const dens = t ? store.densityOf(t) : 1;
+      const key = JSON.stringify([t ? t.id : '', p, dens]);
+      if (key === specKey) return;
+      const same = !!(p && spec && p.type === spec.type);
+      spec = p;
+      specDens = dens;
+      specKey = key;
+      slot('qty-row').classList.toggle('form-grid', !!p);
+      slot('pack-field').hidden = !p;
+      if (p) {
+        slot('pack-label').textContent = `Số ${p.type}`;
+        form.querySelector('[data-step="-1"]').setAttribute('aria-label', `Bớt 1 ${p.type}`);
+        form.querySelector('[data-step="1"]').setAttribute('aria-label', `Thêm 1 ${p.type}`);
+      }
       slot('pack-line').innerHTML = !t ? ''
         : p ? html`${icon('package')}<span>Quy cách nạp: <strong>${KN.ui.packText(p)}</strong></span><button type="button" class="link-btn" data-act="pack" aria-label="Sửa quy cách nạp ${t.code}">Sửa</button>`
-          : html`${icon('package')}<button type="button" class="link-btn" data-act="pack">Khai báo quy cách nạp</button><span class="muted">— nạp theo phuy, tote</span>`;
+          : html`${icon('package')}<button type="button" class="link-btn" data-act="pack">Khai báo quy cách nạp</button><span class="muted">— để chọn số phuy, tote khi nhập kg</span>`;
+      if (filled && same) { fillQty(filled.n); return; } // vẫn chừng đó phuy, số kg theo quy cách của bồn này
+      if (filled) { typed = { text: E('qty').value, q: readNum(E('qty')) }; filled = null; }
+      if (!same) picked = 0;
+      countFromQty();
     }
-    /** Chữ hướng dẫn dưới ô số lượng (chưa nhập số): bồn có quy cách nạp thì nhắc nhập theo số phuy / tote. */
-    const convHelp = (t) => {
-      const p = type === 'refill' ? C.packOf(t) : null;
-      return p ? `Nhập số ${p.type} theo quy cách nạp — hoặc chọn kg, tấn, lít (lít quy đổi theo tỉ trọng của bồn).` : CONV_HELP;
-    };
+
+    /** Người dùng chọn n phuy / tote (0 hoặc số sai: bỏ chọn) → ô số lượng đi theo. */
+    function pickCount(n) {
+      picked = n > 0 ? n : 0;
+      const kg = typed ? unitToKg(typed.q, E('unit').value, specDens) : NaN;
+      if (!picked) {
+        if (filled) { E('qty').value = ''; filled = null; }
+      } else if (C.packNear(spec, kg, picked) && !C.packWhole(spec, kg)) { // đã gõ số cân thực tế của chừng đó phuy → giữ
+        E('qty').value = typed.text;
+        filled = null;
+      } else fillQty(picked);
+    }
+    /** Nút − / +: tới số nguyên kế tiếp; ô đang trống mà đã gõ kg thì bắt đầu từ số phuy gần nhất (780 kg → 4). */
+    function stepCount(d) {
+      const now = readCount() || 0;
+      const n = now ? (d > 0 ? Math.floor(now) + 1 : Math.ceil(now) - 1) : d > 0 ? Math.round(qtyKg(specDens) / spec.kg) || 1 : 0;
+      if (!n && filled) typed = null; // bấm − về 0: làm lại từ đầu, quên số cân đã gõ trước đó
+      pickCount(n);
+      showCount(n);
+    }
+    /** Dòng dưới ô Số phuy: phép tính (kèm số kg của phiếu khi cân thực tế khác), hoặc số kg đang nhập khoảng bao nhiêu phuy. */
+    function packNote(n, kg) {
+      const total = n > 0 ? round(n * spec.kg, 3) : 0;
+      slot('pack-note').textContent = n > 0
+        ? `${fmt.n(n, 3)} ${spec.type} × ${fmt.kg(spec.kg)} = ${fmt.kg(total)}${kg > 0 && Math.abs(kg - total) > spec.kg * 1e-4 ? ` — phiếu ghi ${fmt.kg(kg)}` : ''}`
+        : kg > 0 ? `≈ ${fmt.n(kg / spec.kg, 2)} ${spec.type}` : `Chọn số ${spec.type} thì số kg tự điền.`;
+      form.querySelector('[data-step="-1"]').setAttribute('aria-disabled', String(!(n > 0)));
+    }
 
     /** Bồn trụ đứng đo theo bảng (công thức Excel của xưởng); hình dạng khác nhập theo các cách cũ. */
     const useSheet = (t) => !t || t.shape === 'vcyl';
@@ -510,10 +582,10 @@
     }
 
     function compute(final) {
-      ['tankId', 'ts', 'qty', 'dir', 'value', 'xlV', 'xlD', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
+      ['tankId', 'ts', 'qty', 'packN', 'dir', 'value', 'xlV', 'xlD', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
       takeSign();
       const t = store.tank(E('tankId').value);
-      syncUnits(t);
+      syncPack(t);
       if (type === 'measure') {
         showSheet(t);
         // Ngưỡng cảnh báo theo bồn đang chọn (chưa chọn bồn thì ẩn)
@@ -596,28 +668,27 @@
         const sign = type === 'adjust' ? dirSign() : 1;
         if (type === 'adjust') slot('qty-label').textContent = sign > 0 ? 'Lượng tăng thêm' : sign < 0 ? 'Lượng giảm bớt' : qtyLabel;
         if (type === 'adjust' && !sign && final) setErr('dir', 'Chọn Tăng tồn hay Giảm tồn.');
+        const kg = qtyKg(dens);
+        const count = spec ? readCount() : 0; // số phuy / tote của phiếu Nạp
+        if (spec) packNote(count, kg);
+        if (Number.isNaN(count)) setErr('packN', `Nhập số ${spec.type} lớn hơn 0, hoặc để trống.`);
         if (!Number.isFinite(q) || q <= 0) {
-          slot('conv').textContent = convHelp(t);
+          slot('conv').textContent = CONV_HELP;
           if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', `Nhập ${qtyLabel.toLowerCase()} lớn hơn 0.`);
           slot('preview').innerHTML = '';
           return null;
         }
-        // Theo quy cách nạp: số phuy / tote × kg mỗi cái (làm tròn tới gam)
-        const spec = type === 'refill' ? C.packOf(t) : null;
-        const pack = spec && unit === spec.type ? spec : null;
-        // tấn → kg làm tròn tới gam (0,05 tấn = đúng 50 kg)
-        const kg = pack ? Math.round(q * pack.kg * 1e3) / 1e3 : unit === 'kg' ? q : unit === 't' ? Math.round(q * 1e6) / 1e3 : q * dens;
-        const L = unit === 'L' ? q : kg / dens;
+        if (Number.isNaN(count)) { slot('preview').innerHTML = ''; return null; }
+        const L = unit === 'L' && !filled ? q : kg / dens;
         const klr = `(KLR ${fmt.n(dens, 3)} kg/L)`;
-        slot('conv').textContent = pack ? `= ${fmt.n(q, 3)} ${pack.type} × ${fmt.kg(pack.kg)} = ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}`
-          : unit === 'kg' ? `= ${fmt.L(L)} ${klr}` : unit === 't' ? `= ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}` : `= ${fmt.kg(kg)} ${klr}`;
+        slot('conv').textContent = unit === 'kg' ? `= ${fmt.L(L)} ${klr}` : unit === 't' ? `= ${fmt.kg(kg)} = ${fmt.L(L)} ${klr}` : `= ${fmt.kg(kg)} ${klr}`;
         if (!sign) {
           slot('preview').innerHTML = html`<div class="callout tone-info" data-need-dir>${icon('info')}<div>Chọn <strong>Tăng tồn</strong> hoặc <strong>Giảm tồn</strong> ở trên để xem tồn sau điều chỉnh.</div></div>`;
           return null;
         }
         Object.assign(tx, { qtyKg: sign * kg, qtyL: sign * L, unit });
-        // Phiếu ghi luôn số đã nhập và quy cách lúc nạp (đổi quy cách sau này phiếu cũ vẫn đọc đúng)
-        if (pack) tx.input = { mode: 'pack', n: q, type: pack.type, kg: pack.kg };
+        // Số phuy đã chọn và quy cách lúc nạp ghi kèm phiếu (đổi quy cách sau này phiếu cũ vẫn đọc đúng); qtyKg là số kg đã nhập
+        if (count) tx.input = { mode: 'pack', n: count, type: spec.type, kg: spec.kg };
       }
       const chk = store.checkTx(tx, newTank ? { tank: newTank } : undefined);
       const r = chk.row;
@@ -721,6 +792,28 @@
         form = f;
         compute(false);
         const update = KN.ui.debounce(() => compute(false), 120);
+        if (type === 'refill') {
+          // Số lượng ↔ số phuy: hai ô đổi theo nhau ngay khi gõ (đứng trước lần tính chậm lại của compute bên dưới)
+          form.addEventListener('input', (e) => {
+            syncPack(store.tank(E('tankId').value));
+            if (e.target === E('qty')) {
+              const text = e.target.value;
+              typed = text.trim() ? { text, q: readNum(e.target) } : null;
+              filled = null;
+              countFromQty();
+            } else if (e.target === E('unit')) {
+              // Số tự điền thì viết lại theo đơn vị mới, vẫn chừng đó phuy; số tự gõ thì hiểu theo đơn vị mới
+              if (filled) { typed = null; fillQty(filled.n); } else countFromQty();
+            } else if (e.target === E('packN')) pickCount(readCount());
+          });
+          const step = (d) => { syncPack(store.tank(E('tankId').value)); if (spec) { stepCount(d); compute(false); } };
+          form.addEventListener('click', (e) => { const b = e.target.closest('[data-step]'); if (b) step(+b.dataset.step); });
+          E('packN').addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            step(e.key === 'ArrowUp' ? 1 : -1);
+          });
+        }
         form.addEventListener('input', update);
         form.addEventListener('change', (e) => {
           if (e.target.name === 'mode') {
@@ -731,14 +824,15 @@
           onAlertChange(e);
           update();
         });
-        // Phiếu Nạp: "Khai báo quy cách nạp" / "Sửa" → hộp thoại Quy cách nạp; lưu xong đơn vị của phiếu theo quy cách mới
+        // Phiếu Nạp: "Khai báo quy cách nạp" / "Sửa" → hộp thoại Quy cách nạp; lưu xong thì chọn số phuy được ngay
         form.addEventListener('click', async (e) => {
           if (!e.target.closest('[data-act="pack"]')) return;
           const t = store.tank(E('tankId').value);
           if (!t || !(await openPack(t.id)) || !dlg.open) return;
           compute(false);
-          E('qty').focus();
-          E('qty').select(); // đơn vị vừa đổi theo quy cách: gõ số mới là thay số đang có
+          const el = spec ? E('packN') : E('qty');
+          el.focus();
+          el.select();
         });
         // Đã chọn sẵn bồn → con trỏ vào ô cần nhập (hộp thoại đặt con trỏ vào phần tử [autofocus] sau onMount)
         if (preset) {

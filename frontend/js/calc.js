@@ -475,9 +475,9 @@
    *  Khai báo theo mã bồn (dùng chung cho mọi bồn của mã), lưu ở cột extra: pack = { type, kg }
    *    type  'phuy' | 'tote' — hàng về bằng phuy hay tote
    *    kg    khối lượng mỗi phuy / tote (kg)
-   *  Phiếu Nạp của bồn đã khai báo nhập được theo số phuy / tote: khối lượng = số lượng × kg. Phiếu ghi unit = 'phuy' | 'tote' và
-   *  input = { mode: 'pack', n (số đã nhập), type, kg } — chép quy cách lúc nạp nên đổi quy cách sau này không đổi phiếu cũ;
-   *  qtyKg vẫn là số kg như mọi phiếu.
+   *  Phiếu Nạp của bồn đã khai báo có ô "Số phuy" (tote) cạnh ô số lượng: chọn số phuy thì số kg tự điền = số phuy × kg, gõ kg thì
+   *  số phuy tự hiện (packCount). Phiếu ghi như mọi phiếu (qtyKg là số kg thật, unit = 'kg' | 't' | 'L') và thêm số phuy đã chọn ở
+   *  input = { mode: 'pack', n, type, kg } — chép quy cách lúc nạp nên đổi quy cách sau này không đổi phiếu cũ.
    * ------------------------------------------------------------------ */
   const PACK_TYPES = {
     phuy: { label: 'Phuy', kg: 200 },
@@ -493,17 +493,30 @@
   }
   /** Quy cách nạp của bồn t (bồn của mã gồm nhiều bồn: quy cách của mã) → { type, kg } hoặc null. */
   const packOf = (t) => packNorm(t && t.pack);
+  /** kg đúng bằng một số nguyên phuy / tote của quy cách p → số đó; không → 0. (phuy 200 kg: 800 kg → 4; 780 kg → 0) */
+  function packWhole(p, kg) {
+    const n = p ? Math.round(kg / p.kg) : 0;
+    return n > 0 && Math.abs(kg - n * p.kg) <= p.kg * 1e-4 ? n : 0;
+  }
+  /** kg có thể là cân thực tế của n phuy / tote: lệch không quá nửa cái, nhiều cái thì không quá 5% tổng. (780 kg ↔ 4 phuy 200 kg) */
+  const packNear = (p, kg, n) => !!p && n > 0 && Math.abs(kg - n * p.kg) <= Math.max(p.kg / 2, n * p.kg * 0.05);
   /**
-   * Phiếu nạp nhập theo quy cách → { type, kg, items (số phuy / tote), totalKg }; phiếu khác → null. Phiếu ghi theo pallet trước
-   * khi bỏ pallet (unit = 'pallet', n = số pallet, input.per = số phuy / tote một pallet) đọc ra số phuy / tote.
+   * Số phuy / tote hiện cạnh số kg đang nhập ở phiếu Nạp: đúng số nguyên lần thì là số đó; cân thực tế lệch chút ít thì giữ số
+   * người dùng đã chọn (picked); còn lại 0 = chưa rõ, để trống cho người dùng chọn.
+   */
+  const packCount = (p, kg, picked) => packWhole(p, kg) || (packNear(p, kg, picked) ? picked : 0);
+  /**
+   * Số phuy / tote đã ghi ở phiếu nạp → { type, kg, items, totalKg (số phuy × kg), even: số kg của phiếu đúng bằng totalKg };
+   * phiếu không ghi → null. Phiếu cũ: unit = 'phuy' | 'tote' (n là số đã nhập) đọc như phiếu mới; unit = 'pallet' (n là số pallet,
+   * input.per số phuy / tote một pallet) đổi ra số phuy / tote.
    */
   function txPack(x) {
     const i = x && x.input;
-    if (!i || i.mode !== 'pack') return null;
-    const p = packNorm(i);
-    const per = x.unit === 'pallet' ? num(i.per, NaN) : p && x.unit === p.type ? 1 : NaN;
-    const items = num(i.n, NaN) * per;
-    return p && items > 0 ? { ...p, items: kg3(items), totalKg: kg3(items * p.kg) } : null;
+    const p = i && i.mode === 'pack' ? packNorm(i) : null;
+    const items = num(i && i.n, NaN) * (x && x.unit === 'pallet' ? num(i && i.per, NaN) : 1);
+    if (!p || !(items > 0)) return null;
+    const totalKg = kg3(items * p.kg);
+    return { ...p, items: kg3(items), totalKg, even: Math.abs(num(x.qtyKg, NaN) - totalKg) <= p.kg * 1e-4 };
   }
   /** Khối lượng kg vừa bao nhiêu phuy / tote nguyên của bồn t → { type, kg, items } hoặc null. */
   function packFit(t, kg) {
@@ -1100,7 +1113,7 @@
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, modelInfo, sizeModel, modelForVolume, pictureRatio, tankModels, tankModelText,
     TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
-    PACK_TYPES, packNorm, packOf, txPack, packFit,
+    PACK_TYPES, packNorm, packOf, packWhole, packNear, packCount, txPack, packFit,
     sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,
     SHEET_PI, sheetMass, fitVcyl,
