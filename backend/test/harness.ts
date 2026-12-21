@@ -102,6 +102,17 @@ export async function sql<T = Record<string, unknown>>(url: string, text: string
   }
 }
 
+/** Các thư mục tạm file kiểm thử này đã tạo: tự xóa khi chạy xong file (globalSetup cũng nạp file này, ở đó không có afterAll) */
+const tempDirs: string[] = [];
+if (typeof afterAll === 'function') afterAll(() => tempDirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+/** Thư mục tạm để chép file migration vào cho một bài kiểm thử */
+export function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+  tempDirs.push(dir);
+  return dir;
+}
+
 export interface Started {
   app: INestApplication;
   base: string;

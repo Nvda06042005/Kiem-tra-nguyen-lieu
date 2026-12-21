@@ -1,15 +1,14 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { applyMigrations, loadMigrations, migrationStatus, MigrationError, validateSql } from '../src/database/migrator';
-import { createDatabase, describeDb, sql } from './harness';
+import { createDatabase, describeDb, sql, tempDir } from './harness';
 
 const DIR = resolve(__dirname, '..', '..', 'database', 'migrations');
 const C = require('../../frontend/js/calc.js'); // công thức bồn của trang web
 const DEFAULT_GEO = { D: 1200, H: 1500, L: 2000, W: 1000, bottom: 'flat', coneH: 300, coneD: 0, dishZ: 0, heads: 'flat', headZ: 0, table: [] };
 /** Thư mục chỉ có các migration tới số version */
 function upTo(version: number): string {
-  const dir = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+  const dir = tempDir();
   for (const m of loadMigrations(DIR).filter((x) => x.version <= version)) writeFileSync(join(dir, m.name), m.sql);
   return dir;
 }
@@ -19,7 +18,7 @@ describe('kiểm tra file migration (không cần cơ sở dữ liệu)', () => 
     const list = loadMigrations(DIR);
     expect(list.map((m) => m.version)).toEqual(list.map((_, i) => i + 1));
     expect(list[0].name).toBe('001_core_tables.sql');
-    const copy = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+    const copy = tempDir();
     for (const m of list) writeFileSync(join(copy, m.name), '﻿' + readFileSync(join(DIR, m.name), 'utf8').replace(/\n/g, '\r\n'));
     expect(loadMigrations(copy).map((m) => m.checksum)).toEqual(list.map((m) => m.checksum));
   });
@@ -594,7 +593,7 @@ describeDb('migration trên PostgreSQL', () => {
   });
 
   it('không cho sửa migration đã chạy hoặc chèn migration vào giữa', async () => {
-    const copy = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+    const copy = tempDir();
     const list = loadMigrations(DIR);
     for (const m of list) writeFileSync(join(copy, m.name), m.sql);
     writeFileSync(join(copy, list[1].name), list[1].sql + '\n-- sửa sau khi chạy\n');
@@ -603,7 +602,7 @@ describeDb('migration trên PostgreSQL', () => {
     expect(await applyMigrations(url, copy)).toEqual([]);
 
     // đánh số giãn cách (010, 020, …) trên CSDL mới rồi thêm 025: số nhỏ hơn bản đã chạy → từ chối
-    const spaced = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+    const spaced = tempDir();
     for (const m of list) writeFileSync(join(spaced, m.name.replace(/^\d+/, String(m.version * 10).padStart(3, '0'))), m.sql);
     const other = await createDatabase('kovanano_migrations_gap');
     expect(await applyMigrations(other, spaced)).toHaveLength(list.length);

@@ -2,12 +2,11 @@
  * View kovanano_tank_stock (xem tồn kho ngay trong Supabase) phải cho đúng số như trang web: chạy mã tính của giao diện
  * (calc.js, dbmap.js, store.js) trên API thật rồi so từng bồn của view với store.metrics.
  */
-import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { createContext, runInContext } from 'vm';
 import { applyMigrations, loadMigrations } from '../src/database/migrator';
-import { adminToken, call, createDatabase, describeDb, rows, sql, startApp, Started } from './harness';
+import { adminToken, call, createDatabase, describeDb, rows, sql, startApp, Started, tempDir } from './harness';
 
 const DIR = resolve(__dirname, '..', '..', 'database', 'migrations');
 const JS = resolve(__dirname, '..', '..', 'frontend', 'js');
@@ -82,7 +81,7 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
   it('cập nhật cơ sở dữ liệu đang dùng: phiếu cũ của mã 2 bồn về đúng bồn, không đổi dòng dữ liệu nào', async () => {
     url = await createDatabase('kovanano_stock_view');
     const upTo = (version: number) => {
-      const dir = mkdtempSync(join(tmpdir(), 'kovanano_mig_'));
+      const dir = tempDir();
       for (const m of loadMigrations(DIR).filter((x) => x.version <= version)) writeFileSync(join(dir, m.name), m.sql);
       return dir;
     };
