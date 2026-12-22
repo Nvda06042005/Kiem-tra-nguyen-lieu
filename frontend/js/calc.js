@@ -799,8 +799,9 @@
       inCone,
       cone,
       /**
-       * Số đo h lớn nhất nhập được (cm): chiều cao bồn. Số xưởng ghi đã bỏ bớt số lẻ (bồn 7m3 ghi 250, công thức ra 0 ở 254) nên nhận
-       * tới chỗ công thức ra 0 khi chỗ đó chỉ sâu hơn chiều cao bồn không quá 5%; chưa biết chiều cao bồn thì là chỗ công thức ra 0.
+       * Đáy bồn theo số đo h (cm): chiều cao bồn. Số xưởng ghi đã bỏ bớt số lẻ (bồn 7m3 ghi 250, công thức ra 0 ở 254) nên là chỗ
+       * công thức ra 0 khi chỗ đó chỉ sâu hơn chiều cao bồn không quá 5%; chưa biết chiều cao bồn thì là chỗ công thức ra 0. Phiếu Đo
+       * mức không chặn số đo lớn hơn (từ 22/12/2026): sâu tới / quá đáy bồn thì khối lượng là 0.
        */
       maxHcm: !deep || (zero > deep && deep >= zero * 0.95) ? zero : deep,
     };

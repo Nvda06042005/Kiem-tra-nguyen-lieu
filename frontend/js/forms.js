@@ -262,10 +262,10 @@
   /** Số nhập theo đơn vị → kg: tấn làm tròn tới gam (0,05 tấn = đúng 50 kg), lít theo tỉ trọng. */
   const unitToKg = (q, unit, dens) => (unit === 'kg' ? q : unit === 't' ? round(q * 1000, 3) : q * dens);
   /** Một dòng nhập của bảng đo bồn (giống bảng Excel của xưởng); green = ô xanh nhập số đo; dưới tên ô có chỗ cho một câu nhắc ngắn. */
-  const xlRow = (name, label, unit, green) => html`
+  const xlRow = (name, label, unit, green, required = true) => html`
     <tr class="${green ? 'xl-in' : ''}">
       <th scope="row"><label for="xl-${name}">${label}</label><div class="xl-note" id="xl-${name}-note" data-note="${name}"></div></th>
-      <td class="xl-num"><input id="xl-${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" aria-required="true" aria-describedby="xl-${name}-note xl-${name}-err">
+      <td class="xl-num"><input id="xl-${name}" name="${name}" type="text" inputmode="decimal" autocomplete="off" aria-required="${required ? 'true' : 'false'}" aria-describedby="xl-${name}-note xl-${name}-err">
         <div class="field-error" id="xl-${name}-err" data-err="${name}"></div></td>
       <td>${unit}</td>
     </tr>`;
@@ -317,14 +317,15 @@
                 ${xlRow('xlV', 'THỂ TÍCH BỒN (V)', 'm³')}
                 ${xlRow('xlD', 'ĐƯỜNG KÍNH BỒN', 'm')}
                 <tr><th scope="row">BÁN KÍNH BỒN</th><td class="xl-num"><output data-slot="xl-r">—</output></td><td>m</td></tr>
+                ${xlRow('xlTall', 'CHIỀU CAO BỒN', 'm', false, false)}
                 ${xlRow('xlH', 'CHIỀU CAO PHẦN ĐO ĐƯỢC', 'cm', true)}
                 ${xlRow('xlDen', 'TỈ TRỌNG CẦN TÍNH', 'g/cm³', true)}
                 <tr class="xl-out"><th scope="row">KHỐI LƯỢNG TRONG BỒN</th><td class="xl-num"><output data-slot="xl-m" aria-live="polite">—</output></td><td>tấn</td></tr>
               </tbody>
             </table>
             <div class="xl-formula" data-slot="xl-formula"></div>
-            <p class="help">Ô xanh: nhập số đo. Chiều cao phần đo được: đo từ miệng bồn xuống bề mặt trong bồn (phần trống), đơn vị cm.
-              Thể tích, đường kính là số đã lưu của bồn — chưa đúng thì sửa ngay trong bảng, chưa có đường kính thì nhập vào; chiều cao bồn sửa ở nút Sửa của bồn.</p>
+            <p class="help">Ô xanh: nhập số đo. Chiều cao phần đo được: đo từ trên xuống tới bề mặt trong bồn (phần trống), đơn vị cm — nhập đúng số đã đo, không giới hạn.
+              Thể tích, đường kính, chiều cao bồn là số đã lưu của bồn — chưa đúng thì sửa ngay trong bảng (lưu vào bồn cùng kết quả đo), chưa có thì nhập vào.</p>
             <label class="xl-save" data-slot="xl-save" hidden><input type="checkbox" name="xlSave" checked> <span data-slot="xl-save-text"></span></label>
           </div>
           <div data-slot="modes" hidden>
@@ -505,12 +506,16 @@
       return on;
     }
 
-    /** Điền sẵn V, đường kính đã lưu của bồn (chưa nhập đường kính lần nào thì để trống); tỉ trọng theo lần đo bảng gần nhất của bồn. */
+    /**
+     * Điền sẵn V, đường kính, chiều cao bồn đã lưu của bồn (chưa nhập đường kính lần nào thì để trống; chiều cao bồn: số đã lưu, chưa
+     * lưu thì theo loại bồn, chưa có thì để trống); tỉ trọng theo lần đo bảng gần nhất của bồn.
+     */
     function prefillSheet(t, geo) {
       sheetFor = t.id;
       const last = store.txOfTank(t.id).filter((x) => x.type === 'measure' && x.input && x.input.mode === 'sheet' && x.density > 0).pop();
       E('xlV').value = geo.valid ? fnum(round(geo.capacityL / 1000, 3)) : '';
       E('xlD').value = t.D > 0 && !t.noD ? fnum(round(t.D / 1000, 4)) : '';
+      E('xlTall').value = C.tankHeight(t) > 0 ? fnum(round(C.tankHeight(t) / 1000, 3)) : '';
       E('xlDen').value = fnum(last ? last.density : '');
     }
 
@@ -518,7 +523,7 @@
     function computeSheet(t, geo, final) {
       if (t.id !== sheetFor) prefillSheet(t, geo);
       const V = readNum(E('xlV'));
-      const H = C.tankHeight(t) / 1000; // chiều cao bồn (m); 0 = chưa biết
+      const tallIn = readNum(E('xlTall')); // chiều cao bồn (m) trong bảng: số đã lưu của bồn, sửa được; trống = chưa biết
       const Dm = readNum(E('xlD'));
       const hCm = readNum(E('xlH'));
       const d = readNum(E('xlDen'));
@@ -535,73 +540,97 @@
       };
       check('xlV', V, (v) => v > 0, 'Thể tích bồn phải lớn hơn 0.', 'Nhập thể tích bồn.');
       check('xlD', Dm, (v) => v > 0, 'Đường kính phải lớn hơn 0.', 'Nhập đường kính bồn.');
+      const tallTyped = E('xlTall').value.trim() !== '';
+      if (tallTyped) check('xlTall', tallIn, (v) => v > 0 && v <= 50, 'Nhập chiều cao bồn theo mét, lớn hơn 0 (VD 1,85).', '');
+      const H = tallTyped && tallIn > 0 && tallIn <= 50 ? tallIn : 0; // chiều cao bồn (m); 0 = chưa biết
       check('xlH', hCm, (v) => v >= 0, 'Chiều cao không được âm.', 'Nhập chiều cao phần đo được.');
       check('xlDen', d, (v) => v > 0 && v < 25, 'Tỉ trọng phải lớn hơn 0 (g/cm³).', 'Nhập tỉ trọng.');
       slot('xl-r').textContent = Dm > 0 ? fmt.n(Dm / 2, 4) : '—';
       setNote(form, 'xlD', t.noD && !E('xlD').value.trim() ? NO_DATA : '');
-      setNote(form, 'xlH', H ? `bồn cao ${fmt.n(H * 100, 1)} cm` : '');
+      setNote(form, 'xlTall', tallTyped ? '' : NO_DATA);
       const s = ok ? C.sheetMass(V, Dm, hCm, d, H) : null;
-      if (s && hCm > s.maxHcm + 1e-6) {
-        setErr('xlH', H ? `Bồn chỉ cao ${fmt.n(H * 100, 1)} cm.` : `Lớn hơn chiều cao bồn tính từ thể tích và đường kính (${fmt.n(s.maxHcm, 1)} cm).`);
-        ok = false;
-      } else if (s && s.tons < -1e-9) { // ba số không khớp nhau: đáy côn phải cao hơn cả bồn (bồn có đáy côn thì không ra số âm)
+      // Số đo không bị chặn: xưởng đo từ trên xuống tới mặt chất lỏng, có lúc sâu hơn chiều cao bồn. Tới hoặc quá đáy bồn (chiều cao
+      // bồn — số ghi đã bỏ số lẻ thì tới chỗ công thức ra 0, sheetMass.maxHcm; chưa biết chiều cao thì chỗ công thức Excel ra 0) →
+      // khối lượng 0, không ra số âm.
+      const bottomCm = s ? s.maxHcm : 0;
+      const past = !!s && hCm > bottomCm + 1e-6; // sâu hơn đáy bồn
+      const none = !!s && (s.empty || past);
+      if (s && !none && s.tons < -1e-9) { // ba số không khớp nhau: đáy côn phải cao hơn cả bồn (bồn có đáy côn thì không ra số âm)
         setErr('xlD', 'Thể tích, đường kính và chiều cao bồn không khớp nhau nên công thức ra số âm — kiểm tra lại ba số này.');
         ok = false;
       }
-      slot('xl-m').textContent = ok ? fmt.fixed(Math.max(0, s.tons), 2) : '—';
+      const tons = ok ? (none ? 0 : Math.max(0, s.tons)) : 0;
+      const paintM3 = ok ? (none ? 0 : Math.max(0, s.paintM3)) : 0;
+      slot('xl-m').textContent = ok ? fmt.fixed(tons, 2) : '—';
       const n4 = (v) => fmt.n(v, 4);
       const n2 = (v) => fmt.n(v, 2);
       const cone = ok && s.cone;
       slot('xl-formula').innerHTML = html`
-        ${ok && s.inCone
+        ${ok && s.inCone && !none
           ? html`<div><span class="muted">Đo vào đáy côn:</span> Khối lượng = Thể tích đáy côn × ((Chiều cao bồn − h) ÷ Chiều cao đáy côn)³ × Tỉ trọng</div>`
           : html`<div><span class="muted">Công thức:</span> Khối lượng = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</div>`}
         ${ok
-          ? html`${s.empty ? html`<div class="xl-calc">Đo tới đáy bồn (${fmt.n(H * 100, 1)} cm): bồn hết, khối lượng <strong>0 tấn</strong>.</div>`
+          ? html`${past && H > 0 ? html`<div class="xl-calc">Số đo ${n2(hCm)} cm sâu hơn chiều cao bồn (${n2(H * 100)} cm) nên tính tới đáy bồn: khối lượng <strong>0 tấn</strong>.
+              Bồn cao hơn ${n2(H * 100)} cm thì sửa ô Chiều cao bồn ở trên.</div>`
+            : past ? html`<div class="xl-calc">Số đo ${n2(hCm)} cm sâu hơn ${n2(bottomCm)} cm — chỗ công thức ra 0 với thể tích và đường kính này — nên khối lượng
+              <strong>0 tấn</strong>. Nhập chiều cao bồn ở trên để tính phần đáy bồn.</div>`
+            : s.empty ? html`<div class="xl-calc">Đo tới đáy bồn (${fmt.n(H * 100, 1)} cm): bồn hết, khối lượng <strong>0 tấn</strong>.</div>`
             : s.inCone ? html`<div class="xl-calc">= ${n4(cone.m3)} × ((${n2(H * 100)} − ${n4(hCm)}) ÷ ${n2(cone.cm)})³ × ${n4(d)}
               = <strong>${fmt.fixed(s.tons, 2)} tấn</strong> = ${fmt.kg(s.kg, 1)}</div>`
             : html`<div class="xl-calc">= ${n4(V)} × ${n4(d)} − (3,14 × ${n4(s.r)} × ${n4(s.r)} × (${n4(hCm)} ÷ 100) × ${n4(d)})
               = <strong>${fmt.fixed(Math.max(0, s.tons), 2)} tấn</strong> = ${fmt.kg(Math.max(0, s.kg), 1)}</div>`}
-            <div class="muted">Thể tích còn trong bồn: ${fmt.n(Math.max(0, s.paintM3), 3)} m³ (${fmt.pct((Math.max(0, s.paintM3) / V) * 100)} thể tích bồn)</div>
-            ${cone && s.inCone ? html`<div class="muted">Đáy côn cao ${n2(cone.cm)} cm, chứa ${n4(cone.m3)} m³: thân trụ đường kính ${fmt.n(Dm, 4)} m chứa ${fmt.n(V, 3)} m³
+            <div class="muted">Thể tích còn trong bồn: ${fmt.n(paintM3, 3)} m³ (${fmt.pct((paintM3 / V) * 100)} thể tích bồn)</div>
+            ${cone && s.inCone && !none ? html`<div class="muted">Đáy côn cao ${n2(cone.cm)} cm, chứa ${n4(cone.m3)} m³: thân trụ đường kính ${fmt.n(Dm, 4)} m chứa ${fmt.n(V, 3)} m³
               chỉ cao ${n2(cone.cylCm)} cm mà bồn cao ${n2(H * 100)} cm, nên dưới ${n2(cone.topCm)} cm là đáy côn (quá ${n2(cone.cylCm)} cm công thức Excel ra số âm).</div>` : ''}`
           : ''}`;
 
-      // Thể tích / đường kính khác cấu hình bồn → hỏi lưu vào cấu hình (mặc định có), ghi cùng kết quả đo
+      // Thể tích / đường kính / chiều cao bồn khác cấu hình bồn → hỏi lưu vào cấu hình (mặc định có), ghi cùng kết quả đo
       const capM3 = geo.valid ? geo.capacityL / 1000 : 0;
-      const changed = ok && (Math.abs(V - capM3) > 0.0005 || !!t.noD || Math.abs(Dm * 1000 - (+t.D || 0)) > 0.05);
+      const H0 = C.tankHeight(t); // chiều cao bồn đang lưu (mm; chưa lưu thì theo loại bồn)
+      const sizeChanged = ok && (Math.abs(V - capM3) > 0.0005 || !!t.noD || Math.abs(Dm * 1000 - (+t.D || 0)) > 0.05);
+      const tallChanged = ok && H > 0 && Math.abs(H * 1000 - H0) > 0.5;
+      const changed = sizeChanged || tallChanged;
+      const what = [sizeChanged ? 'thể tích' : '', sizeChanged ? 'đường kính' : '', tallChanged ? 'chiều cao' : ''].filter(Boolean);
       slot('xl-save').hidden = !changed;
       if (changed) {
-        slot('xl-save-text').innerHTML = html`Lưu thể tích ${fmt.n(V, 3)} m³ và đường kính ${fmt.n(Dm, 4)} m vào cấu hình bồn <strong>${C.tankRef(t)}</strong>
-          <span class="muted">(đang lưu: ${fmt.n(capM3, 3)} m³ · ${t.noD ? 'chưa có đường kính' : `${fmt.n((+t.D || 0) / 1000, 4)} m`})</span>`;
+        const items = [sizeChanged ? `thể tích ${fmt.n(V, 3)} m³` : '', sizeChanged ? `đường kính ${fmt.n(Dm, 4)} m` : '', tallChanged ? `chiều cao bồn ${fmt.n(H, 3)} m` : ''].filter(Boolean);
+        const now = [sizeChanged ? `${fmt.n(capM3, 3)} m³` : '', sizeChanged ? (t.noD ? 'chưa có đường kính' : `${fmt.n((+t.D || 0) / 1000, 4)} m`) : '',
+          tallChanged ? (H0 ? `cao ${fmt.n(H0 / 1000, 3)} m` : 'chưa có chiều cao bồn') : ''].filter(Boolean);
+        const list = items.length > 1 ? `${items.slice(0, -1).join(', ')} và ${items[items.length - 1]}` : items[0];
+        slot('xl-save-text').innerHTML = html`Lưu ${list} vào cấu hình bồn <strong>${C.tankRef(t)}</strong>
+          <span class="muted">(đang lưu: ${now.join(' · ')})</span>`;
       }
       if (!ok) return null;
       let sized = null;
       if (changed && E('xlSave').checked) {
-        sized = C.resizeTank(t, round(Dm * 1000, 3), round(V * 1000, 3));
-        if (!sized) {
-          setErr('xlV', 'Thể tích quá nhỏ so với đường kính và kiểu đáy của bồn.');
-          return null;
+        if (sizeChanged) {
+          sized = C.resizeTank(t, round(Dm * 1000, 3), round(V * 1000, 3));
+          if (!sized) {
+            setErr('xlV', 'Thể tích quá nhỏ so với đường kính và kiểu đáy của bồn.');
+            return null;
+          }
         }
+        if (tallChanged) sized = { ...(sized || t), refHeightMm: round(H * 1000, 1) };
       }
       const g = sized ? C.geometry(sized) : geo;
-      const volumeL = Math.max(0, s.paintM3 * 1000);
+      const volumeL = paintM3 * 1000;
       return {
         tank: sized,
+        what: sized ? `${what.join(', ')} bồn` : '',
         geo: g,
         density: d,
         fields: {
           density: d,
-          measuredKg: Math.round(Math.max(0, s.kg) * 1000) / 1000,
+          measuredKg: Math.round(tons * 1e6) / 1000,
           volumeL: Math.round(volumeL * 1000) / 1000,
           heightMm: !C.heightKnown(sized || t) ? null : g.valid ? g.heightAt(volumeL) : 0,
-          input: { mode: 'sheet', V, D: Dm, hCm, density: d },
+          input: { mode: 'sheet', V, D: Dm, ...(H > 0 ? { H } : {}), hCm, density: d },
         },
       };
     }
 
     function compute(final) {
-      ['tankId', 'ts', 'qty', 'packN', 'dir', 'value', 'xlV', 'xlD', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
+      ['tankId', 'ts', 'qty', 'packN', 'dir', 'value', 'xlV', 'xlD', 'xlTall', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
       takeSign();
       const t = store.tank(E('tankId').value);
       syncPack(t);
@@ -638,11 +667,13 @@
       let geoP = geo;    // hình học để tính % trong phần xem trước (kích thước mới nếu lưu cùng kết quả đo)
       let densP = dens;  // tỉ trọng bồn sau khi lưu
       let newTank = null;
+      let newWhat = '';
       if (type === 'measure' && useSheet(t)) {
         const res = computeSheet(t, geo, final);
         if (!res) { slot('preview').innerHTML = ''; return null; }
         Object.assign(tx, res.fields);
         newTank = res.tank;
+        newWhat = res.what;
         geoP = res.geo;
         densP = res.density;
       } else if (type === 'measure') {
@@ -741,7 +772,7 @@
         }
         alert = al.value;
       }
-      return { tx, chk, tank: newTank, alert };
+      return { tx, chk, tank: newTank, tankWhat: newWhat, alert };
     }
 
     /**
@@ -892,7 +923,7 @@
         const t = store.tank(r.tx.tankId);
         const was = alertNorm(before && before.alert).on;
         const alertMsg = !alertChanged ? '' : r.alert.on ? (was ? 'đổi ngưỡng cảnh báo' : 'bật cảnh báo') : was ? 'tắt cảnh báo' : '';
-        const extras = [r.tank ? 'cập nhật thể tích, đường kính bồn' : '', alertMsg].filter(Boolean).join(', ');
+        const extras = [r.tank ? `cập nhật ${r.tankWhat || 'kích thước bồn'}` : '', alertMsg].filter(Boolean).join(', ');
         const name = C.tankRef(t);
         const byPack = KN.ui.txPackText(r.tx);
         const msg = {

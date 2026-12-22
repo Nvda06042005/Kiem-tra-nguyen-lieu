@@ -10,7 +10,8 @@
 - **Đường kính bồn** do xưởng tự nhập (quyết định 21/12/2026): chưa nhập thì để trống, ghi “chưa có dữ liệu” (`extra.noD`); không tự tính,
   tự điền hay gợi ý số. Riêng bồn 2,1 m³ (loại 2m3) xưởng đã cho đường kính 1,274 m, cao 1,85 m (22/12/2026, migration 021): mọi bồn loại
   này dùng số đó (`TANK_MODELS['2m3'].d`, chọn hình 2m3 thì điền sẵn). Bồn sâu hơn thân trụ cùng thể tích thì phần dưới là đáy côn
-  (`coneDepth` trong `calc.js`), đo vào đó không ra số âm.
+  (`coneDepth` trong `calc.js`), đo vào đó không ra số âm. Bảng Đo mức (22/12/2026, migration 025): chiều cao bồn có ô riêng, sửa được ngay
+  trong bảng (lưu vào bồn); ô số đo h **không giới hạn** — tới hoặc sâu hơn đáy bồn thì 0 kg; đừng thêm lại giới hạn.
 - **Quyền** kiểm tra ở máy chủ (`@Roles` trong controller); ẩn nút trên giao diện chỉ để dễ dùng.
 - Đổi địa chỉ API: sửa cùng lúc `PRODUCTION_API` trong `frontend/js/config.js` và `connect-src` trong `vercel.json`.
 - **Bí mật** (`DATABASE_URL`, mật khẩu cơ sở dữ liệu, `AUTH_SECRET_KEY`, `ADMIN_PASSWORD`, khóa `service_role`) không bao giờ

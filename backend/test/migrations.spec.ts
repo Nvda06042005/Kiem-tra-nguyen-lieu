@@ -805,6 +805,34 @@ describeDb('migration trên PostgreSQL', () => {
     expect((await view(c)).map((v) => [v.tank_id, v.size])).toEqual([['tq1~1', '6m3'], ['tq1~2', '20m3']]);
   });
 
+  it('025: bảng Đo mức có ô Chiều cao bồn, số đo không giới hạn — chỉ sửa chú thích hai cột, bồn và phiếu giữ nguyên', async () => {
+    const db = await createDatabase('kovanano_migrations_025');
+    await applyMigrations(db, upTo(24));
+    // Phiếu cũ (không có H) và phiếu mới: ghi chiều cao bồn H, đo 190 cm — sâu hơn bồn 1,85 m nên 0 kg
+    await sql(db, `insert into kovanano_tx (id, tank_id, type, ts, measured_kg, density, volume_l, height_mm, input, extra) values
+        ('x1', 't101', 'measure', '2026-12-22 08:00+07', 825.885, 1, 825.885, 850, '{"mode": "sheet", "V": 2.1, "D": 1.274, "hCm": 100, "density": 1}', '{}'),
+        ('x2', 't102', 'measure', '2026-12-22 09:00+07', 0, 1, 0, 0, '{"mode": "sheet", "V": 2.1, "D": 1.274, "H": 1.85, "hCm": 190, "density": 1}', '{}')`);
+    const read = () => Promise.all(['kovanano_tanks', 'kovanano_tx'].map((t) => sql(db, `select * from ${t} order by id`)));
+    const before = await read();
+    expect(await applyMigrations(db, upTo(25))).toEqual(['025_measure_sheet_tank_height.sql']);
+    expect(await read()).toEqual(before);
+
+    const notes = await sql<{ name: string; note: string }>(db, `select a.attname as name, col_description(a.attrelid, a.attnum) as note
+      from pg_attribute a join pg_class c on c.oid = a.attrelid
+      where (c.relname, a.attname) in (('kovanano_tx', 'input'), ('kovanano_tanks', 'ref_height_mm')) order by c.relname`);
+    expect(notes.map((n) => n.name)).toEqual(['ref_height_mm', 'input']);
+    expect(notes[0].note).toContain('ngay trong bảng Đo mức');
+    expect(notes[0].note).toContain('extra.parts[].H');
+    expect(notes[1].note).toContain('H chiều cao bồn m');
+    expect(notes[1].note).toContain('hCm số đo cm (không giới hạn; tới hoặc sâu hơn đáy bồn thì measured_kg = 0)');
+    expect(notes[1].note).toContain('{mode: pack, n: số phuy/tote, type, kg: kg mỗi phuy/tote lúc nạp}');
+    expect(notes[1].note).toContain('qty_kg');
+
+    // View tồn kho đọc như trước: phiếu 0 kg (đo sâu hơn đáy bồn) là bồn hết
+    expect(await sql(db, `select tank_id, balance_kg::float8 as kg, height_m::float8 as h from kovanano_tank_stock where tank_id in ('t101', 't102') order by 1`))
+      .toEqual([{ tank_id: 't101', kg: 825.885, h: 1.85 }, { tank_id: 't102', kg: 0, h: 1.85 }]);
+  });
+
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {
     const uid = '11111111-2222-3333-4444-555555555555';
     await sql(url, `
