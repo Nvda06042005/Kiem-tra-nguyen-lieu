@@ -755,7 +755,7 @@
       const now = !cur.hasData
         ? html`<div>Bồn chưa có số liệu tồn${type === 'measure' ? ' — lần đo này được ghi là tồn đầu kỳ.' : ' — nên ghi “Đo mức” một lần trước.'}</div>`
         : html`<div>${type === 'measure' ? 'Theo sổ, trong bồn đang có' : 'Trong bồn đang có'} <strong>${fmt.kg(Math.max(0, cur.balanceKg))}</strong>
-            — khoảng <strong>${fmt.n(Math.max(0, cur.pct), 0)}%</strong> bồn.</div>`;
+            — khoảng <strong>${fmt.pct(Math.max(0, cur.pct))}</strong> bồn.</div>`;
       const more = hasRoom || !cur.hasData || !geo.valid ? ''
         : roomKg < 0.5 ? html`<div>Bồn đã đầy.</div>`
           : html`<div>Còn chứa thêm được khoảng <strong>${fmt.kg(roomKg, roomKg >= 100 ? 0 : 1)}</strong> nữa là đầy bồn.</div>`;
