@@ -110,7 +110,7 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     s = await startApp('', {}, url); // máy chủ tự chạy nốt các migration sau 010
     page = await openPage(s.base, await adminToken(s.base));
     const view = await expectSameAsPage(url, page);
-    expect(view).toHaveLength(39); // 37 mã, trong đó 117 và 125 mỗi mã 2 bồn
+    expect(view).toHaveLength(40); // 38 mã (có 338 của 024), trong đó 117 và 125 mỗi mã 2 bồn
     expect(kgOf(view, '117')).toEqual({ '117 (6m3)': 2000, '117 (20m3)': 6600 });
     expect(kgOf(view, '125')).toEqual({ '125 (20m3)': -25.5, '125 (14m3)': 4000 });
     expect(view.filter((r) => r.code === '125').map((r) => [r.in_use, Number(r.volume_m3)])).toEqual([[false, 20], [true, 14.2]]);

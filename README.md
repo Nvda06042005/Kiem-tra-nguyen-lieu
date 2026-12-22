@@ -67,7 +67,7 @@ cd frontend && npx serve -l 5500 .   # mở http://localhost:5500 (tự gọi AP
 
 Khi dùng thật:
 
-1. **Bồn chứa → bấm mã bồn → Sửa**: 37 mã bồn có sẵn (101–126, 205–208, 214, 215, 218, 219, 501, 502, 600; 117 và 125 gồm 2 bồn nên bảng có 39 bồn), đã gán loại bồn theo
+1. **Bồn chứa → bấm mã bồn → Sửa**: 38 mã bồn có sẵn (101–126, 205–208, 214, 215, 218, 219, 338, 501, 502, 600; 117 và 125 gồm 2 bồn nên bảng có 40 bồn), đã gán loại bồn theo
    xưởng, dung tích, chiều cao điền sẵn theo loại (bảng ở mục **Cách tính**; 113, 115, 122 chưa chọn loại: bấm hình ở mục **Hình dạng bồn**,
    hoặc gõ số m³); sửa lại theo bồn thật như bảng Đo mức (thể tích V m³, chiều cao m) và nhập **đường kính D** (m) — bồn nào xưởng chưa nhập thì để trống; mã nào có thêm bồn, tote, phuy thì bấm **Thêm bồn** ở trang của mã;
    đổi **Nhóm giám sát** nếu bồn không thuộc nhóm mặc định; bật

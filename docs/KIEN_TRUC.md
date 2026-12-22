@@ -129,7 +129,7 @@ Tất cả lưu trong cột `extra` (JSON) của `kovanano_tanks`, không cần 
 ## Một mã gồm nhiều bồn (VD 117: 6m3 và 20m3 · 125: 20m3 và 14m3)
 
 Trong cơ sở dữ liệu mỗi mã vẫn là **một dòng** `kovanano_tanks`, nhưng trên trang **mỗi bồn là một bồn riêng** ở mọi bảng, thẻ, ô
-chọn, biểu đồ và file Excel (37 mã có sẵn → 39 bồn). Không cần cột mới; mã chỉ có một bồn thì lưu như bồn thường.
+chọn, biểu đồ và file Excel (38 mã có sẵn → 40 bồn). Không cần cột mới; mã chỉ có một bồn thì lưu như bồn thường.
 
 - **Thêm, sửa, xóa**: nút **Thêm bồn** ở trang của mã (`store.addTank`; gõ mã đã có vào form "Thêm bồn mới" cũng vậy), nút **Sửa**
   và **Xóa** ở từng bồn (`store.saveTank`, `store.deleteTank`). Xóa một bồn là xóa luôn phiếu của bồn đó, trong một lần gửi; bồn
