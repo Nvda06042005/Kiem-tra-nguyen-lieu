@@ -35,11 +35,13 @@
   function stage(ms) {
     const withData = ms.filter((m) => m.hasData);
     const stock = withData.reduce((a, m) => a + m.balanceKg, 0);
-    // Tồn: mọi bồn đang hiện; % dung tích: chỉ bồn đang dùng (bồn đã tắt không tính là chỗ chứa)
-    const inUse = ms.filter((m) => m.active);
-    const offN = ms.length - inUse.length;
-    const capL = inUse.reduce((a, m) => a + (m.capL || 0), 0);
-    const volL = inUse.reduce((a, m) => a + (m.hasData ? Math.max(0, m.volL) : 0), 0);
+    // Tồn: mọi bồn đang hiện. % dung tích: bồn đang dùng đã có số liệu — bồn đã tắt không tính là chỗ chứa; bồn chưa đo, chưa nạp
+    // lần nào thì chưa biết đang chứa bao nhiêu nên không coi là rỗng (như Tổng quan chỉ cộng bồn đã có số liệu)
+    const known = ms.filter((m) => m.active && m.hasData);
+    const offN = ms.filter((m) => !m.active).length;
+    const capL = known.reduce((a, m) => a + (m.capL || 0), 0);
+    const volL = known.reduce((a, m) => a + Math.max(0, m.volL), 0);
+    const basis = known.length < ms.length ? ` title="Tính trên ${known.length} bồn đang dùng đã có số liệu"` : '';
     const title = groupLabel(state.group) + (state.kind ? ` · ${kindLabel(state.kind)}` : '');
     return html`
       <div class="hmi-head">
@@ -47,7 +49,7 @@
         <div class="hmi-sum">
           <span><strong>${ms.length}</strong> bồn · <strong>${withData.length}</strong> có số liệu${offN ? html` · <strong>${offN}</strong> không dùng` : ''}</span>
           <span>Tồn <strong>${fmt.kg(stock, 0)}</strong></span>
-          <span${offN ? KN.ui.raw(' title="Tính trên các bồn đang dùng"') : ''}>Đang chứa <strong>${fmt.pct(capL ? (volL / capL) * 100 : 0)}</strong> tổng dung tích</span>
+          <span${KN.ui.raw(basis)}>Đang chứa <strong>${fmt.pct(capL ? (volL / capL) * 100 : null)}</strong> tổng dung tích</span>
         </div>
       </div>
       ${ms.length

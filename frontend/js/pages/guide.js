@@ -131,7 +131,7 @@
               <h3>Cùng công thức ở các chỗ khác</h3>
               <ul class="formula-list">
                 <li>Bảng đo bồn trụ đứng, dòng “% thể tích bồn”: <code>(V − 3,14 × r × r × (h ÷ 100)) ÷ V × 100</code> (đo vào đáy côn: thể tích còn trong đáy côn ÷ V × 100) — ra cùng kết quả vì tỉ trọng triệt tiêu.</li>
-                <li>Màn hình giám sát: <code>% tổng dung tích = tổng thể tích đang chứa ÷ tổng dung tích các bồn đang dùng × 100</code>.</li>
+                <li>Màn hình giám sát: <code>% tổng dung tích = tổng thể tích đang chứa ÷ tổng dung tích × 100</code>, chỉ cộng các bồn đang dùng đã có số liệu (bồn chưa đo, chưa nạp lần nào thì chưa biết đang chứa bao nhiêu nên chưa tính, như ở Tổng quan).</li>
                 <li><strong>Còn trống</strong> (đến đầy bồn): <code>Còn trống = Thể tích bồn × Tỉ trọng − Khối lượng tồn</code> (m³ × g/cm³ ra tấn). Phiếu Nạp báo số này: nạp thêm chừng đó là đầy bồn. Ví dụ trên: 6 m³ × 1,2 − 4,2 tấn = <strong>3 tấn</strong>.</li>
                 <li><strong>Còn nạp được</strong> (ullage, tới mức an toàn) = dung tích × mức nạp tối đa (%) − thể tích hiện tại. Không nạp tới 100% để chừa khoảng giãn nở nhiệt.</li>
                 <li>“Gần hết” (khi bật cảnh báo: còn từ 5% trở xuống) và “Vượt mức nạp” (trên mức nạp tối đa 95%) so trên % này.</li>

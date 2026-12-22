@@ -121,6 +121,12 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     // Đường kính: hai số đã nhập ở trên và 1,274 m của mọi bồn 2,1 m³ (021, số xưởng cho); không bồn nào khác có số
     const twoOne = Object.fromEntries(['101', '102', '104', '105', '106', '107', '108', '110', '116', '123'].map((code) => [code, 1.274]));
     expect(Object.fromEntries(view.filter((r) => r.diameter_m !== null).map((r) => [r.name, Number(r.diameter_m)]))).toEqual({ '117 (20m3)': 2.4, '125 (14m3)': 2.1, ...twoOne });
+    // 022: các cột số có ghi chú cách tính, xem được ngay trong Supabase
+    const notes = await sql<{ name: string; note: string | null }>(url, `select a.attname as name, col_description(a.attrelid, a.attnum) as note from pg_attribute a
+      where a.attrelid = 'public.kovanano_tank_stock'::regclass and a.attname in ('volume_m3', 'balance_kg', 'balance_l', 'fill_pct', 'density', 'last_measure_kg') order by a.attnum`);
+    expect(notes.map((n) => [n.name, (n.note || '').length > 30])).toEqual(['volume_m3', 'balance_kg', 'balance_l', 'fill_pct', 'density', 'last_measure_kg'].map((n) => [n, true]));
+    expect(notes.find((n) => n.name === 'fill_pct')!.note).toContain('balance_l × 100 ÷ thể tích bồn (L)');
+    expect(notes.find((n) => n.name === 'balance_kg')!.note).toContain('lần đo mức gần nhất, cộng các lần nạp, trừ các lần xuất');
   });
 
   it('thêm, đổi cỡ, tắt, xóa bồn và ghi phiếu trên trang web: view cho cùng số', async () => {

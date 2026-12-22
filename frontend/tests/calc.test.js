@@ -971,3 +971,61 @@ test('quy cách nạp là của cả mã: sửa một bồn của mã gồm nhi�
   const none = C.withUnit(next, { ...C.tankUnits(next)[0], pack: undefined });
   assert.ok(!('pack' in none));
 });
+
+test('mọi loại bồn: % và số ký trên trang như tính tay (đo mức, nạp, xuất, điều chỉnh, đo lại; còn trống, còn nạp; trạng thái)', () => {
+  const kf = C.makeKeyFn(0);
+  const NOW = Date.UTC(2026, 11, 22, 5, 0);
+  const at = (day, n) => ({ ts: `2026-12-${day}T0${n}:00:00.000Z`, createdAt: n });
+  // Đường kính ví dụ cho loại chưa có số của xưởng (0 = chưa nhập); bồn 2m3 dùng đúng 1,274 m của xưởng (đáy côn)
+  for (const [model, Dmm] of [['2m3', 1274], ['6m3', 2000], ['6m3', 1900], ['7m3', 1900], ['14m3', 0], ['20m3', 2400], ['35m3', 2800], ['50m3', 0], ['tote', 1100], ['phuy', 0]]) {
+    const info = C.modelInfo(model);
+    const V = info.m3, Hm = (info.h || 0) / 1000, cap = V * 1000;
+    const t = { id: 'x', code: 'X', maxFillPct: 95, models: [model], ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, Dmm, cap), refHeightMm: info.h || 0 };
+    const geo = C.geometry(t);
+    const metrics = (txs, d) => { const { rows, balance } = C.replay(txs); return { rows, m: C.tankMetrics(t, geo, rows, balance, { density: d, keyOf: kf, now: NOW }) }; };
+    const name = `${model} D${Dmm}`;
+    near(geo.capacityL, cap, 1e-5, `${name}: dung tích`);
+    for (const d of [1, 1.3]) {
+      if (Dmm) {
+        // Đo bằng bảng: tồn = khối lượng của bảng; % = thể tích còn ÷ thể tích bồn; mức = chiều cao bồn − h (cả khi đo vào đáy côn)
+        const top = Hm ? Hm * 100 : C.sheetMass(V, Dmm / 1000, 0, d, 0).maxHcm;
+        for (const h of [0, 30, top / 2, top - 10, top - 1]) {
+          const s = C.sheetMass(V, Dmm / 1000, h, d, Hm);
+          const { m } = metrics([{ id: 'm', type: 'measure', ...at(21, 1), measuredKg: s.kg, density: d }], d);
+          assert.ok(s.kg > 0, `${name} h${h}: còn hàng`);
+          near(m.balanceKg, s.kg, 1e-9, `${name} d${d} h${h}: tồn`);
+          near(m.pct, (s.paintM3 / V) * 100, 1e-5, `${name} d${d} h${h}: %`);
+          near(m.volL, s.paintM3 * 1000, 1e-9, `${name} d${d} h${h}: thể tích`);
+          if (Hm) assert.ok(Math.abs(m.heightMm - (Hm * 100 - h) * 10) < 0.5, `${name} d${d} h${h}: mức ${m.heightMm}`);
+          else near(m.heightMm, (s.cone ? 0 : (V / (C.SHEET_PI * (Dmm / 2000) ** 2) - h / 100) * 1000), 2e-3, `${name} d${d} h${h}: mức (chưa có chiều cao)`);
+        }
+      }
+      // Nạp 60%, xuất 25%, điều chỉnh −1%, đo lại 30%, nạp 50% → tồn 80% bồn đầy
+      const txs = [
+        { id: 'a', type: 'refill', ...at(20, 1), qtyKg: cap * d * 0.6 },
+        { id: 'b', type: 'usage', ...at(20, 3), qtyKg: cap * d * 0.25 },
+        { id: 'c', type: 'adjust', ...at(20, 4), qtyKg: -cap * d * 0.01 },
+        { id: 'e', type: 'measure', ...at(21, 1), measuredKg: cap * d * 0.3, density: d },
+        { id: 'f', type: 'refill', ...at(21, 2), qtyKg: cap * d * 0.5 },
+      ];
+      const { rows, m } = metrics(txs, d);
+      near(rows[2].after, cap * d * 0.34, 1e-9, `${name} d${d}: tồn sau nạp, xuất, điều chỉnh`);
+      near(rows[3].variance, -cap * d * 0.04, 1e-9, `${name} d${d}: chênh lệch khi đo lại`);
+      near(m.balanceKg, cap * d * 0.8, 1e-9, `${name} d${d}: tồn`);
+      near(m.pct, 80, 1e-5, `${name} d${d}: %`);
+      near(m.capKg, cap * d, 1e-5, `${name} d${d}: bồn đầy (kg)`);
+      near(m.capKg - m.balanceKg, cap * d * 0.2, 1e-4, `${name} d${d}: còn trống tới đầy (phiếu Nạp)`);
+      near(m.ullageKg, cap * d * 0.15, 1e-4, `${name} d${d}: còn nạp tới mức an toàn 95%`);
+      if (Hm && !Dmm) near(m.heightMm, Hm * 1000 * 0.8, 1e-5, `${name}: chưa có đường kính thì mức chia theo thể tích`);
+      if (!Hm && !Dmm) assert.equal(m.heightMm, null, `${name}: chưa có chiều cao lẫn đường kính thì không hiện mức`);
+      const s = C.periodSummary(rows, '2026-12-20', '2026-12-21', kf);
+      near(s.open + s.init + s.refill - s.usage + s.adj + s.measVar, s.close, 1e-9, `${name} d${d}: đầu kỳ + nạp − xuất ± đo, điều chỉnh = cuối kỳ`);
+      near(s.close, m.balanceKg, 1e-9, `${name} d${d}: cuối kỳ = tồn`);
+    }
+  }
+  // Trạng thái theo % và ngưỡng (bồn 2m3, bật cảnh báo 300 kg): đo 180 cm (đáy côn, 0,58 kg) là Gần hết, không phải Hết
+  const t = { id: 'y', code: 'Y', maxFillPct: 95, models: ['2m3'], refHeightMm: 1850, alert: { on: true, kg: 300, unit: 'kg' }, ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 1274, 2100) };
+  const geo = C.geometry(t);
+  const status = (kg) => { const { rows, balance } = C.replay([{ id: 'm', type: 'measure', ...at(21, 1), measuredKg: kg, density: 1 }]); return C.tankMetrics(t, geo, rows, balance, { density: 1, keyOf: kf, now: NOW }).status; };
+  assert.deepEqual([2100, 1995, 1996.5, 200, 105, C.sheetMass(2.1, 1.274, 180, 1, 1.85).kg, 0].map(status), ['over', 'ok', 'over', 'low', 'critical', 'critical', 'empty']);
+});
