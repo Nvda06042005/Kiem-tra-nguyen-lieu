@@ -660,13 +660,13 @@ describeDb('migration trên PostgreSQL', () => {
     expect(view.map(({ diameter_m, ...rest }) => rest)).toEqual(stockBefore.map(({ diameter_m, ...rest }) => rest));
     expect(view.filter((v) => Number(v.volume_m3) !== 2.1)).toEqual(stockBefore.filter((v) => Number(v.volume_m3) !== 2.1));
 
-    // Trang web: bồn 104 có đường kính 1,274 m, dung tích 2,1 m³, cao 1,85 m; đo 180 cm vào đáy côn ra số dương, không âm
+    // Trang web: bồn 104 có đường kính 1,274 m, dung tích 2,1 m³, cao 1,85 m; đo 180 cm (còn 5 cm) ra số dương, không âm
     const page = after.flatMap((t) => C.tankUnits({ ...t.extra, ...t.geometry, id: t.id, code: t.code, shape: t.shape, refHeightMm: Number(t.ref_height_mm) }));
     const u = page.find((x: any) => x.id === 't104');
     const g = C.geometry(u);
     expect([u.noD, u.D, Math.round(g.capacityL), g.maxH]).toEqual([undefined, 1274, 2100, 1850]);
     const s = C.sheetMass(2.1, 1.274, 180, 1, 1.85);
-    expect([s.inCone, s.kg > 0 && s.kg < 1]).toEqual([true, true]);
+    expect([s.ok, Math.round(s.kg * 1000) / 1000]).toEqual([true, 63.706]);
     const [{ note }] = await sql<{ note: string }>(db, `select col_description('public.kovanano_tanks'::regclass, attnum) as note
       from pg_attribute where attrelid = 'public.kovanano_tanks'::regclass and attname = 'geometry'`);
     expect(note).toContain('D = 1274');
@@ -713,13 +713,21 @@ describeDb('migration trên PostgreSQL', () => {
     expect(await applyMigrations(db, upTo(23))).toEqual(['023_recalc_cone_measures.sql']);
     const after = await slips();
 
-    // Như trang web tính lại (đo mức nhập đúng các số đó): khối lượng, thể tích còn, mức tính từ đáy
+    // Như trang web lúc chạy 023 (đo mức nhập đúng các số đó): khối lượng, thể tích còn, mức tính từ đáy. Trang web đã đổi sang cách tính
+    // theo phần còn lại (026) nên công thức đáy côn lúc đó được chép lại ở đây để thử đúng migration này.
     const page = tanks.flatMap((t: any) => C.tankUnits({ ...t.extra, ...t.geometry, id: t.id, code: t.code, shape: t.shape, refHeightMm: Number(t.ref_height_mm) }));
+    const coneMass = (V: number, D: number, h: number, den: number, H: number) => {
+      const a = 3.14 * (D / 2) * (D / 2), deep = H * 100, zero = (V / a) * 100;
+      const c = deep > 0 && zero > 0 && zero < deep && zero * 3 >= deep ? 1.5 * (deep - zero) : 0; // chiều cao đáy côn (cm)
+      const inCone = c > 0 && h > deep - c && h < deep - 1e-6;
+      const m3 = inCone ? ((a * c) / 300) * ((deep - h) / c) ** 3 : V - a * (h / 100);
+      return { inCone, m3, tons: m3 * den, deep };
+    };
     const want = (unit: string, V: number, D: number, h: number, den: number) => {
       const u = page.find((x: any) => x.id === unit);
-      const s = C.sheetMass(V, D, h, den, C.tankHeight(u) / 1000);
-      const l = Math.round(Math.max(0, s.paintM3 * 1000) * 1000) / 1000;
-      return { inCone: s.inCone, kg: Math.round(Math.max(0, s.kg) * 1000) / 1000, l, mm: C.geometry(u).heightAt(l) };
+      const s = coneMass(V, D, h, den, C.tankHeight(u) / 1000);
+      const l = Math.round(Math.max(0, s.m3 * 1000) * 1000) / 1000;
+      return { inCone: s.inCone, kg: Math.round(Math.max(0, s.tons * 1000) * 1000) / 1000, l, mm: (s.deep - h) * 10 };
     };
     const got = (id: string) => { const x = after.find((y) => y.id === id)!; return [Number(x.measured_kg), Number(x.volume_l), Number(x.height_mm)]; };
     for (const [id, unit, h, den, mm] of [['x1', 't107', 160, 1, 250], ['x2', 't101~1', 158, 1.2, 270]] as const) {
@@ -831,6 +839,106 @@ describeDb('migration trên PostgreSQL', () => {
     // View tồn kho đọc như trước: phiếu 0 kg (đo sâu hơn đáy bồn) là bồn hết
     expect(await sql(db, `select tank_id, balance_kg::float8 as kg, height_m::float8 as h from kovanano_tank_stock where tank_id in ('t101', 't102') order by 1`))
       .toEqual([{ tank_id: 't101', kg: 825.885, h: 1.85 }, { tank_id: 't102', kg: 0, h: 1.85 }]);
+  });
+
+  it('026: phiếu Đo mức bằng bảng tính lại theo phần còn lại (chiều cao bồn − h) như trang web; phiếu khác, bồn chưa có chiều cao giữ nguyên', async () => {
+    const db = await createDatabase('kovanano_migrations_026');
+    await applyMigrations(db, upTo(25));
+    const size = (D: number, m3: number) => { const t = C.fitVcyl({ shape: 'vcyl', bottom: 'flat' }, D, m3 * 1000); return { D, H: t.H }; };
+    const set = (id: string, geometry: object, extra: object = {}, drop = "''") =>
+      `update kovanano_tanks set geometry = geometry || '${JSON.stringify(geometry)}', extra = extra - ${drop} || '${JSON.stringify(extra)}' where id = '${id}';`;
+    // Số ghi theo cách cũ (công thức Excel V × d − 3,14 × r² × h × d, âm thì 0) — chỉ để có số cũ khác số mới
+    const excel = (V: number, D: number, h: number, den: number) => {
+      const m3 = Math.max(0, V - 3.14 * (D / 2) * (D / 2) * (h / 100));
+      return { kg: Math.round(m3 * den * 1e6) / 1000, l: Math.round(m3 * 1e6) / 1000 };
+    };
+    const slip = (id: string, tank: string, h: number, den: number, o: { extra?: object; V?: number; D?: number; H?: number; mm?: number | null; old?: { kg: number; l: number } } = {}) => {
+      const V = o.V ?? 2.1, D = o.D ?? 1.274;
+      const old = o.old ?? excel(V, D, h, den);
+      const input = { mode: 'sheet', V, D, ...(o.H ? { H: o.H } : {}), hCm: h, density: den };
+      return `('${id}', '${tank}', 'measure', '2026-12-22 0${id.length % 9}:00+07', ${old.kg}, ${den}, ${old.l}, ${o.mm === undefined ? 120 : o.mm}, '${JSON.stringify(input)}', '${JSON.stringify(o.extra ?? {})}')`;
+    };
+    // 101 thêm một tote (mã 2 bồn, tote chưa có chiều cao); 109 (6m3, cao 2,1 m) nhập đường kính 2 m; 501 (35m3) chưa có chiều cao
+    await sql(db, [
+      set('t101', {}, { models: ['2m3', 'tote'], basePart: 1, parts: [{ n: 1, no: 1, capL: 2100, D: 1274, H: 1850 }, { n: 2, no: 2, capL: 1000, D: 1100 }] }),
+      set('t109', size(2000, 6), {}, "'noD'"),
+      set('t501', size(2800, 35), {}, "'noD'"),
+      `insert into kovanano_tx (id, tank_id, type, ts, measured_kg, density, volume_l, height_mm, input, extra) values
+        ${slip('x1', 't107', 160, 1, { old: { kg: 72.426, l: 72.426 }, mm: 250 })},
+        ${slip('x2', 't101', 158, 1.2, { extra: { part: 1 } })},
+        ${slip('x3', 't102', 100, 1, { H: 1.85, mm: 850 })},
+        ${slip('x4', 't105', 180, 1, { H: 2.1 })},
+        ${slip('x5', 't104', 185, 1, { old: { kg: 0, l: 0 }, mm: 0 })},
+        ('x6', 't108', 'measure', '2026-12-21 08:00+07', 50, 1, 50, 240, '{"mode": "kg", "kg": 50}', '{}'),
+        ${slip('x7', 't109', 185, 1, { V: 6, D: 2 })},
+        ${slip('x8', 't501', 300, 1, { V: 35, D: 2.8, mm: null })},
+        ${slip('x9', 't101', 50, 1, { extra: { part: 2 }, V: 1, D: 1.1, mm: null })},
+        ${slip('x10', 't102', 190, 1, { H: 1.85, old: { kg: 0, l: 0 }, mm: 0 })},
+        ${slip('x12', 't110', 10, 1)};`,
+      "insert into kovanano_tx (id, tank_id, type, ts, qty_kg, extra) values ('x11', 't107', 'refill', '2026-12-22 09:30+07', 500, '{}');",
+    ].join('\n'));
+    type Tx = Record<string, any>;
+    const slips = () => sql<Tx>(db, 'select * from kovanano_tx order by id');
+    const stock = () => sql<Record<string, any>>(db, 'select * from kovanano_tank_stock order by tank_id');
+    const read = () => sql(db, 'select * from kovanano_tanks order by id');
+    const [before, stockBefore, tanks] = [await slips(), await stock(), await read()];
+    expect(await applyMigrations(db, upTo(26))).toEqual(['026_measures_by_remaining_height.sql']);
+    const after = await slips();
+
+    // Như trang web tính (đo mức nhập đúng các số đó; chiều cao bồn: số ghi trong phiếu, chưa có thì của bồn)
+    const page = tanks.flatMap((t: any) => C.tankUnits({ ...t.extra, ...t.geometry, id: t.id, code: t.code, shape: t.shape, refHeightMm: Number(t.ref_height_mm) }));
+    const want = (unit: string, V: number, D: number, h: number, den: number, H?: number) => {
+      const s = C.sheetMass(V, D, h, den, H ?? C.tankHeight(page.find((x: any) => x.id === unit)) / 1000);
+      return [Math.round(s.tons * 1e6) / 1000, Math.round(s.paintM3 * 1e6) / 1000, Math.round(s.leftCm * 1e4) / 1000];
+    };
+    const got = (id: string) => { const x = after.find((y) => y.id === id)!; return [Number(x.measured_kg), Number(x.volume_l), Number(x.height_mm)]; };
+    const fixed = ['x1', 'x2', 'x3', 'x4', 'x7', 'x12'];
+    expect(got('x1')).toEqual([318.529, 318.529, 250]); // bồn 107 đo 160 cm: 72,426 kg (đáy côn) → 3,14 × 0,637² × 0,25 m
+    expect(got('x1')).toEqual(want('t107', 2.1, 1.274, 160, 1));
+    expect(got('x2')).toEqual(want('t101~1', 2.1, 1.274, 158, 1.2));
+    expect(got('x3')).toEqual([1082.997, 1082.997, 850]); // đo 100 cm: 825,885 → 1.082,997 kg
+    expect(got('x4')).toEqual([382.234, 382.234, 300]); // ví dụ của xưởng: bồn cao 2,1 m, đo 180 cm → còn 30 cm (chiều cao ghi trong phiếu)
+    expect(got('x4')).toEqual(want('t105', 2.1, 1.274, 180, 1, 2.1));
+    expect(got('x7')).toEqual(want('t109', 6, 2, 185, 1)); // 6m3 cao 2,1 m: còn 25 cm
+    expect(got('x7')).toEqual([785, 785, 250]);
+    expect(got('x12')).toEqual(want('t110', 2.1, 1.274, 10, 1)); // đo trống 10 cm: 2.229,7 kg, hơn 2,1 m³ vẫn ghi đúng số đo
+    expect(got('x12')[0]).toBeGreaterThan(2100);
+    // Chỉ 3 cột đó của các phiếu cần tính lại đổi; phiếu tới / quá đáy (đã 0), phiếu kiểu khác, bồn chưa có chiều cao, phiếu nạp giữ nguyên
+    const blank = (list: Tx[]) => list.map((x) => (fixed.includes(x.id) ? { ...x, measured_kg: null, volume_l: null, height_mm: null } : x));
+    expect(blank(after)).toEqual(blank(before));
+    expect(after.filter((x) => !fixed.includes(x.id))).toEqual(before.filter((x) => !fixed.includes(x.id)));
+
+    // Nhật ký ghi số cũ → mới, lấy lại được
+    const audit = await sql<{ row_id: string; was: string; now: string }>(db, `select row_id, old_row ->> 'measured_kg' as was, new_row ->> 'measured_kg' as now
+      from kovanano_audit where table_name = 'kovanano_tx' and op = 'UPDATE' order by row_id`);
+    expect(audit.map((a) => a.row_id)).toEqual(['x1', 'x12', 'x2', 'x3', 'x4', 'x7']);
+    expect(audit.find((a) => a.row_id === 'x1')).toEqual({ row_id: 'x1', was: '72.426', now: '318.529' });
+
+    // View: bồn 107 tồn 318,529 + 500 kg nạp sau; % theo thể tích bồn (bồn 110 hơn 100%); bồn khác không đổi
+    const view = await stock();
+    const row = (id: string) => view.find((v) => v.tank_id === id)!;
+    expect([Number(row('t107').balance_kg), Number(row('t107').last_measure_kg)]).toEqual([818.529, 318.529]);
+    expect(Number(row('t102').balance_kg)).toBe(0);
+    expect(Number(row('t110').fill_pct)).toBe(Math.round((got('x12')[1] / 2100) * 1000) / 10);
+    expect(Number(row('t110').fill_pct)).toBeGreaterThan(100);
+    const moved = ['t107', 't101~1', 't105', 't109', 't110'];
+    expect(view.filter((v) => !moved.includes(v.tank_id))).toEqual(stockBefore.filter((v) => !moved.includes(v.tank_id)));
+    expect(await read()).toEqual(tanks);
+
+    // Chú thích cột ghi đúng cách tính mới
+    const notes = await sql<{ name: string; note: string }>(db, `select c.relname || '.' || a.attname as name, col_description(a.attrelid, a.attnum) as note
+      from pg_attribute a join pg_class c on c.oid = a.attrelid
+      where (c.relname, a.attname) in (('kovanano_tx', 'input'), ('kovanano_tx', 'measured_kg'), ('kovanano_tx', 'volume_l'), ('kovanano_tx', 'height_mm'),
+        ('kovanano_tank_stock', 'fill_pct'), ('kovanano_tank_stock', 'last_measure_kg')) order by 1`);
+    const note = (name: string) => notes.find((n) => n.name === name)!.note;
+    expect(notes).toHaveLength(6);
+    expect(note('kovanano_tx.measured_kg')).toContain('phần còn lại = chiều cao bồn × 100 − số đo hCm');
+    expect(note('kovanano_tx.input')).toContain('phần còn lại = H × 100 − hCm');
+    expect(note('kovanano_tx.input')).toContain('{mode: pack, n: số phuy/tote, type, kg: kg mỗi phuy/tote lúc nạp}');
+    expect(note('kovanano_tx.height_mm')).toContain('(chiều cao bồn × 100 − hCm) × 10');
+    expect(note('kovanano_tank_stock.fill_pct')).toContain('Có thể hơn 100');
+    expect(note('kovanano_tank_stock.last_measure_kg')).toContain('chiều cao bồn − số đo');
+    expect(note('kovanano_tank_stock.fill_pct')).not.toContain('đáy côn');
   });
 
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {

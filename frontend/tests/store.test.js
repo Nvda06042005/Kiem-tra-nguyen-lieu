@@ -552,8 +552,8 @@ test('mã gồm 2 bồn: bật / tắt, ngưỡng cảnh báo, kích thước l�
   // Đo mức bồn 20m3 kèm thể tích, đường kính thật: một lần ghi; phiếu lỗi thì không đổi gì
   const u = store.tank('t117~2');
   const sized = C.resizeTank(u, 2400, 20500);
-  const s = C.sheetMass(20.5, 2.4, 100, 1.3);
-  const tx = { type: 'measure', tankId: 't117~2', ts: ago(1), density: 1.3, measuredKg: s.kg, volumeL: s.paintM3 * 1000, input: { mode: 'sheet', V: 20.5, D: 2.4, hCm: 100, density: 1.3 } };
+  const s = C.sheetMass(20.5, 2.4, 100, 1.3, 4.4); // bồn 20m3 cao 4,4 m, đo 100 cm → còn 340 cm
+  const tx = { type: 'measure', tankId: 't117~2', ts: ago(1), density: 1.3, measuredKg: s.kg, volumeL: s.paintM3 * 1000, input: { mode: 'sheet', V: 20.5, D: 2.4, H: 4.4, hCm: 100, density: 1.3 } };
   await assert.rejects(store.addMeasure({ ...tx, ts: new Date(Date.now() + 3600e3).toISOString() }, sized), /tương lai/);
   assert.ok(!('D' in extra().parts[1]), 'kết quả đo lỗi → bồn giữ nguyên');
   n = applies();
@@ -734,7 +734,7 @@ test('chiều cao bồn: lưu vào cột ref_height_mm; mã gồm nhiều bồn 
   const row = () => srv.db.tanks.get('t103');
   await store.saveTank({ ...C.resizeTank(store.tank('t103'), 0, 2100), models: ['2m3'], refHeightMm: 1850 });
   assert.deepEqual([row().ref_height_mm, row().extra.noD, 'refHeightMm' in row().extra], [1850, true, false]);
-  await store.addMeasure({ type: 'measure', tankId: 't103', ts: ago(5), measuredKg: 65.28, density: 1 }, C.resizeTank(store.tank('t103'), 1200, 2100));
+  await store.addMeasure({ type: 'measure', tankId: 't103', ts: ago(5), measuredKg: 56.52, density: 1 }, C.resizeTank(store.tank('t103'), 1200, 2100)); // 3,14 × 0,6² × 0,05 m
   await store.saveTank({ ...store.tank('t103'), alert: { on: true, kg: 90, unit: 'kg' } });
   await store.setTankActive('t103', false);
   await store.setTankActive('t103', true);
@@ -758,9 +758,9 @@ test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo tr
   const t = store.tank('t101');
   assert.equal(store.densityOf(t), 1, 'chưa đo lần nào → 1 kg/L');
   const C = require('../js/calc.js');
-  const fitted = C.fitVcyl(t, 1900, 6650);
-  const s = C.sheetMass(6.65, 1.9, 0.5, 1.3);
-  const tx = { type: 'measure', tankId: 't101', ts: new Date(Date.now() - 60e3).toISOString(), density: 1.3, measuredKg: s.kg, volumeL: s.paintM3 * 1000, heightMm: 0, input: { mode: 'sheet', V: 6.65, D: 1.9, hCm: 0.5, density: 1.3 } };
+  const fitted = { ...C.fitVcyl(t, 1900, 6650), refHeightMm: 2350 }; // thể tích, đường kính, chiều cao bồn nhập trong bảng đo
+  const s = C.sheetMass(6.65, 1.9, 0.5, 1.3, 2.35); // còn 234,5 cm
+  const tx = { type: 'measure', tankId: 't101', ts: new Date(Date.now() - 60e3).toISOString(), density: 1.3, measuredKg: s.kg, volumeL: s.paintM3 * 1000, heightMm: 0, input: { mode: 'sheet', V: 6.65, D: 1.9, H: 2.35, hCm: 0.5, density: 1.3 } };
   // Theo cấu hình cũ (1,7 m³) số đo vượt dung tích; xem trước với kích thước mới thì hợp lệ
   assert.match(store.checkTx(tx).errors.join(' '), /vượt dung tích/);
   assert.equal(store.checkTx(tx, { tank: fitted }).errors.length, 0);
@@ -771,11 +771,13 @@ test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo tr
   assert.ok(Math.abs(store.geoOf(store.tank('t101')).capacityL - 6650) < 0.1);
   const saved = [...srv.db.tx.values()].find((x) => x.tank_id === 't101');
   assert.equal(saved.density, 1.3);
-  assert.deepEqual(saved.input, { mode: 'sheet', V: 6.65, D: 1.9, hCm: 0.5, density: 1.3 });
+  assert.deepEqual(saved.input, { mode: 'sheet', V: 6.65, D: 1.9, H: 2.35, hCm: 0.5, density: 1.3 });
+  assert.equal(Number(srv.db.tanks.get('t101').ref_height_mm), 2350);
   // Tồn = khối lượng đo; quy đổi lít theo tỉ trọng của lần đo (bồn chưa gán nguyên liệu)
   assert.equal(store.densityOf(store.tank('t101')), 1.3);
   const m = store.metrics('t101');
-  assert.ok(Math.abs(m.balanceKg - 8626.579975) < 1e-6);
+  assert.ok(Math.abs(s.kg - 8638.991725) < 1e-6, '3,14 × 0,95 × 0,95 × 2,345 × 1,3 tấn');
+  assert.ok(Math.abs(m.balanceKg - s.kg) < 1e-6);
   assert.ok(Math.abs(m.volL - s.kg / 1.3) < 1e-6);
   assert.ok(m.pct > 99 && m.pct <= 100);
   // Lỗi ở kết quả đo → không ghi gì, kích thước bồn giữ nguyên

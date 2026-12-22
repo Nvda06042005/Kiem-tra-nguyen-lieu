@@ -56,39 +56,41 @@ và trang tự tải lại số liệu mới nhất.
 
 ## Đo mức bồn (bảng đo như Excel của xưởng)
 
-Bồn trụ đứng đo bằng bảng giống bảng Excel của xưởng ("KHỐI LƯỢNG TRONG BỒN" trên trang), đúng công thức của ô kết quả
-`=B3*B7-(3.14*B5*B5*(B6/100)*B7)`:
+Bồn trụ đứng đo bằng bảng giống bảng Excel của xưởng ("KHỐI LƯỢNG TRONG BỒN" trên trang). Cách tính xưởng chốt ngày 22/12/2026
+("từ trên cao đo xuống đụng mặt chất lỏng là 180 cm mà bồn cao tổng là 2,1 m thì phần còn trống là 180 cm, còn lại bao nhiêu"):
 
 ```
-Khối lượng (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
+Phần còn lại (cm) = Chiều cao bồn × 100 − h
+Khối lượng (tấn)  = 3,14 × r × r × (Phần còn lại ÷ 100) × d
 ```
 
 | Ô | Ý nghĩa | Đơn vị |
 |---|---|---|
-| V (B3) | Thể tích bồn — điền sẵn theo cấu hình bồn | m³ |
+| V (B3) | Thể tích bồn — điền sẵn theo cấu hình bồn; không dùng để tính khối lượng, chỉ để ra % thể tích bồn | m³ |
 | Đường kính (B4), r = đường kính ÷ 2 (B5) | Điền sẵn số đã lưu của bồn; bồn chưa có đường kính thì để trống, người đo tự nhập | m |
-| h (B6, ô xanh) | Chiều cao phần đo được: từ miệng bồn xuống bề mặt trong bồn (phần trống) | cm |
+| Chiều cao bồn | Từ miệng bồn tới đáy — điền sẵn số đã lưu của bồn; chưa có thì để trống, phải nhập mới tính được | m |
+| h (B6, ô xanh) | Chiều cao phần đo được: từ miệng bồn xuống mặt chất lỏng (phần trống), không giới hạn | cm |
+| Phần còn lại | Chiều cao bồn × 100 − h; 0 khi h bằng hoặc lớn hơn chiều cao bồn | cm |
 | d (B7, ô xanh) | Tỉ trọng — điền sẵn theo lần đo bảng gần nhất của bồn | g/cm³ (= tấn/m³ = kg/L) |
-| Kết quả (B8, ô vàng) | Khối lượng trong bồn. Ô Excel ghi đơn vị "m3" nhưng m³ × g/cm³ là **tấn** | tấn |
+| Kết quả (B8, ô vàng) | Khối lượng trong bồn (m³ × g/cm³ là **tấn**) | tấn |
 
-- Dùng đúng hằng số 3,14 như bảng Excel (`SHEET_PI`, hàm `sheetMass` trong `calc.js`); ví dụ trong ảnh: 6,65 m³, đường kính
-  1,9 m, h 0,5 cm, tỉ trọng 1,3 → 8,63 tấn.
-- Giao dịch lưu `measured_kg` = tấn × 1000, `density` = d, `volume_l` = (V − 3,14·r²·h/100) × 1000 và các ô của bảng trong
-  cột `input` (`mode: 'sheet'`).
-- **Chiều cao bồn** (từ miệng bồn tới đáy; cột `ref_height_mm`, bồn của mã gồm nhiều bồn: `extra.parts[].H`; chưa có thì theo loại bồn,
-  `C.tankHeight`): không nằm trong ô Excel; từ ngày 22/12/2026 có ô riêng **Chiều cao bồn** (m) trong bảng đo, điền sẵn số đã lưu,
-  sửa được như V và đường kính (trống = chưa có), ghi vào `input.H` của phiếu. **Ô h không giới hạn** (yêu cầu ngày 22/12/2026: xưởng
-  đo từ trên xuống tới mặt chất lỏng, có lúc sâu hơn chiều cao bồn): h bằng hoặc lớn hơn chiều cao bồn → tính tới đáy bồn, đúng 0 kg,
-  phiếu ghi rõ và nhắc sửa ô Chiều cao bồn nếu bồn cao hơn; chưa có chiều cao thì h sâu hơn chỗ công thức Excel ra 0 cũng là 0 kg —
-  không bao giờ ra số âm. Mức hiện tại của bồn cũng tính từ miệng bồn xuống nên luôn bằng chiều cao bồn − h vừa đo (`C.geometry`; chưa
-  có đường kính thì chia đều theo thể tích).
-- **Đáy côn** (`coneDepth`, quyết định 22/12/2026): bồn sâu hơn thân trụ thẳng cùng đường kính chứa hết V (bồn 2m3: 2,1 m³, đường kính
-  1,274 m → 164,82 cm, bồn cao 185 cm) thì phần dưới là đáy côn nhọn cao c = 1,5 × (chiều cao bồn − V ÷ (3,14·r²)) — 30,27 cm, chứa
-  3,14·r²·c ÷ 3 = 0,1286 m³. Đo trong thân trụ vẫn đúng công thức Excel; đo vào đáy côn: khối lượng = 0,1286 × ((185 − h) ÷ c)³ × d
-  (`sheetMass`: `inCone`, `cone`), nối liền với công thức Excel và về 0 ở đáy bồn. Mức trong bồn (`C.geometry`) dùng cùng đáy côn.
-  Côn phải cao hơn cả bồn (V ÷ (3,14·r²) < chiều cao bồn ÷ 3: ba số không khớp nhau) thì không đoán: công thức ra số âm, phiếu báo
-  lỗi ở ô đường kính, không lưu. Phiếu đo bằng bảng của bồn 2,1 m³ ghi trước khi có đáy côn mà đo vào đáy côn đã được tính lại theo
-  công thức này (migration 023, xưởng chọn "Tính lại số đo cũ"); phiếu của bồn khác giữ nguyên số đã ghi.
+- Dùng đúng hằng số 3,14 (`SHEET_PI`, hàm `sheetMass` trong `calc.js`). Ví dụ: bồn cao 2,1 m, đường kính 1,274 m, h 180 cm, tỉ trọng 1
+  → còn 30 cm → 3,14 × 0,637 × 0,637 × 0,30 × 1 = 0,38 tấn (382,2 kg); bồn 2,1 m³ (đường kính 1,274 m, cao 1,85 m) đo 100 cm → còn
+  85 cm → 1,08 tấn.
+- Giao dịch lưu `measured_kg` = tấn × 1000, `density` = d, `volume_l` = 3,14·r²·(phần còn lại ÷ 100) × 1000, `height_mm` = phần còn
+  lại × 10 (mức tính từ đáy) và các ô của bảng trong cột `input` (`mode: 'sheet'`, `V`, `D`, `H`, `hCm`, `density`).
+- **Chiều cao bồn** (cột `ref_height_mm`, bồn của mã gồm nhiều bồn: `extra.parts[].H`; chưa có thì theo loại bồn, `C.tankHeight`): ô
+  riêng trong bảng đo, điền sẵn số đã lưu, sửa được như V và đường kính, bắt buộc (bồn chưa có chiều cao thì nhập vào, số mới lưu vào
+  bồn). **Ô h không giới hạn** (yêu cầu ngày 22/12/2026: xưởng đo từ trên xuống tới mặt chất lỏng, có lúc sâu hơn chiều cao bồn): h bằng
+  hoặc lớn hơn chiều cao bồn → tính tới đáy bồn, đúng 0 kg, phiếu ghi rõ và nhắc sửa ô Chiều cao bồn nếu bồn cao hơn — không bao giờ ra
+  số âm. Mức hiện tại của bồn tính từ đáy lên: thể tích ÷ (3,14·r²) (`C.geometry`), nên ngay sau lần đo luôn bằng chiều cao bồn − h;
+  chưa có đường kính thì chia đều theo thể tích.
+- **Bỏ công thức Excel cũ và đáy côn** (22/12/2026, migration 026): công thức cũ `V × d − 3,14·r²·(h ÷ 100)·d` (thêm đáy côn cho bồn
+  sâu hơn thân trụ chứa V, từ 3667f51) chỉ đúng khi V bằng 3,14·r²·chiều cao bồn; xưởng chốt tính theo phần còn lại. Bồn 2,1 m³ đường
+  kính 1,274 m cao 1,85 m chứa tới 2,357 m³ khi đầy tới miệng (hơn V) nên mỗi số đo ra nhiều hơn công thức cũ 0,257 m³ × d, đo trống
+  dưới 20,18 cm ra trên 100% (`geo.fullL`: phiếu đo được lưu tới mức đầy miệng bồn; phiếu nạp vẫn chặn ở dung tích V). Mọi phiếu đo
+  bằng bảng ghi trước đó được tính lại theo cách mới (migration 026, xưởng chọn "Tính lại phiếu cũ"; chiều cao bồn theo `input.H` của
+  phiếu, chưa có thì theo bồn); phiếu của bồn chưa có chiều cao giữ số cũ.
 - Sửa V, đường kính hoặc chiều cao bồn trong bảng thì trang hỏi lưu luôn vào cấu hình bồn (mặc định có): giữ kiểu đáy, tính lại
   chiều cao thân để dung tích đúng bằng V (`fitVcyl`); chiều cao bồn ghi vào `ref_height_mm` (bồn của mã gồm nhiều bồn:
   `extra.parts[].H`). Kích thước bồn và kết quả đo được ghi trong **một** lần gửi (`store.addMeasure`).

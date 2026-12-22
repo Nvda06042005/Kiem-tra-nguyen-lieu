@@ -18,7 +18,7 @@ Trang web theo dõi nguyên liệu lỏng trong các bồn chứa khi sản xu�
 - **Điều chỉnh tồn**: chọn rõ *Tăng tồn* hoặc *Giảm tồn* rồi nhập lượng (kg / tấn / lít); nhật ký và Excel ghi “Điều chỉnh tăng” / “Điều chỉnh giảm”.
 - **Giờ Việt Nam**: mọi ngày giờ trên trang (đồng hồ, bảng, phiếu, Excel) theo giờ Việt Nam (UTC+7), dù máy đặt múi giờ nào.
 - **Đăng nhập dùng chung**: cả xưởng dùng một tài khoản (`KOVANL`), không cần tạo tài khoản cho nhân viên; máy chủ ghi nhật ký mọi lần thêm/sửa/xóa và quay được dữ liệu về một thời điểm trước.
-- **Đo mức bồn** như bảng Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống bề mặt trong bồn) và tỉ trọng → khối lượng = V × tỉ trọng − (3,14 × r × r × (h ÷ 100) × tỉ trọng), đơn vị tấn. Bảng có ô chiều cao bồn (điền sẵn số đã lưu, sửa được, lưu vào bồn); ô chiều cao đo được không giới hạn — đo tới hoặc sâu hơn đáy bồn là 0 tấn; bồn sâu hơn thân trụ (bồn 2m3) thì phần dưới là đáy côn, đo vào đó không ra số âm; bồn chưa có đường kính thì nhập ngay trong phiếu, số vừa nhập lưu luôn vào bồn.
+- **Đo mức bồn** bằng bảng như Excel của xưởng: nhập chiều cao phần đo được (cm, từ miệng bồn xuống mặt chất lỏng) và tỉ trọng → phần còn lại = chiều cao bồn − h, khối lượng = 3,14 × r × r × (phần còn lại ÷ 100) × tỉ trọng, đơn vị tấn (cách tính xưởng chốt ngày 22/12/2026; phiếu cũ đã tính lại). Bảng có ô chiều cao bồn (điền sẵn số đã lưu, sửa được, lưu vào bồn; chưa có thì phải nhập); ô chiều cao đo được không giới hạn — đo tới hoặc sâu hơn đáy bồn là 0 tấn, không ra số âm; bồn chưa có đường kính thì nhập ngay trong phiếu, số vừa nhập lưu luôn vào bồn.
 - Cảnh báo dưới ngưỡng / gần hết / vượt mức nạp, cảnh báo chênh lệch khi đo mức; xuất Excel (.xlsx) mọi báo cáo theo **một mẫu báo cáo chuẩn** (logo và tên KovaNanoPro, phần đầu văn bản, tên báo cáo, bảng có STT với đúng các cột như trên web, dòng tổng, chỗ ký, in A4 ngang); **máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày** (giữ 1 năm — 365 bản), vẫn tải/khôi phục được bằng file .json; giao diện sáng theo nhận diện KOVA (mặc định) và giao diện tối; dùng được trên máy tính, máy tính bảng, điện thoại.
 
 ## Trang web
@@ -109,9 +109,8 @@ nhập cho từng bồn):
 | Chiều cao (m) | 1,85 | 2,1 | 2,5 | 4,94 | 4,4 | 5,8 | chưa có |
 | Đường kính (m) | 1,274 | chưa có | chưa có | chưa có | chưa có | chưa có | chưa có |
 
-Bồn 2m3: thân trụ đường kính 1,274 m chứa 2,1 m³ chỉ cao 164,82 cm, bồn cao 185 cm nên phần dưới là đáy côn cao 30,27 cm
-(1,5 × (185 − 164,82)). Đo trong thân trụ dùng đúng công thức Excel; đo vào đáy côn: khối lượng = 0,1286 m³ × ((185 − h) ÷ 30,27)³ ×
-tỉ trọng, không ra số âm.
+Bảng Đo mức: phần còn lại = chiều cao bồn − h, khối lượng = 3,14 × r × r × phần còn lại × tỉ trọng. Bồn 2m3 (đường kính 1,274 m,
+cao 1,85 m) đầy tới miệng chứa 2,357 m³ — hơn 2,1 m³ — nên đo trống dưới khoảng 20 cm thì ra trên 100%.
 
 Form bồn chỉ nhập bồn trụ đứng (thể tích V, đường kính D, chiều cao); các công thức trụ nằm ngang, hộp, bảng
 hiệu chuẩn vẫn dùng cho bồn đã nhập theo các dạng đó từ trước. Quy đổi ngược thể tích → chiều cao: chia đôi (bisection)

@@ -454,10 +454,13 @@
         warnings.push(`Chênh lệch so với sổ sách ${pctText} — vượt ngưỡng ${tolText}%. Kiểm tra rò rỉ, sai số đo hoặc giao dịch chưa ghi.`);
       }
     }
-    // So theo thể tích với tỉ trọng của chính lần đo (bảng đo nhập tỉ trọng, có thể khác 1 kg/L mặc định)
+    // So theo thể tích với tỉ trọng của chính lần đo (bảng đo nhập tỉ trọng, có thể khác 1 kg/L mặc định). Bồn đo bằng bảng chứa
+    // được tới khi đầy miệng bồn (geo.fullL: 3,14 × r² × chiều cao bồn), có thể hơn dung tích một chút — VD bồn 2,1 m³ đường kính
+    // 1,274 m cao 1,85 m: 2,357 m³.
     const measuredL = tx.type === 'measure' ? tx.measuredKg / (+tx.density > 0 ? +tx.density : dens) : 0;
-    if (tx.type === 'measure' && geo.valid && measuredL > geo.capacityL * 1.002) {
-      errors.push(`Giá trị đo vượt dung tích bồn (${KN.fmt ? KN.fmt.n(geo.capacityL / 1000, 3) : (geo.capacityL / 1000).toFixed(3)} m³).`);
+    const roomL = geo.valid ? Math.max(geo.capacityL, +geo.fullL || 0) : 0;
+    if (tx.type === 'measure' && geo.valid && measuredL > roomL * 1.002) {
+      errors.push(`Giá trị đo vượt dung tích bồn (${KN.fmt ? KN.fmt.n(roomL / 1000, 3) : (roomL / 1000).toFixed(3)} m³).`);
     }
     return { errors, warnings, row };
   }
