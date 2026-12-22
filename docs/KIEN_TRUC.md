@@ -85,7 +85,8 @@ Khối lượng (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
   3,14·r²·c ÷ 3 = 0,1286 m³. Đo trong thân trụ vẫn đúng công thức Excel; đo vào đáy côn: khối lượng = 0,1286 × ((185 − h) ÷ c)³ × d
   (`sheetMass`: `inCone`, `cone`), nối liền với công thức Excel và về 0 ở đáy bồn. Mức trong bồn (`C.geometry`) dùng cùng đáy côn.
   Côn phải cao hơn cả bồn (V ÷ (3,14·r²) < chiều cao bồn ÷ 3: ba số không khớp nhau) thì không đoán: công thức ra số âm, phiếu báo
-  lỗi ở ô đường kính, không lưu.
+  lỗi ở ô đường kính, không lưu. Phiếu đo bằng bảng của bồn 2,1 m³ ghi trước khi có đáy côn mà đo vào đáy côn đã được tính lại theo
+  công thức này (migration 023, xưởng chọn "Tính lại số đo cũ"); phiếu của bồn khác giữ nguyên số đã ghi.
 - Sửa V hoặc đường kính trong bảng thì trang hỏi lưu luôn vào cấu hình bồn (mặc định có): giữ kiểu đáy, tính lại chiều cao
   thân để dung tích đúng bằng V (`fitVcyl`). Kích thước bồn và kết quả đo được ghi trong **một** lần gửi (`store.addMeasure`).
 - kg ↔ lít quy đổi theo tỉ trọng của lần đo gần nhất của bồn (chưa đo thì 1 kg/L); tỉ trọng của nguyên liệu cũ không còn dùng.

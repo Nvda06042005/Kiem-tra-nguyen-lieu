@@ -823,6 +823,11 @@ table.data { width: 100%; border-collapse: separate; border-spacing: 0; font-siz
 .data tbody tr:hover td.actions, .tanks-table tbody tr:hover td:first-child { background: var(--row-hover); }
 .tanks-table tbody td:first-child, .tanks-table thead th:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
 .tanks-table thead th:first-child { z-index: 3; background: var(--surface-2); }
+/* Bảng cuộn ngang: cột mã bồn và cột thao tác nằm trên chữ của các cột trượt qua bên dưới (chữ ngưỡng cảnh báo có z-index 1) */
+.tanks-table tbody td:first-child, .tanks-table tbody td.actions, .tanks-table tfoot td.actions { z-index: 2; }
+.tanks-table thead th { z-index: 3; }
+.tanks-table thead th.actions { z-index: 4; }
+.tanks-table thead th:first-child { z-index: 5; }
 .data td.clip { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .data.compact td.clip { max-width: 200px; }
 .data .row-alert td:first-child { box-shadow: inset 3px 0 0 var(--critical); }
@@ -850,7 +855,8 @@ th.num .sort { justify-content: flex-end; width: 100%; }
 .th-in { display: flex; align-items: center; gap: 2px; }
 th.num .th-in { justify-content: flex-end; }
 th.num .th-in .sort { width: auto; }
-/* Bảng Bồn chứa gọn hơn để vừa khung ở màn hình 1440–1600px: tên cột xuống dòng giữa chữ và đơn vị, ô hẹp lề, thanh mức ngắn */
+/* Bảng Bồn chứa gọn hơn để vừa khung từ màn hình 1536px (thêm cột Đường kính, Chiều cao bồn): tên cột xuống dòng giữa chữ và đơn vị,
+   ô hẹp lề, thanh mức ngắn. Màn hình hẹp hơn thì bảng cuộn ngang, cột mã bồn và cột thao tác đứng yên */
 .tanks-table thead th, .tanks-table thead th.num { white-space: normal; } /* thắng .data .num { nowrap } */
 .tanks-table .th-lab { display: inline-block; line-height: 1.25; white-space: normal; }
 .tanks-table .th-lab > span { white-space: nowrap; }
@@ -864,22 +870,25 @@ th.num .th-in .sort { width: auto; }
 .tanks-table .use-sw { --sw: 38px; --knob: 16px; }
 .tanks-table .use-knob > .ic { width: 11px; height: 11px; }
 .tanks-table .use-cell { gap: 6px; }
+/* Cột Đường kính, Chiều cao bồn: "chưa có dữ liệu" xuống hai hàng khi bảng chật, không ngắt giữa "chưa có" hay "dữ liệu" */
+.tanks-table .td-nodata { display: inline-block; white-space: normal; line-height: 1.25; font-size: 12.5px; text-align: right; }
+.tanks-table .td-nodata > span { white-space: nowrap; }
 .row-acts { display: inline-flex; }
-@media (max-width: 1535px) {
+@media (max-width: 1679px) {
   .tanks-table .colf-btn { width: 24px; }
   .tanks-table .meter { width: 46px; }
   .tanks-table tbody td:first-child { white-space: normal; } /* "117 20m3": tên bồn xuống dòng dưới mã khi bảng chật */
   .tanks-table tbody td.is-long { width: 92px; } /* "101 / Tote số 2": còn chỗ thì cột đủ rộng để tên nằm trên một hàng; hết chỗ vẫn co lại */
 }
-@media (max-width: 1439px) {
-  /* Laptop 1280–1439px (còn thanh bên): lề ô và thanh mức hẹp thêm để cột "Nạp gần nhất" không bị cột thao tác che */
+@media (max-width: 1599px) {
+  /* Màn hình 1536–1599px (còn thanh bên): lề ô và thanh mức hẹp thêm để cột "Nạp gần nhất" không bị cột thao tác che */
   .tanks-table th, .tanks-table td { padding-left: 6px; padding-right: 6px; }
   .tanks-table .meter { width: 40px; }
   .tanks-table td.actions .btn.btn-sm.btn-ghost { width: 29px; } /* thắng quy tắc nút chỉ có biểu tượng (32px) */
   .tanks-table .td-when { white-space: normal; } /* giờ nạp xuống dòng dưới ngày (mọi dòng đã cao 2 hàng chữ vì cột Cảnh báo) */
 }
-@media (max-width: 1365px) {
-  /* Laptop 1280–1365px: thêm cột "Cảnh báo" nên ô, thanh mức, nhãn trạng thái và nút thao tác gọn thêm để bảng vẫn vừa khung */
+@media (max-width: 1535px) {
+  /* Màn hình 1536px trở xuống: ô, thanh mức, nhãn trạng thái và nút thao tác gọn thêm (vừa khung ở 1536px, hẹp hơn thì cuộn ngang) */
   .tanks-table th, .tanks-table td { padding-left: 4px; padding-right: 4px; }
   .tanks-table .meter { width: 24px; }
   .tanks-table .meter-cell { gap: 5px; }

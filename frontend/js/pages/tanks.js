@@ -26,15 +26,35 @@
     { k: 'code', label: 'Bồn', name: 'Bồn', kind: 'set', text: true, get: (m) => m.tank.code, val: (m) => m.tank.id },
     { k: 'status', label: 'Trạng thái', name: 'Trạng thái', title: 'Nút gạt: xanh ✓ đang dùng, đỏ ✕ không dùng', kind: 'set', get: (m) => m.info.rank, val: (m) => m.status },
     { k: 'pct', label: 'Mức', name: 'Mức', unit: '%', dec: 1, title: 'Mức hiện tại, % dung tích bồn', kind: 'num', num: true, val: dataOr((m) => m.pct) },
-    { k: 'h', label: 'Cao (mm)', name: 'Cao', unit: 'mm', dec: 0, title: 'Chiều cao trong bồn tính từ đáy', kind: 'num', num: true, val: dataOr((m) => m.heightMm) },
+    { k: 'h', label: 'Cao (mm)', name: 'Cao', unit: 'mm', dec: 0, title: 'Mặt hàng trong bồn cao bao nhiêu, tính từ đáy (không phải chiều cao bồn)', kind: 'num', num: true, val: dataOr((m) => m.heightMm) },
     { k: 'kg', label: 'Tồn (kg)', name: 'Tồn', unit: 'kg', dec: 1, kind: 'num', num: true, val: dataOr((m) => m.balanceKg) },
     { k: 'L', label: 'Thể tích (L)', name: 'Thể tích', unit: 'L', dec: 1, kind: 'num', num: true, val: dataOr((m) => m.volL) },
     { k: 'cap', label: 'Dung tích (L)', name: 'Dung tích', unit: 'L', dec: 0, kind: 'num', num: true, val: (m) => m.capL },
+    { k: 'dia', label: 'Đường kính (m)', lines: ['Đường', 'kính (m)'], name: 'Đường kính', unit: 'm', dec: 3, kind: 'num', num: true,
+      title: 'Đường kính bồn xưởng đã nhập (nút Sửa của bồn, hoặc phiếu Đo mức)', val: (m) => diaM(m.tank) },
+    { k: 'tall', label: 'Chiều cao bồn (m)', lines: ['Chiều cao', 'bồn (m)'], name: 'Chiều cao bồn', unit: 'm', dec: 3, kind: 'num', num: true,
+      title: 'Chiều cao bồn từ miệng tới đáy: theo loại bồn, hoặc số đã nhập ở nút Sửa của bồn', val: (m) => tallM(m.tank) },
     { k: 'ull', label: 'Còn nạp (kg)', name: 'Còn nạp', unit: 'kg', dec: 0, title: 'Còn nạp được tới mức nạp tối đa an toàn', kind: 'num', num: true, val: (m) => (canFill(m) ? m.ullageKg : null) },
     { k: 'refill', label: 'Nạp gần nhất', lines: ['Nạp', 'gần nhất'], name: 'Nạp gần nhất', kind: 'date', get: (m) => (m.lastRefill ? Date.parse(m.lastRefill.tx.ts) : 0) },
     { k: 'alert', label: 'Cảnh báo', lines: ['Cảnh', 'báo'], name: 'Cảnh báo', kind: 'set', title: 'Nút gạt bật / tắt cảnh báo của từng bồn — bấm số ngưỡng để sửa',
       get: (m) => alertRank(m.tank), val: (m) => (alertOn(m.tank) ? 'on' : 'off') },
   ];
+  /**
+   * Kích thước bồn (m) như xưởng đã cho: đường kính chỉ bồn trụ có, chưa nhập (extra.noD — số trong cấu hình chỉ là số tạm) thì null;
+   * chiều cao bồn trụ đứng theo số đã nhập hoặc theo loại bồn (tankHeight), chưa có thì null. Không tự tính hay gợi ý số.
+   */
+  const usesD = (t) => t.shape === 'vcyl' || t.shape === 'hcyl';
+  const usesH = (t) => t.shape === 'vcyl';
+  const diaM = (t) => (usesD(t) && !t.noD && +t.D > 0 ? +t.D / 1000 : null);
+  const tallM = (t) => (usesH(t) && C.tankHeight(t) > 0 ? C.tankHeight(t) / 1000 : null);
+  const NO_DATA = 'chưa có dữ liệu';
+  /** Ô kích thước: số (m) · "chưa có dữ liệu" (hai hàng khi cột hẹp) · "—" khi kiểu bồn không có số này. */
+  function sizeCell(v, applies) {
+    if (!applies) return html`<span class="muted" title="Không áp dụng cho kiểu bồn này">—</span>`;
+    return v == null ? html`<span class="muted td-nodata"><span>chưa có</span> <span>dữ liệu</span></span>` : fmt.n(v, 3);
+  }
+  /** Ô kích thước trong file Excel: số (m) · "chưa có dữ liệu" · trống khi kiểu bồn không có số này. */
+  const xlSize = (v, applies) => (!applies ? null : v == null ? NO_DATA : v);
   /** Cảnh báo của bồn: bật? · thứ tự sắp xếp (tắt → chỉ báo gần hết → ngưỡng nhỏ → lớn) · chữ ngắn dưới nút gạt. */
   const alertOn = (t) => !!(t.alert && t.alert.on === true);
   const alertKg = (t) => (alertOn(t) && +t.alert.kg > 0 ? +t.alert.kg : null);
@@ -166,6 +186,8 @@
               <td class="num strong">${has(m) ? fmt.n(m.balanceKg, 1) : '—'}</td>
               <td class="num">${has(m) ? fmt.n(m.volL, 1) : '—'}</td>
               <td class="num">${fmt.n(m.capL, 0)}</td>
+              <td class="num">${sizeCell(diaM(t), usesD(t))}</td>
+              <td class="num">${sizeCell(tallM(t), usesH(t))}</td>
               <td class="num">${canFill(m) ? fmt.n(m.ullageKg, 0) : '—'}</td>
               <td class="td-when">${m.lastRefill ? fmt.dtShort(m.lastRefill.tx.ts) : html`<span class="muted">—</span>`}</td>
               <td>${alertCell(t)}</td>
@@ -181,6 +203,7 @@
             <td class="num strong">${fmt.n(sum((m) => m.balanceKg), 0)}</td>
             <td class="num">${fmt.n(sum((m) => m.volL), 0)}</td>
             <td class="num">${fmt.n(rows.reduce((a, m) => a + m.capL, 0), 0)}</td>
+            <td></td><td></td>
             <td class="num">${fmt.n(sum((m) => (canFill(m) ? m.ullageKg : 0)), 0)}</td>
             <td></td><td class="nowrap">${fmt.n(rows.filter((m) => alertOn(m.tank)).length, 0)} bật</td><td class="actions"></td>
           </tr></tfoot>` : ''}
@@ -373,7 +396,7 @@
     }, [{
       name: 'Bồn chứa',
       section: 'Mức bồn hiện tại',
-      note: 'Mức: % dung tích bồn. Còn nạp: còn nạp được tới mức nạp tối đa an toàn. Cảnh báo: ngưỡng báo “Dưới ngưỡng” (≤ 5% là “Gần hết”).',
+      note: 'Mức: % dung tích bồn. Cao: mặt hàng trong bồn cao bao nhiêu, tính từ đáy. Đường kính, Chiều cao bồn: số xưởng đã cho. Còn nạp: còn nạp được tới mức nạp tối đa an toàn. Cảnh báo: ngưỡng báo “Dưới ngưỡng” (≤ 5% là “Gần hết”).',
       columns: [
         { header: 'Bồn', width: 11, type: 'text' },
         { header: 'Trạng thái', width: 16, type: 'text' },
@@ -382,6 +405,8 @@
         { header: 'Tồn (kg)', width: 12, type: 'number', decimals: 1 },
         { header: 'Thể tích (L)', width: 12, type: 'number', decimals: 1 },
         { header: 'Dung tích (L)', width: 12, type: 'number', decimals: 0 },
+        { header: 'Đường kính (m)', width: 12, type: 'number', decimals: 3 },
+        { header: 'Chiều cao bồn (m)', width: 12, type: 'number', decimals: 3 },
         { header: 'Còn nạp (kg)', width: 12, type: 'number', decimals: 0 },
         { header: 'Nạp gần nhất', width: 17, type: 'datetime' },
         { header: 'Cảnh báo', width: 13, type: 'text' },
@@ -389,10 +414,11 @@
       rows: rows.map((m) => [
         [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), m.info.label,
         has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null, has(m) ? m.volL : null,
-        m.capL, canFill(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
+        m.capL, xlSize(diaM(m.tank), usesD(m.tank)), xlSize(tallM(m.tank), usesH(m.tank)),
+        canFill(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
       ]),
       totals: [`Tổng ${rows.length} bồn`, `${withData.length} có dữ liệu`, null, null, sum((m) => m.balanceKg), sum((m) => m.volL),
-        rows.reduce((a, m) => a + m.capL, 0), sum((m) => (canFill(m) ? m.ullageKg : 0)), null, `${rows.filter((m) => alertOn(m.tank)).length} bật`],
+        rows.reduce((a, m) => a + m.capL, 0), null, null, sum((m) => (canFill(m) ? m.ullageKg : 0)), null, `${rows.filter((m) => alertOn(m.tank)).length} bật`],
       empty: 'Không có bồn phù hợp với bộ lọc.',
     }]);
   }
