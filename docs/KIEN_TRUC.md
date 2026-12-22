@@ -78,9 +78,14 @@ Khối lượng (tấn) = V × d − (3,14 × r × r × (h ÷ 100) × d)
 - **Chiều cao bồn** (từ miệng bồn tới đáy; cột `ref_height_mm`, bồn của mã gồm nhiều bồn: `extra.parts[].H`; chưa có thì theo loại bồn,
   `C.tankHeight`): không nằm trong ô Excel, chỉ dùng để kiểm số đo. h bằng chiều cao bồn → bồn hết, đúng 0 kg;
   h lớn hơn → "Bồn chỉ cao … cm" (chiều cao xưởng ghi đã bỏ bớt số lẻ nên vẫn nhận tới chỗ công thức Excel ra 0: bồn 7m3 ghi 250 cm,
-  nhận tới 254 cm); chưa tới đáy mà công thức ra số âm → báo ở ô đường kính, không lưu số âm. Mức hiện tại của bồn cũng
-  tính từ miệng bồn xuống nên luôn bằng chiều cao bồn − h vừa đo (`C.geometry`; chưa có đường kính thì chia đều theo thể tích). Loại chưa có chiều cao: giới hạn của h suy từ V và
-  đường kính như trước.
+  nhận tới 254 cm). Mức hiện tại của bồn cũng tính từ miệng bồn xuống nên luôn bằng chiều cao bồn − h vừa đo (`C.geometry`; chưa có
+  đường kính thì chia đều theo thể tích). Loại chưa có chiều cao: giới hạn của h suy từ V và đường kính như trước.
+- **Đáy côn** (`coneDepth`, quyết định 22/12/2026): bồn sâu hơn thân trụ thẳng cùng đường kính chứa hết V (bồn 2m3: 2,1 m³, đường kính
+  1,274 m → 164,82 cm, bồn cao 185 cm) thì phần dưới là đáy côn nhọn cao c = 1,5 × (chiều cao bồn − V ÷ (3,14·r²)) — 30,27 cm, chứa
+  3,14·r²·c ÷ 3 = 0,1286 m³. Đo trong thân trụ vẫn đúng công thức Excel; đo vào đáy côn: khối lượng = 0,1286 × ((185 − h) ÷ c)³ × d
+  (`sheetMass`: `inCone`, `cone`), nối liền với công thức Excel và về 0 ở đáy bồn. Mức trong bồn (`C.geometry`) dùng cùng đáy côn.
+  Côn phải cao hơn cả bồn (V ÷ (3,14·r²) < chiều cao bồn ÷ 3: ba số không khớp nhau) thì không đoán: công thức ra số âm, phiếu báo
+  lỗi ở ô đường kính, không lưu.
 - Sửa V hoặc đường kính trong bảng thì trang hỏi lưu luôn vào cấu hình bồn (mặc định có): giữ kiểu đáy, tính lại chiều cao
   thân để dung tích đúng bằng V (`fitVcyl`). Kích thước bồn và kết quả đo được ghi trong **một** lần gửi (`store.addMeasure`).
 - kg ↔ lít quy đổi theo tỉ trọng của lần đo gần nhất của bồn (chưa đo thì 1 kg/L); tỉ trọng của nguyên liệu cũ không còn dùng.

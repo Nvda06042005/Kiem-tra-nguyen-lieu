@@ -65,14 +65,15 @@
 
   /**
    * Loại bồn của xưởng — tên đúng như mã lưu trong cơ sở dữ liệu (extra.models): hình bồn hiện trên màn hình giám sát
-   * (img: ảnh trong assets/tanks), thể tích m3 (m³) và chiều cao bồn h (mm, từ miệng bồn tới đáy) — chọn hình ở form bồn thì tự
-   * điền thể tích, chiều cao (sửa được). Số của xưởng ngày 21/12/2026: bồn "2m3" thật là 2,1 m³, "7m3" là 7,2 m³; 35m3, 75m3,
-   * tote, phuy chưa có chiều cao.
+   * (img: ảnh trong assets/tanks), thể tích m3 (m³), chiều cao bồn h (mm, từ miệng bồn tới đáy) và đường kính d (mm) — chọn hình ở
+   * form bồn thì tự điền thể tích, chiều cao, đường kính (sửa được). Số của xưởng ngày 21/12/2026: bồn "2m3" thật là 2,1 m³, "7m3" là
+   * 7,2 m³; 35m3, 75m3, tote, phuy chưa có chiều cao. Đường kính chỉ có khi xưởng đã cho số: bồn 2m3 là 1,274 m (22/12/2026); loại
+   * khác chưa có (không tự tính, không điền số tạm).
    * Cỡ không có trong danh sách thì mã là số m³ tự nhập, VD "10m3", "2.5m3" (xem modelInfo).
    * Thể tích vẫn tính theo hình dạng và kích thước bồn đã lưu.
    */
   const TANK_MODELS = {
-    '2m3': { label: '2m3', m3: 2.1, h: 1850, img: 'bon-2m3.webp' },
+    '2m3': { label: '2m3', m3: 2.1, h: 1850, d: 1274, img: 'bon-2m3.webp' },
     '6m3': { label: '6m3', m3: 6, h: 2100, img: 'bon-6m3.webp' },
     '7m3': { label: '7m3', m3: 7.2, h: 2500, img: 'bon-7m3.webp' },
     '14m3': { label: '14m3', m3: 14, h: 4940, img: 'bon-14m3.webp' },
@@ -628,7 +629,8 @@
    * Bồn trụ đứng đã biết chiều cao thật (tankHeight): dung tích vẫn theo kích thước đã lưu; mức trong bồn tính từ miệng bồn xuống
    * như bảng đo, nên bồn cao 185 cm vừa đo trống 100 cm thì mức đúng 85 cm. Chiều cao tính ngược từ thể tích và đường kính (calcH)
    * lệch vài phần trăm vì hai số đó là số làm tròn, chỉ dùng khi chưa biết chiều cao thật. Chưa có đường kính (noD): mức chia đều
-   * theo thể tích, bồn đầy nửa thể tích là nửa chiều cao.
+   * theo thể tích, bồn đầy nửa thể tích là nửa chiều cao. Bồn sâu hơn thân trụ cùng đường kính và thể tích (bồn 2m3: 2,1 m³, đường
+   * kính 1,274 m chỉ cần 164,8 cm, bồn cao 185 cm): phần dưới là đáy côn như ở bảng đo (coneDepth).
    * Trả về { valid, errors, maxH, calcH, capacityL, volumeAt(hMm), heightAt(L), parts }.
    */
   function geometry(g) {
@@ -716,10 +718,29 @@
     const capacityL = valid ? volumeAt(calcH) : 0;
     if (realH && capacityL > 0) {
       const perMm = g.noD ? capacityL / realH : (SHEET_PI * (num(g.D) / 2) * (num(g.D) / 2)) / MM3_PER_L; // lít trên mỗi mm chiều cao
-      volumeAt = (h) => (num(h) > 0 ? clamp(capacityL - perMm * (realH - num(h)), 0, capacityL) : 0);
-      heightAt = (v) => (num(v) > 0 ? clamp(realH - (capacityL - num(v)) / perMm, 0, realH) : 0);
+      const cone = g.noD ? 0 : coneDepth(realH, capacityL / perMm); // đáy côn (mm), 0 = không có
+      if (cone) {
+        // Thân trụ phía trên như bảng đo; trong đáy côn thể tích theo lập phương của mức (hình nón đồng dạng)
+        const coneL = (perMm * cone) / 3; // đáy côn chứa đầy (L)
+        volumeAt = (h) => {
+          const x = num(h);
+          if (!(x > 0)) return 0;
+          if (x >= realH) return capacityL;
+          return x < cone ? coneL * (x / cone) ** 3 : Math.min(capacityL, coneL + perMm * (x - cone));
+        };
+        heightAt = (v) => {
+          const y = num(v);
+          if (!(y > 0)) return 0;
+          if (y >= capacityL) return realH;
+          return y < coneL ? cone * Math.cbrt(y / coneL) : Math.min(realH, cone + (y - coneL) / perMm);
+        };
+        parts = { ...parts, H: realH - cone, bottom: 'cone', bottomH: cone, outletD: 0 }; // để vẽ hình bồn
+      } else {
+        volumeAt = (h) => (num(h) > 0 ? clamp(capacityL - perMm * (realH - num(h)), 0, capacityL) : 0);
+        heightAt = (v) => (num(v) > 0 ? clamp(realH - (capacityL - num(v)) / perMm, 0, realH) : 0);
+        parts = { ...parts, H: (parts.H * realH) / calcH, bottomH: (parts.bottomH * realH) / calcH }; // để vẽ hình bồn
+      }
       maxH = realH;
-      parts = { ...parts, H: (parts.H * realH) / calcH, bottomH: (parts.bottomH * realH) / calcH }; // để vẽ hình bồn
     }
     if (valid && capacityL <= 0) errors.push('Dung tích tính được bằng 0 — kiểm tra lại kích thước.');
     return { shape, valid: valid && capacityL > 0, errors, maxH, calcH, capacityL, volumeAt, heightAt, parts };
@@ -732,27 +753,51 @@
   const SHEET_PI = 3.14;
 
   /**
+   * Chiều cao đáy côn của bồn trụ đứng cao H, khi thân trụ thẳng cùng đường kính chỉ cần sâu depth để chứa hết thể tích bồn (cùng
+   * đơn vị với H). Bồn 2m3 của xưởng: 2,1 m³, đường kính 1,274 m → thân trụ thẳng chỉ cao 164,8 cm, nhưng bồn cao 185 cm. Phần sâu
+   * hơn là đáy côn (côn nhọn, như hình bồn của xưởng): côn cao c chứa A·c/3, thân trụ phía trên chứa A·(H − c), cộng lại bằng thể
+   * tích bồn A·depth → c = 1,5 × (H − depth) — bồn 2m3: côn cao 30,27 cm, thân trụ từ miệng bồn xuống 154,73 cm. Chỉ dùng ba số
+   * xưởng đã cho (thể tích, đường kính, chiều cao bồn).
+   * 0 = không có đáy côn: chưa biết chiều cao, trụ thẳng đã đủ sâu (depth ≥ H), hoặc côn phải cao hơn cả bồn (depth < H/3, ba số
+   * không khớp nhau).
+   */
+  function coneDepth(H, depth) {
+    return H > 0 && depth > 0 && depth < H && depth * 3 >= H ? 1.5 * (H - depth) : 0;
+  }
+
+  /**
    * Khối lượng trong bồn trụ đứng, đúng công thức Excel  =B3*B7-(3.14*B5*B5*(B6/100)*B7):
    *   V (B3) thể tích bồn, m³ · r (B5) bán kính = đường kính D ÷ 2, m
    *   hCm (B6) chiều cao phần đo được, cm — đo từ miệng bồn xuống bề mặt trong bồn (phần trống)
    *   density (B7) tỉ trọng, g/cm³ (= tấn/m³ = kg/L)
-   *   H chiều cao bồn, m (0 = chưa biết) — không có trong ô Excel: chỉ để biết đo tới đáy bồn (hCm = chiều cao bồn) là bồn hết,
-   *     khối lượng đúng bằng 0 thay vì còn vài kg do V và đường kính là số làm tròn
+   *   H chiều cao bồn, m (0 = chưa biết) — không có trong ô Excel: để biết đo tới đáy bồn (hCm = chiều cao bồn) là bồn hết,
+   *     khối lượng đúng bằng 0 thay vì còn vài kg do V và đường kính là số làm tròn; và để biết bồn có đáy côn (coneDepth)
    * Kết quả tons = m³ × g/cm³ = tấn. Tính đúng thứ tự phép tính của ô Excel.
+   * Bồn có đáy côn (bồn 2m3: 2,1 m³, đường kính 1,274 m, cao 185 cm — công thức Excel ra 0 ở 164,8 cm rồi âm): đo trong thân trụ
+   * vẫn đúng công thức Excel; đo vào đáy côn (inCone) thì khối lượng = phần côn chứa đầy × ((chiều cao bồn − h) ÷ chiều cao côn)³ ×
+   * tỉ trọng — nối liền với công thức Excel ở đáy thân trụ, giảm dần về 0 ở đáy bồn, không ra số âm.
+   * cone = { cm (chiều cao côn), topCm (đáy thân trụ, từ miệng bồn), m3 (côn chứa đầy), cylCm (trụ thẳng cùng đường kính chứa hết
+   * V thì cao bao nhiêu: chỗ công thức Excel ra 0) }, null = bồn không có đáy côn.
    */
   function sheetMass(V, D, hCm, density, H = 0) {
     const r = D / 2;
     const deep = H * 100; // chiều cao bồn, cm
     const empty = deep > 0 && hCm >= deep - 1e-6; // đo tới đáy bồn
-    const tons = empty ? 0 : V * density - SHEET_PI * r * r * (hCm / 100) * density;
     const emptyM3 = SHEET_PI * r * r * (hCm / 100);
     const zero = r > 0 ? (V / (SHEET_PI * r * r)) * 100 : 0; // h (cm) làm công thức ra 0
+    const coneCm = coneDepth(deep, zero);
+    const cone = coneCm ? { cm: coneCm, topCm: deep - coneCm, m3: (SHEET_PI * r * r * coneCm) / 300, cylCm: zero } : null;
+    const inCone = !!cone && !empty && hCm > cone.topCm;
+    const coneM3 = inCone ? cone.m3 * ((deep - hCm) / coneCm) ** 3 : 0; // còn trong đáy côn
+    const tons = empty ? 0 : inCone ? coneM3 * density : V * density - SHEET_PI * r * r * (hCm / 100) * density;
     return {
       r,
       tons,
       kg: tons * 1000,
-      paintM3: empty ? 0 : V - emptyM3,
+      paintM3: empty ? 0 : inCone ? coneM3 : V - emptyM3,
       empty,
+      inCone,
+      cone,
       /**
        * Số đo h lớn nhất nhập được (cm): chiều cao bồn. Số xưởng ghi đã bỏ bớt số lẻ (bồn 7m3 ghi 250, công thức ra 0 ở 254) nên nhận
        * tới chỗ công thức ra 0 khi chỗ đó chỉ sâu hơn chiều cao bồn không quá 5%; chưa biết chiều cao bồn thì là chỗ công thức ra 0.

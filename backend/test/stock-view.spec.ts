@@ -118,8 +118,9 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     expect(view.filter((r) => ['101', '117', '125', '600'].includes(r.code)).map((r) => [r.name, round(r.height_m, 3)])).toEqual([
       ['101', 1.85], ['117 (6m3)', 2.1], ['117 (20m3)', 4.4], ['125 (20m3)', 4.4], ['125 (14m3)', 4.94], ['600', null],
     ]);
-    // Đường kính: chỉ hai số đã nhập ở trên, không bồn nào khác có số
-    expect(Object.fromEntries(view.filter((r) => r.diameter_m !== null).map((r) => [r.name, Number(r.diameter_m)]))).toEqual({ '117 (20m3)': 2.4, '125 (14m3)': 2.1 });
+    // Đường kính: hai số đã nhập ở trên và 1,274 m của mọi bồn 2,1 m³ (021, số xưởng cho); không bồn nào khác có số
+    const twoOne = Object.fromEntries(['101', '102', '104', '105', '106', '107', '108', '110', '116', '123'].map((code) => [code, 1.274]));
+    expect(Object.fromEntries(view.filter((r) => r.diameter_m !== null).map((r) => [r.name, Number(r.diameter_m)]))).toEqual({ '117 (20m3)': 2.4, '125 (14m3)': 2.1, ...twoOne });
   });
 
   it('thêm, đổi cỡ, tắt, xóa bồn và ghi phiếu trên trang web: view cho cùng số', async () => {
@@ -142,7 +143,8 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
       ['101 (Tote số 3)', 'Tote', true, 1, 0, 0],
     ]);
 
-    expect(view.filter((r) => r.code === '101').map((r) => [round(r.diameter_m, 3), round(r.height_m, 3)])).toEqual([[null, 1.85], [null, null], [2.2, 2.655], [null, null], [1.1, null]]);
+    // Bồn 2m3 sẵn có giữ đường kính 1,274 m (021) khi mã có thêm bồn
+    expect(view.filter((r) => r.code === '101').map((r) => [round(r.diameter_m, 3), round(r.height_m, 3)])).toEqual([[1.274, 1.85], [null, null], [2.2, 2.655], [null, null], [1.1, null]]);
 
     // Đổi cỡ 10m3 → 14m3, xóa tote số 1 cùng phiếu của nó (tote khác giữ số); 117 tắt một bồn, ghi phiếu mới; bồn chưa chọn loại
     await store.saveTank({ ...C.resizeTank(store.tank(ten), 2400, 14000), models: ['14m3'], refHeightMm: 0 }); // chiều cao để trống: theo loại bồn

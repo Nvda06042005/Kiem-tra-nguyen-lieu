@@ -303,8 +303,8 @@ test('chiều cao bồn: số đã khai báo, chưa có thì theo loại bồn; 
     near(end.maxHcm, real * 100, 1e-9, key);
     assert.equal(C.sheetMass(m3, D / 1000, end.maxHcm, 1.3, H).kg, 0);
   }
-  // Bồn 104 (2,1 m³ cao 1,85 m) nhập đường kính 1,274 m, đo 180 cm: công thức Excel ra số âm (phiếu báo lỗi, không lưu số âm)
-  assert.ok(C.sheetMass(2.1, 1.274, 180, 1, 1.85).tons < 0);
+  // Bồn 2,1 m³ cao 1,85 m đường kính 1,274 m (bồn 104 đo 180 cm): đo vào đáy côn, không ra số âm — xem bài đáy côn bên dưới
+  assert.ok(C.sheetMass(2.1, 1.274, 180, 1, 1.85).tons > 0);
   near(C.sheetMass(2.1, 1.2, 180, 1, 1.85).kg, 65.28, 1e-9);
   // Chỗ công thức ra 0 sâu hơn chiều cao bồn quá 5% (hoặc nông hơn): số đo lớn nhất vẫn là chiều cao bồn
   const max = (D, H) => C.sheetMass(2.1, D, 100, 1, H).maxHcm;
@@ -312,6 +312,62 @@ test('chiều cao bồn: số đã khai báo, chưa có thì theo loại bồn; 
   near(max(1.19, 1.85), 210 / (3.14 * 0.595 ** 2), 1e-9);
   near(max(1.2), 210 / (3.14 * 0.36), 1e-9, 'chưa biết chiều cao bồn: chỗ công thức ra 0');
   assert.equal(max(0, 1.85), 185);
+});
+
+test('bồn đáy côn (2,1 m³, đường kính 1,274 m, cao 1,85 m của xưởng): thân trụ đúng công thức Excel, đáy côn không ra số âm', () => {
+  assert.equal(C.TANK_MODELS['2m3'].d, 1274, 'đường kính xưởng cho loại 2m3 (22/12/2026)');
+  assert.deepEqual(Object.values(C.TANK_MODELS).filter((x) => x.d).map((x) => x.label), ['2m3'], 'loại khác chưa có đường kính');
+  const A = 3.14 * 0.637 * 0.637; // m²
+  const at = (h, d = 1) => C.sheetMass(2.1, 1.274, h, d, 1.85);
+  // Trụ thẳng chứa 2,1 m³ chỉ cao 164,82 cm, bồn cao 185 cm → đáy côn cao 1,5 × (185 − 164,82) = 30,27 cm, chứa A × côn ÷ 3
+  const { cone } = at(100);
+  near(cone.cylCm, (2.1 / A) * 100, 1e-9);
+  near(cone.cm, 1.5 * (185 - (2.1 / A) * 100), 1e-9);
+  near(cone.topCm, 185 - cone.cm, 1e-9);
+  near(cone.m3, (A * cone.cm) / 300, 1e-12);
+  assert.equal(cone.cm.toFixed(2), '30.27');
+  assert.equal(cone.topCm.toFixed(2), '154.73');
+  assert.equal(cone.m3.toFixed(4), '0.1286');
+  // Trong thân trụ (tới 154,73 cm): đúng từng số của công thức Excel, như bồn không có chiều cao
+  for (const h of [0, 0.5, 50, 100, 150, cone.topCm]) {
+    assert.equal(at(h, 1.3).tons, C.sheetMass(2.1, 1.274, h, 1.3).tons, `h ${h}`);
+    assert.equal(at(h).inCone, false);
+  }
+  // Đo vào đáy côn: côn chứa đầy × ((185 − h) ÷ côn)³ × tỉ trọng; 180 cm → 0,58 kg (Excel ra −0,19 tấn)
+  const s = at(180, 1.2);
+  assert.equal(s.inCone, true);
+  near(s.tons, cone.m3 * ((185 - 180) / cone.cm) ** 3 * 1.2, 1e-15);
+  near(s.paintM3, cone.m3 * (5 / cone.cm) ** 3, 1e-15);
+  near(at(180).kg, 0.579, 0.001);
+  near(at(160).kg, 72.43, 0.01);
+  near(at(170).kg, 15.64, 0.01);
+  assert.ok(C.sheetMass(2.1, 1.274, 180, 1).tons < 0, 'riêng công thức Excel thì âm');
+  // Nối liền ở đáy thân trụ, giảm dần tới 0 ở đáy bồn, không bao giờ âm
+  near(at(cone.topCm + 1e-9).tons, at(cone.topCm).tons, 1e-9);
+  let last = Infinity;
+  for (let h = 0; h <= 185; h += 0.25) { const t = at(h).tons; assert.ok(t >= 0 && t <= last + 1e-12, `h ${h}`); last = t; }
+  assert.deepEqual([at(185).tons, at(185).empty, at(184.999).tons > 0], [0, true, true]);
+  assert.equal(at(100).maxHcm, 185);
+  // Bồn không sâu hơn trụ thẳng (đường kính 1,2 m: trụ 185,8 cm) hay chưa biết chiều cao: không có đáy côn, như cũ
+  assert.deepEqual([C.sheetMass(2.1, 1.2, 100, 1, 1.85).cone, C.sheetMass(2.1, 1.274, 100, 1).cone, C.sheetMass(2.1, 1.274, 100, 1, 0).cone], [null, null, null]);
+  // Côn phải cao hơn cả bồn (đường kính quá lớn so với thể tích, chiều cao): không đoán, công thức Excel ra số âm như cũ (phiếu báo lỗi)
+  assert.equal(C.sheetMass(2.1, 2.2, 100, 1, 1.85).cone, null);
+  assert.ok(C.sheetMass(2.1, 2.2, 100, 1, 1.85).tons < 0);
+
+  // Mức trong bồn (thẻ bồn, %): cùng đáy côn — đo trống h thì mức đúng 185 − h, kể cả trong đáy côn
+  const t = { ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 1274, 2100), models: ['2m3'], refHeightMm: 1850 };
+  const g = C.geometry(t);
+  const V = g.capacityL / 1000;
+  assert.deepEqual([t.noD, g.maxH, g.parts.bottom], [undefined, 1850, 'cone']);
+  near(g.parts.bottomH, C.sheetMass(V, 1.274, 100, 1, 1.85).cone.cm * 10, 1e-6);
+  for (const h of [0.5, 100, 150, 154.7, 154.8, 160, 170, 180, 184.9]) {
+    const v = C.sheetMass(V, 1.274, h, 1, 1.85).paintM3 * 1000;
+    near(g.heightAt(v), 1850 - h * 10, 1e-6, `đo ${h} cm`);
+    near(g.volumeAt(1850 - h * 10), v, 1e-6, `đo ${h} cm`);
+  }
+  assert.deepEqual([g.heightAt(0), g.heightAt(g.capacityL), g.heightAt(1e9), g.volumeAt(0), g.volumeAt(-3), g.volumeAt(1850), g.volumeAt(5000)], [0, 1850, 1850, 0, 0, g.capacityL, g.capacityL]);
+  let lv = 0;
+  for (let x = 0; x <= 1850; x += 5) { const v = g.volumeAt(x); assert.ok(v >= lv - 1e-9); lv = v; near(g.heightAt(v), x, 1e-6, `mức ${x}`); }
 });
 
 test('đường kính chưa nhập: không có số nào được tính ra hay điền thay; chỉ có khi người dùng nhập', () => {

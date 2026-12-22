@@ -544,19 +544,27 @@
       if (s && hCm > s.maxHcm + 1e-6) {
         setErr('xlH', H ? `Bồn chỉ cao ${fmt.n(H * 100, 1)} cm.` : `Lớn hơn chiều cao bồn tính từ thể tích và đường kính (${fmt.n(s.maxHcm, 1)} cm).`);
         ok = false;
-      } else if (s && s.tons < -1e-9) { // chưa tới đáy bồn mà công thức đã ra số âm
-        setErr('xlD', 'Khối lượng âm — xem lại đường kính.');
+      } else if (s && s.tons < -1e-9) { // ba số không khớp nhau: đáy côn phải cao hơn cả bồn (bồn có đáy côn thì không ra số âm)
+        setErr('xlD', 'Thể tích, đường kính và chiều cao bồn không khớp nhau nên công thức ra số âm — kiểm tra lại ba số này.');
         ok = false;
       }
       slot('xl-m').textContent = ok ? fmt.fixed(Math.max(0, s.tons), 2) : '—';
       const n4 = (v) => fmt.n(v, 4);
+      const n2 = (v) => fmt.n(v, 2);
+      const cone = ok && s.cone;
       slot('xl-formula').innerHTML = html`
-        <div><span class="muted">Công thức:</span> Khối lượng = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</div>
+        ${ok && s.inCone
+          ? html`<div><span class="muted">Đo vào đáy côn:</span> Khối lượng = Thể tích đáy côn × ((Chiều cao bồn − h) ÷ Chiều cao đáy côn)³ × Tỉ trọng</div>`
+          : html`<div><span class="muted">Công thức:</span> Khối lượng = V × Tỉ trọng − (3,14 × r × r × (h ÷ 100) × Tỉ trọng)</div>`}
         ${ok
           ? html`${s.empty ? html`<div class="xl-calc">Đo tới đáy bồn (${fmt.n(H * 100, 1)} cm): bồn hết, khối lượng <strong>0 tấn</strong>.</div>`
+            : s.inCone ? html`<div class="xl-calc">= ${n4(cone.m3)} × ((${n2(H * 100)} − ${n4(hCm)}) ÷ ${n2(cone.cm)})³ × ${n4(d)}
+              = <strong>${fmt.fixed(s.tons, 2)} tấn</strong> = ${fmt.kg(s.kg, 1)}</div>`
             : html`<div class="xl-calc">= ${n4(V)} × ${n4(d)} − (3,14 × ${n4(s.r)} × ${n4(s.r)} × (${n4(hCm)} ÷ 100) × ${n4(d)})
               = <strong>${fmt.fixed(Math.max(0, s.tons), 2)} tấn</strong> = ${fmt.kg(Math.max(0, s.kg), 1)}</div>`}
-            <div class="muted">Thể tích còn trong bồn: ${fmt.n(Math.max(0, s.paintM3), 3)} m³ (${fmt.pct((Math.max(0, s.paintM3) / V) * 100)} thể tích bồn)</div>`
+            <div class="muted">Thể tích còn trong bồn: ${fmt.n(Math.max(0, s.paintM3), 3)} m³ (${fmt.pct((Math.max(0, s.paintM3) / V) * 100)} thể tích bồn)</div>
+            ${cone && s.inCone ? html`<div class="muted">Đáy côn cao ${n2(cone.cm)} cm, chứa ${n4(cone.m3)} m³: thân trụ đường kính ${fmt.n(Dm, 4)} m chứa ${fmt.n(V, 3)} m³
+              chỉ cao ${n2(cone.cylCm)} cm mà bồn cao ${n2(H * 100)} cm, nên dưới ${n2(cone.topCm)} cm là đáy côn (quá ${n2(cone.cylCm)} cm công thức Excel ra số âm).</div>` : ''}`
           : ''}`;
 
       // Thể tích / đường kính khác cấu hình bồn → hỏi lưu vào cấu hình (mặc định có), ghi cùng kết quả đo
@@ -949,6 +957,7 @@
     const pre = (shape, mm) => (t && shape0 === shape ? toM(mm) : '');
     const V0 = t && shape0 === 'vcyl' && geo0.valid ? fnum(round(geo0.capacityL / 1000, 3)) : '';
     const H0 = t ? toM(C.tankHeight(t)) : ''; // chiều cao bồn đang có (đã khai báo, hoặc theo loại bồn)
+    const D0 = t && shape0 === 'vcyl' && !base.noD ? toM(base.D) : ''; // đường kính đang lưu của bồn ('' = chưa có)
     const names = into ? store.unitsOf(into).map(sizeName) : [];
     const PICK_H = 66; // chiều cao khung hình trong ô chọn (px, khớp .mp-pic)
     const card = (value, img, name, sub) => html`
@@ -988,7 +997,7 @@
           ${Object.entries(C.TANK_MODELS).map(([k, v]) => card(k, KN.charts.picImg(k, PICK_H), v.label, `${fmt.n(v.m3, 1)} m³`))}
           ${card('size', KN.charts.picImg('6m3', PICK_H, true), html`<span data-slot="size-name">Cỡ khác</span>`, 'gõ số m³')}
         </div>
-        <div class="help" id="t-model-help">Bấm hình để chọn, thể tích và chiều cao tự điền theo loại. Cỡ khác (VD 10 m³): gõ thẳng số m³ vào ô Thể tích bồn bên dưới.</div>
+        <div class="help" id="t-model-help">Bấm hình để chọn, thể tích và chiều cao tự điền theo loại (bồn 2m3 điền cả đường kính 1,274 m). Cỡ khác (VD 10 m³): gõ thẳng số m³ vào ô Thể tích bồn bên dưới.</div>
       </fieldset>
       <input type="hidden" name="shape" value="${shape0}">
       <div class="tank-dims">
@@ -998,7 +1007,7 @@
             <thead><tr><th scope="col">THÔNG SỐ</th><th scope="col">GIÁ TRỊ</th><th scope="col">ĐƠN VỊ</th></tr></thead>
             <tbody>
               ${dimRow('vcyl', 'V', 'THỂ TÍCH BỒN (V)', 'm³', V0)}
-              ${dimRow('vcyl', 'D', 'ĐƯỜNG KÍNH BỒN', 'm', base.noD ? '' : pre('vcyl', base.D))}
+              ${dimRow('vcyl', 'D', 'ĐƯỜNG KÍNH BỒN', 'm', D0)}
               ${outRow('vcyl', 'o-r', 'BÁN KÍNH BỒN', 'm')}
               ${dimRow('vcyl', 'H', 'CHIỀU CAO BỒN', 'm', H0)}
               ${dimRow('hcyl', 'D', 'ĐƯỜNG KÍNH BỒN', 'm', pre('hcyl', base.D))}
@@ -1026,6 +1035,7 @@
     let form;
     let picked = model0;     // hình đang chọn: mã loại bồn · 'size' = cỡ tự nhập (theo V) · '' = chưa chọn
     let heightTyped = false; // chiều cao tự theo loại bồn cho tới khi người dùng tự gõ
+    let diaTyped = false;    // đường kính người dùng đã gõ trong form này: không bao giờ bị thay
     let groupPicked = t ? C.tankGroup(base) : ''; // '' = nhóm tự theo mã bồn cho tới khi người dùng tự chọn
     // Loại chưa chọn riêng: tự theo hình bồn (tote / phuy) và nhóm (chất rắn → bột) cho tới khi người dùng tự chọn
     let kindTouched = !!(t && Object.prototype.hasOwnProperty.call(C.TANK_KINDS, t.kind));
@@ -1105,6 +1115,11 @@
         const h = t && key === model0 ? H0 : toM(info && info.h);
         if (F.vcylH.value !== h) F.vcylH.value = h;
       }
+      // Đường kính: loại xưởng đã cho số (2m3: 1,274 m) thì điền số đó; loại khác giữ số đang lưu của bồn (bồn mới: để trống)
+      if (shape === 'vcyl' && !diaTyped) {
+        const dia = info && info.d && !(t && key === model0) ? toM(info.d) : D0;
+        if (F.vcylD.value !== dia) F.vcylD.value = dia;
+      }
       const { g, geo, errs } = readDims(final);
       Object.entries(errs).forEach(([n, msg]) => setErr(n, msg));
       const dup = existing();
@@ -1172,6 +1187,7 @@
         form.addEventListener('input', (e) => {
           if (e.target.name === 'model') return; // sự kiện change lo
           if (e.target.name === 'vcylH') heightTyped = true;
+          if (e.target.name === 'vcylD') diaTyped = true;
           update();
         });
         form.addEventListener('change', (e) => {
