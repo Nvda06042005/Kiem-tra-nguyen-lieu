@@ -45,6 +45,8 @@
   let session = null;      // { adapter, unwatch } khi đã kết nối máy chủ
   let serverVersion = 0;   // phiên bản dữ liệu máy chủ đã có trên trang (ảnh chụp + các thay đổi đã nhận)
   let deferredChanges = null;
+  let recalcN = 0;          // số phiếu Đo mức được tính lại trong lần ghi đang chạy (sửa đường kính / chiều cao bồn)
+  let lastRecalc = 0;       // … của lần ghi gần nhất đã lưu xong
   let writes = Promise.resolve();
   let version = 0;         // tăng mỗi lần dữ liệu trên trang đổi (dùng cho cache)
   const byTank = new Map(); // id bồn → giao dịch của bồn đó, theo thứ tự thời gian
@@ -201,6 +203,7 @@
       const before = refs();
       const events = [];
       deferredChanges = events;
+      recalcN = 0;
       let result;
       let after = null;
       try {
@@ -210,7 +213,7 @@
         deferredChanges = null;
         useData(before);
       }
-      if (!events.length) return result;
+      if (!events.length) { lastRecalc = 0; return result; }
       const plan = M.plan(before, after);
       let res = null;
       if (plan.size) {
@@ -224,6 +227,7 @@
       }
       if (ws !== session) return result; // đã đăng xuất trong lúc chờ máy chủ
       useData(after);
+      lastRecalc = recalcN;
       if (res && merge(res)) reindex();
       events.forEach(emit);
       return result;
@@ -587,6 +591,15 @@
     }
     if (!old) { out.id = t.id || uid('t'); out.createdAt = now; S.tanks = S.tanks.concat([out]); }
     else S.tanks = S.tanks.map((x) => (x === old ? out : x));
+    // Đổi đường kính / chiều cao bồn → các phiếu Đo mức bằng bảng đã ghi của bồn đó tính lại theo số mới, ghi cùng lần lưu bồn
+    // (xưởng chốt ngày 23/12/2026: phiếu đo luôn tính theo số đang lưu ở bồn — C.sheetRecalc)
+    const redo = old ? C.sheetRecalc(old, out, S.tx) : [];
+    if (redo.length) {
+      const by = new Map(redo.map((x) => [x.id, x]));
+      S.tx = S.tx.map((x) => by.get(x.id) || x);
+      recalcN += redo.length;
+      reindex();
+    }
     emit({ type: 'tank', tankId: out.id });
     return out;
   }
@@ -753,6 +766,8 @@
     saveTank: mutate(saveTank), addTank: mutate(addTank), setTankActive: mutate(setTankActive), deleteTank: mutate(deleteTank),
     saveMaterial: mutate(saveMaterial), deleteMaterial: mutate(deleteMaterial), saveSettings: mutate(saveSettings),
     exportData, importData: mutate(importData),
+    /** Số phiếu Đo mức được tính lại theo đường kính / chiều cao mới ở lần ghi gần nhất (lưu bồn, lưu kết quả đo kèm kích thước). */
+    lastRecalc: () => lastRecalc,
     idle: () => writes,
     uid,
   };

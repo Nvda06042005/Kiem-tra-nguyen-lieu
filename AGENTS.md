@@ -13,7 +13,9 @@
   sửa được ngay trong bảng (lưu vào bồn); ô số đo h **không giới hạn** — tới hoặc sâu hơn đáy bồn thì 0 kg; đừng thêm lại giới hạn.
   **Cách tính bảng Đo mức xưởng chốt** (22/12/2026, migration 026 tính lại phiếu cũ): phần còn lại = chiều cao bồn − h (h đo từ miệng
   bồn xuống mặt chất lỏng); khối lượng = 3,14 × r × r × (phần còn lại ÷ 100) × tỉ trọng (`sheetMass`). Không quay lại công thức Excel
-  cũ V × tỉ trọng − 3,14 × r × r × h × tỉ trọng hay đáy côn; V chỉ để tính %.
+  cũ V × tỉ trọng − 3,14 × r × r × h × tỉ trọng hay đáy côn; V chỉ để tính %. Phiếu đo **luôn tính theo đường kính, chiều cao đang lưu
+  ở bồn** (23/12/2026, migration 028 tính lại một lần): sửa đường kính / chiều cao bồn thì phiếu Đo mức đã ghi của bồn đó tính lại trong
+  cùng lần lưu (`sheetRecalc` trong `store.putTank`); số đo h và tỉ trọng của phiếu giữ nguyên.
 - **Quyền** kiểm tra ở máy chủ (`@Roles` trong controller); ẩn nút trên giao diện chỉ để dễ dùng.
 - Đổi địa chỉ API: sửa cùng lúc `PRODUCTION_API` trong `frontend/js/config.js` và `connect-src` trong `vercel.json`.
 - **Bí mật** (`DATABASE_URL`, mật khẩu cơ sở dữ liệu, `AUTH_SECRET_KEY`, `ADMIN_PASSWORD`, khóa `service_role`) không bao giờ

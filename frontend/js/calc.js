@@ -763,6 +763,65 @@
   }
 
   /**
+   * Đường kính D (m) và chiều cao bồn H (m) mà bảng Đo mức dùng cho bồn u (bồn thường, hoặc phần tử của tankUnits), làm tròn như
+   * các ô của bảng (D 4 chữ số lẻ, H 3 chữ số lẻ); chưa có số nào thì số đó = 0.
+   */
+  function sheetDims(u) {
+    const D = u && u.shape === 'vcyl' && !u.noD && num(u.D) > 0 ? Math.round((num(u.D) / 1000) * 1e4) / 1e4 : 0;
+    const h = tankHeight(u);
+    return { D, H: h > 0 ? Math.round((h / 1000) * 1e3) / 1e3 : 0 };
+  }
+  /**
+   * Phiếu Đo mức bằng bảng x (input.mode = sheet) tính lại với đường kính, chiều cao bồn dims = { D (m), H (m) } — số đo hCm, tỉ
+   * trọng, thể tích V của phiếu giữ nguyên; khối lượng, thể tích còn, mức làm tròn như lúc lưu phiếu. Trả về phiếu mới (cùng id, ghi
+   * D, H đã dùng vào input); phiếu đã đúng số, hoặc không đủ số để tính → null.
+   */
+  function sheetRedo(x, dims) {
+    const inp = x && x.input;
+    if (!inp || inp.mode !== 'sheet' || Array.isArray(inp.parts) || !(dims && dims.D > 0 && dims.H > 0)) return null;
+    const hCm = num(inp.hCm, NaN);
+    if (!(hCm >= 0)) return null;
+    const den = num(x.density) > 0 ? num(x.density) : num(inp.density) > 0 ? num(inp.density) : 1;
+    const s = sheetMass(num(inp.V), dims.D, hCm, den, dims.H);
+    if (!s.ok) return null;
+    const measuredKg = Math.round(s.tons * 1e6) / 1000;
+    const volumeL = Math.round(s.paintM3 * 1e6) / 1000;
+    const heightMm = Math.round(s.leftCm * 1e4) / 1000;
+    const same = num(inp.D) === dims.D && num(inp.H) === dims.H && measuredKg === num(x.measuredKg, NaN)
+      && volumeL === num(x.volumeL, NaN) && heightMm === num(x.heightMm, NaN);
+    return same ? null : { ...x, measuredKg, volumeL, heightMm, input: { ...inp, D: dims.D, H: dims.H } };
+  }
+  /**
+   * Sửa đường kính / chiều cao bồn (mã before → after, cùng id) thì các phiếu Đo mức bằng bảng đã ghi của bồn đó tính lại theo số
+   * mới — xưởng chốt ngày 23/12/2026: phiếu đo luôn tính theo số đang lưu ở bồn. Chỉ bồn có đường kính hoặc chiều cao đổi khác trước
+   * và đủ cả hai số; bồn khác của mã, phiếu nạp / xuất / điều chỉnh, phiếu đo kiểu khác giữ nguyên. txList: mọi phiếu (dạng lưu, mỗi
+   * phiếu của mã gồm nhiều bồn ghi part). Trả về [phiếu đã tính lại] (đối tượng mới, cùng id); không phiếu nào đổi → [].
+   */
+  function sheetRecalc(before, after, txList) {
+    if (!before || !after || before.id !== after.id) return [];
+    const keyOf = (u) => u.part || 0;
+    const was = new Map(tankUnits(before).map((u) => [keyOf(u), sheetDims(u)]));
+    const units = tankUnits(after);
+    const changed = new Map();
+    for (const u of units) {
+      const now = sheetDims(u);
+      const old = was.get(keyOf(u));
+      if (now.D > 0 && now.H > 0 && !(old && old.D === now.D && old.H === now.H)) changed.set(keyOf(u), now);
+    }
+    if (!changed.size) return [];
+    const split = txSplitter(after);
+    const out = [];
+    for (const x of txList || []) {
+      if (!x || x.tankId !== after.id || x.type !== 'measure' || !x.input || x.input.mode !== 'sheet') continue;
+      const [y] = split ? split(x) : [x];
+      const dims = y ? changed.get(units.length > 1 ? y.part : 0) : null;
+      const fixed = dims ? sheetRedo(x, dims) : null;
+      if (fixed) out.push(fixed);
+    }
+    return out;
+  }
+
+  /**
    * Cấu hình bồn trụ đứng có đường kính Dmm (mm) và dung tích đúng capacityL (L): giữ kiểu đáy,
    * tính lại chiều cao thân trụ H. Trả về null nếu dung tích không đủ cho phần đáy.
    */
@@ -1160,7 +1219,7 @@
     sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper,
     tankHeight, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,
-    SHEET_PI, sheetMass, fitVcyl,
+    SHEET_PI, sheetMass, sheetDims, sheetRedo, sheetRecalc, fitVcyl,
     pad, VN_OFFSET_MS, vnParts, vnMs, localKey, toMs, makeKeyFn, keyToDate, keyWeekday, addDays, addYears, daysInMonth, keyRange, daysBetweenKeys, dayStartMs,
     txCompare, replay, balanceAt, dailyLedger, periodSummary, sumLedgers, averageDaily, fifoLots, tankMetrics,
     parseNumber, parseTableText, niceTicks,

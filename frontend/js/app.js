@@ -362,7 +362,11 @@
         || (e.type === 'remote' && (e.full || e.settings))
         || e.type === 'settings');
       const remoteOnly = evts.every((e) => e.type === 'remote');
-      if (remoteOnly && STATIC_PAGES.has(cur.route.name)) return;
+      if (remoteOnly && STATIC_PAGES.has(cur.route.name)) {
+        // Trang tĩnh (Hướng dẫn) không vẽ lại cả trang khi máy khác đổi dữ liệu; phần lấy số liệu (bảng kích thước bồn) thì cập nhật riêng
+        if (cur.page.update) { try { cur.page.update(cur.el, evts[evts.length - 1]); } catch (e) { console.error(e); } }
+        return;
+      }
       if (!full && cur.page.update) {
         try { cur.page.update(cur.el, evts[evts.length - 1]); } catch (e) { console.error(e); redraw(); }
       } else {

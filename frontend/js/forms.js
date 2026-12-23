@@ -585,8 +585,13 @@
         const now = [sizeChanged ? `${fmt.n(capM3, 3)} m³` : '', sizeChanged ? (t.noD ? 'chưa có đường kính' : `${fmt.n((+t.D || 0) / 1000, 4)} m`) : '',
           tallChanged ? (H0 ? `cao ${fmt.n(H0 / 1000, 3)} m` : 'chưa có chiều cao bồn') : ''].filter(Boolean);
         const list = items.length > 1 ? `${items.slice(0, -1).join(', ')} và ${items[items.length - 1]}` : items[0];
+        // Đường kính / chiều cao bồn đổi → các phiếu Đo mức đã ghi của bồn tính lại theo số mới khi lưu (store.putTank)
+        const dims = { D: round(Dm, 4), H: round(H, 3) };
+        const dims0 = C.sheetDims(t);
+        const redoN = dims.D !== dims0.D || dims.H !== dims0.H ? store.txOfTank(t.id).filter((x) => C.sheetRedo(x, dims)).length : 0;
         slot('xl-save-text').innerHTML = html`Lưu ${list} vào cấu hình bồn <strong>${C.tankRef(t)}</strong>
-          <span class="muted">(đang lưu: ${now.join(' · ')})</span>`;
+          <span class="muted">(đang lưu: ${now.join(' · ')})</span>${redoN
+            ? html` — <strong>${fmt.n(redoN, 0)} phiếu Đo mức đã ghi</strong> của bồn sẽ tính lại theo số mới` : ''}`;
       }
       if (!ok) return null;
       let sized = null;
@@ -911,7 +916,9 @@
         const t = store.tank(r.tx.tankId);
         const was = alertNorm(before && before.alert).on;
         const alertMsg = !alertChanged ? '' : r.alert.on ? (was ? 'đổi ngưỡng cảnh báo' : 'bật cảnh báo') : was ? 'tắt cảnh báo' : '';
-        const extras = [r.tank ? `cập nhật ${r.tankWhat || 'kích thước bồn'}` : '', alertMsg].filter(Boolean).join(', ');
+        const redoN = r.tank ? store.lastRecalc() : 0; // phiếu đo cũ của bồn tính lại theo đường kính / chiều cao mới
+        const extras = [r.tank ? `cập nhật ${r.tankWhat || 'kích thước bồn'}` : '', alertMsg, redoN ? `tính lại ${fmt.n(redoN, 0)} phiếu đo cũ theo số mới` : '']
+          .filter(Boolean).join(', ');
         const name = C.tankRef(t);
         const byPack = KN.ui.txPackText(r.tx);
         const msg = {
@@ -1039,6 +1046,7 @@
             </tbody>
           </table>
           <div class="help" data-dim="vcyl">Chưa có đường kính, chiều cao thì để trống, nhập sau cũng được.</div>
+          <div class="help redo-note" data-slot="redo-note" role="status" hidden></div>
           <div class="field" data-dim="table">
             <label for="t-table">Bảng hiệu chuẩn: mỗi dòng "chiều cao (mm) [Tab] thể tích (L)"</label>
             <textarea id="t-table" name="table" rows="8" spellcheck="false" placeholder="0&#9;0&#10;100&#9;52,5&#10;200&#9;148,3" aria-describedby="t-table-err">${shape0 === 'table' ? tableToText(base.table) : ''}</textarea>
@@ -1157,6 +1165,17 @@
       const D = C.parseNumber(F.vcylD.value);
       slot('o-r').textContent = D > 0 ? fmt.n(D / 2, 4) : '—';
       for (const n of ['vcylD', 'vcylH']) setNote(form, n, t && shape0 === 'vcyl' && !F[n].value.trim() ? NO_DATA : '');
+      // Đổi đường kính / chiều cao bồn → khi lưu, các phiếu Đo mức đã ghi của bồn tính lại theo số mới (store.putTank): báo trước
+      let redoN = 0;
+      if (t && shape === 'vcyl') {
+        const Dm = C.parseNumber(F.vcylD.value), Hm = C.parseNumber(F.vcylH.value);
+        const dims = { D: Dm > 0 ? round(Dm, 4) : 0, H: Hm > 0 ? round(Hm, 3) : 0 };
+        const cur = C.sheetDims(t);
+        if (dims.D > 0 && dims.H > 0 && (dims.D !== cur.D || dims.H !== cur.H)) redoN = store.txOfTank(t.id).filter((x) => C.sheetRedo(x, dims)).length;
+      }
+      const redo = slot('redo-note');
+      redo.hidden = !redoN;
+      redo.textContent = redoN ? `Lưu thì ${fmt.n(redoN, 0)} phiếu Đo mức đã ghi của bồn này được tính lại theo đường kính, chiều cao mới.` : '';
       const m3 = (on) => (on && geo ? fmt.n(geo.capacityL / 1000, 3) : '—');
       slot('o-hv').textContent = m3(shape === 'hcyl');
       slot('o-rv').textContent = m3(shape === 'rect');
@@ -1276,7 +1295,8 @@
           }
           const saved = await store.saveTank(input);
           const now = t ? store.tank(t.id) : saved;
-          toast('good', t ? `Đã lưu bồn ${C.tankRef(now)}.` : `Đã thêm bồn ${saved.code}.`);
+          const redoN = store.lastRecalc(); // phiếu Đo mức đã ghi tính lại theo đường kính / chiều cao mới
+          toast('good', t ? `Đã lưu bồn ${C.tankRef(now)}.${redoN ? ` Đã tính lại ${fmt.n(redoN, 0)} phiếu Đo mức theo đường kính, chiều cao mới.` : ''}` : `Đã thêm bồn ${saved.code}.`);
           dlg.close();
           alertToast(now.id);
         } catch (e) {

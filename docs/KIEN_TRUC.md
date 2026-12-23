@@ -94,6 +94,14 @@ Khối lượng (tấn)  = 3,14 × r × r × (Phần còn lại ÷ 100) × d
 - Sửa V, đường kính hoặc chiều cao bồn trong bảng thì trang hỏi lưu luôn vào cấu hình bồn (mặc định có): giữ kiểu đáy, tính lại
   chiều cao thân để dung tích đúng bằng V (`fitVcyl`); chiều cao bồn ghi vào `ref_height_mm` (bồn của mã gồm nhiều bồn:
   `extra.parts[].H`). Kích thước bồn và kết quả đo được ghi trong **một** lần gửi (`store.addMeasure`).
+- **Phiếu đo luôn tính theo số đang lưu ở bồn** (23/12/2026, xưởng nhập đủ đường kính, chiều cao rồi yêu cầu “cập nhật công thức lại”):
+  `store.putTank` so đường kính, chiều cao bảng đo dùng cho từng bồn trước / sau khi lưu (`C.sheetDims`: D làm tròn 4 chữ số lẻ, H 3 chữ
+  số lẻ như các ô của bảng); bồn nào đổi và đủ cả hai số thì các phiếu Đo mức bằng bảng của bồn đó được tính lại (`C.sheetRecalc` →
+  `C.sheetRedo`: giữ hCm, tỉ trọng, V; ghi lại `measured_kg`, `volume_l`, `height_mm` và `input.D`, `input.H`) và gửi cùng lần lưu bồn
+  (nút Sửa, hoặc phiếu Đo mức có lưu kích thước). Trước khi lưu, nút Sửa và ô “Lưu … vào cấu hình bồn” của phiếu báo số phiếu sẽ tính
+  lại; sau khi lưu, thông báo ghi số phiếu đã tính lại (`store.lastRecalc()`). Migration 028 tính lại một lần mọi phiếu đã ghi theo
+  `diameter_m`, `height_m` của view `kovanano_tank_stock` (số trong phiếu lệch không quá 0,5 mm thì giữ). Trang Hướng dẫn: bảng “Kích
+  thước bồn của xưởng” lấy số đang lưu ở các bồn, gộp theo loại bồn.
 - kg ↔ lít quy đổi theo tỉ trọng của lần đo gần nhất của bồn (chưa đo thì 1 kg/L); tỉ trọng của nguyên liệu cũ không còn dùng.
 - Phiếu Đo mức có nút gạt **Đặt ngưỡng cảnh báo** (xem mục **Ngưỡng cảnh báo, nhóm giám sát, loại bồn, bật / tắt dùng bồn**); đổi ngưỡng được ghi cùng
   kết quả đo trong một lần gửi.

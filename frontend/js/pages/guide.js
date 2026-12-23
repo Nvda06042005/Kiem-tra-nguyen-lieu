@@ -35,11 +35,61 @@
     ['g-src', 'Nguồn tham khảo'],
   ];
 
-  /** Kích thước các loại bồn của xưởng, lấy thẳng từ danh sách loại bồn đang dùng để tính. */
+  /**
+   * Một ô của bảng kích thước: list = [{ code, text }] của các bồn cùng loại (text = null: bồn chưa có số này). Mọi bồn cùng một số →
+   * số đó; khác nhau → từng số kèm mã bồn (số nhiều bồn dùng nhất đứng đầu); bồn chưa có số → “chưa có dữ liệu” kèm mã bồn.
+   */
+  function sizeCell(list) {
+    const by = new Map();
+    const none = [];
+    for (const it of list) {
+      if (it.text == null) none.push(it.code);
+      else by.set(it.text, [...(by.get(it.text) || []), it.code]);
+    }
+    if (!by.size) return html`<span class="muted">chưa có dữ liệu</span>`;
+    const codes = (cs) => {
+      const u = [...new Set(cs)];
+      return u.length > 8 ? `${u.slice(0, 8).join(', ')}… (${fmt.n(u.length, 0)} bồn)` : u.join(', ');
+    };
+    const vals = [...by].sort((a, b) => b[1].length - a[1].length);
+    const tag = vals.length > 1 || none.length > 0; // có bồn khác số hoặc chưa có số → ghi mã bồn cạnh từng số
+    return html`${vals.map(([text, cs], i) => html`${i ? html`<br>` : ''}<span class="nowrap">${text}</span>${tag ? html` <span class="muted small">(${codes(cs)})</span>` : ''}`)}${none.length
+      ? html`<br><span class="muted small">chưa có dữ liệu: ${codes(none)}</span>` : ''}`;
+  }
+
+  /**
+   * Kích thước bồn của xưởng theo loại bồn: số đang lưu ở các bồn (xưởng nhập ở nút Sửa của bồn hoặc ngay trong phiếu Đo mức) —
+   * bảng Đo mức và mọi phép tính dùng đúng các số này. Chưa có bồn nào trên trang thì theo số của loại bồn.
+   */
   function sizeTable() {
-    return html`<div class="table-wrap"><table class="data">
-                <thead><tr><th>Loại bồn</th><th class="num">Thể tích</th><th class="num">Chiều cao</th><th class="num">Đường kính</th></tr></thead>
-                <tbody>${Object.values(C.TANK_MODELS).map((x) => html`<tr><td>${x.label}</td><td class="num">${fmt.n(x.m3, 1)} m³</td><td class="num">${x.h ? `${fmt.n(x.h / 1000, 2)} m` : '—'}</td><td class="num">${x.d ? `${fmt.n(x.d / 1000, 3)} m` : '—'}</td></tr>`)}</tbody>
+    const store = KN.store;
+    const units = store && store.connected ? store.tanksSorted() : [];
+    const head = html`<thead><tr><th>Loại bồn</th>${units.length ? html`<th class="num">Số bồn</th>` : ''}<th class="num">Thể tích</th><th class="num">Chiều cao bồn</th><th class="num">Đường kính</th></tr></thead>`;
+    if (!units.length) {
+      return html`<div class="table-wrap"><table class="data">${head}
+                <tbody>${Object.values(C.TANK_MODELS).map((x) => html`<tr><td>${x.label}</td><td class="num">${fmt.n(x.m3, 1)} m³</td><td class="num">${x.h ? `${fmt.n(x.h / 1000, 3)} m` : '—'}</td><td class="num">${x.d ? `${fmt.n(x.d / 1000, 4)} m` : '—'}</td></tr>`)}</tbody>
+              </table></div>`;
+    }
+    const groups = new Map();
+    for (const u of units) {
+      const key = C.tankModels(u)[0] || '';
+      groups.set(key, [...(groups.get(key) || []), u]);
+    }
+    const order = Object.keys(C.TANK_MODELS);
+    const rank = (k) => (!k ? 1e9 : order.includes(k) ? order.indexOf(k) : 1e6 + (C.modelInfo(k) ? C.modelInfo(k).m3 : 0));
+    const rows = [...groups].sort((a, b) => rank(a[0]) - rank(b[0])).map(([key, list]) => {
+      const cell = (get) => sizeCell(list.map((u) => ({ code: u.code, text: get(u) })));
+      return html`<tr>
+                  <td>${key && C.modelInfo(key) ? C.modelInfo(key).label : html`<span class="muted">Chưa chọn loại bồn</span>`}</td>
+                  <td class="num">${fmt.n(list.length, 0)}</td>
+                  <td class="num">${cell((u) => { const g = store.geoOf(u); return g.valid ? `${fmt.n(g.capacityL / 1000, 3)} m³` : null; })}</td>
+                  <td class="num">${cell((u) => (C.tankHeight(u) > 0 ? `${fmt.n(C.tankHeight(u) / 1000, 3)} m` : null))}</td>
+                  <td class="num">${cell((u) => (u.shape === 'vcyl' && !u.noD && +u.D > 0 ? `${fmt.n(u.D / 1000, 4)} m` : null))}</td>
+                </tr>`;
+    });
+    return html`<div class="table-wrap"><table class="data size-table">
+                <caption class="sr-only">Kích thước bồn của xưởng theo loại bồn — số đang lưu ở các bồn</caption>${head}
+                <tbody>${rows}</tbody>
               </table></div>`;
   }
 
@@ -70,10 +120,11 @@
               <h2>2. Cách tính thể tích bồn</h2>
               <p>Mọi kích thước là kích thước <strong>bên trong</strong> bồn. Form bồn nhập theo mét; bên trong hệ thống quy ra mm, mức h đo từ điểm thấp nhất của bồn, thể tích tính ra mm³ rồi chia 1.000.000 để ra lít. R = D/2.</p>
               <h3>Kích thước bồn của xưởng</h3>
-              ${sizeTable()}
+              <div data-slot="sizes">${sizeTable()}</div>
               <ul class="formula-list">
-                <li>Chiều cao tính từ miệng bồn tới đáy. Loại chưa có chiều cao (dấu —): có số đo thì nhập vào ô Chiều cao bồn ở nút <strong>Sửa</strong>.</li>
-                <li><strong>Đường kính</strong>: bồn 2m3 là <strong>1,274 m</strong> (số xưởng cho ngày 22/12/2026, chọn hình 2m3 thì tự điền). Loại khác (dấu —) do xưởng tự nhập cho từng bồn, ở nút <strong>Sửa</strong> của bồn hoặc ở phiếu Đo mức. Bồn chưa nhập thì ô này để trống, ghi “chưa có dữ liệu” — hệ thống không tự tính, không điền số tạm.</li>
+                <li>Số trong bảng là <strong>số đang lưu ở các bồn</strong> (nhập ở nút <strong>Sửa</strong> của bồn hoặc ngay trong phiếu <strong>Đo mức</strong>); bảng Đo mức và mọi phép tính dùng đúng các số này. Bồn cùng loại mà khác số thì ghi từng số kèm mã bồn; bồn chưa có số thì ghi “chưa có dữ liệu” kèm mã bồn.</li>
+                <li>Chiều cao tính từ miệng bồn tới đáy; bồn chưa khai báo thì theo loại bồn (số xưởng cho). Chưa có thì nhập vào ô Chiều cao bồn ở nút <strong>Sửa</strong> hoặc trong phiếu Đo mức.</li>
+                <li><strong>Đường kính</strong>: bồn 2m3 là <strong>1,274 m</strong> (số xưởng cho ngày 22/12/2026, chọn hình 2m3 thì tự điền). Loại khác do xưởng tự nhập cho từng bồn, ở nút <strong>Sửa</strong> của bồn hoặc ở phiếu Đo mức. Bồn chưa nhập thì ô này để trống, ghi “chưa có dữ liệu” — hệ thống không tự tính, không điền số tạm.</li>
               </ul>
               <h3>Bồn trụ đứng</h3>
               <ul class="formula-list">
@@ -104,6 +155,7 @@
                 <li>Bồn 2,1 m³ (đường kính 1,274 m, cao 1,85 m) đo 100 cm, tỉ trọng 1 → còn 85 cm → 3,14 × 0,637 × 0,637 × 0,85 × 1 = <strong>1,08 tấn</strong> (1.083 kg).</li>
                 <li>Thể tích bồn (V) không dùng để tính khối lượng, chỉ để ra <strong>% thể tích bồn</strong> = thể tích còn ÷ V × 100. Bồn trụ đường kính 1,274 m cao 1,85 m chứa tới 3,14 × 0,637 × 0,637 × 1,85 = 2,357 m³ khi đầy tới miệng, hơn 2,1 m³ ghi ở bồn: đo trống ít hơn khoảng 20 cm thì ra trên 100%.</li>
                 <li>Thể tích, đường kính và chiều cao bồn lấy theo số đã lưu của bồn; số nào chưa có thì ô đó trống — nhập vào mới tính được (đường kính và chiều cao bồn đều cần). Nhập hoặc sửa trong bảng thì hệ thống hỏi lưu luôn vào bồn. Tỉ trọng của lần đo gần nhất dùng để quy đổi kg ↔ lít của bồn (chưa đo lần nào thì tạm tính 1).</li>
+                <li><strong>Phiếu đo luôn tính theo số đang lưu ở bồn</strong>: sửa đường kính hoặc chiều cao của bồn (nút <strong>Sửa</strong>, hoặc ngay trong phiếu Đo mức) thì các phiếu Đo mức đã ghi của bồn đó được tính lại theo số mới trong cùng lần lưu — số đo h và tỉ trọng của phiếu giữ nguyên; trước khi lưu, hệ thống báo số phiếu sẽ tính lại. Ngày 23/12/2026, sau khi xưởng nhập đủ đường kính, chiều cao, mọi phiếu đo đã ghi được tính lại theo số đang lưu ở bồn.</li>
                 <li>Ô h <strong>không giới hạn</strong>: nhập đúng số đã đo. h bằng hoặc lớn hơn chiều cao bồn (VD bồn 2,1 m³: từ <strong>185 cm</strong>) thì tính tới đáy bồn: 0 tấn, phiếu ghi rõ; bồn thật cao hơn thì sửa ô Chiều cao bồn. Không bao giờ ra số âm.</li>
                 <li>Cách tính này xưởng chốt ngày 22/12/2026, thay cho công thức cũ <code>V × Tỉ trọng − 3,14 × r × r × (h ÷ 100) × Tỉ trọng</code> (và phần đáy côn); các phiếu Đo mức đã ghi trước đó được tính lại theo cách mới.</li>
                 <li>Mã gồm nhiều bồn (VD 117, 125): đo riêng từng bồn — ô Bồn có “117 — 6m3” và “117 — 20m3”. Thể tích điền sẵn theo loại bồn, đường kính của mỗi bồn chỉ phải nhập ở lần đo đầu.</li>
@@ -264,6 +316,7 @@
         </div>`;
     },
     mount(root, param, query) {
+      this._root = root;
       const go = (id, smooth) => {
         const sec = root.querySelector('#' + id);
         if (!sec) return;
@@ -279,5 +332,11 @@
       const want = query && query.sec;
       if (want && SECTIONS.some(([id]) => id === want)) requestAnimationFrame(() => go(want, false));
     },
+    /** Dữ liệu đổi (máy này hoặc máy khác sửa kích thước bồn) → vẽ lại bảng kích thước bồn của xưởng. */
+    update() {
+      const box = this._root && this._root.querySelector('[data-slot="sizes"]');
+      if (box) box.innerHTML = sizeTable();
+    },
+    unmount() { this._root = null; },
   };
 })();

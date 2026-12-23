@@ -303,6 +303,62 @@ test('bảng đo bồn: phần còn lại = chiều cao bồn − h; khối lư�
 /** Bồn trụ đứng loại key, đường kính D (mm, 0 = chưa nhập); o: trường khác (VD refHeightMm). */
 const kindTank = (key, D = 0, o = {}) => ({ ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, D, C.modelInfo(key).m3 * 1000), models: [key], ...o });
 
+test('phiếu đo tính theo số đang lưu ở bồn: sửa đường kính / chiều cao thì phiếu Đo mức bằng bảng của bồn đó tính lại (xưởng chốt 23/12/2026)', () => {
+  const t104 = { ...kindTank('2m3', 1274, { refHeightMm: 1850 }), id: 't104', code: '104' };
+  assert.deepEqual(C.sheetDims(t104), { D: 1.274, H: 1.85 });
+  assert.deepEqual(C.sheetDims({ ...t104, noD: true }), { D: 0, H: 1.85 }, 'chưa có đường kính');
+  assert.deepEqual(C.sheetDims(kindTank('35m3')), { D: 0, H: 0 }, '35m3 chưa nhập gì');
+  assert.deepEqual(C.sheetDims({ ...kindTank('2m3', 1274.44), refHeightMm: 1850.4 }), { D: 1.2744, H: 1.85 }, 'làm tròn như ô của bảng đo');
+  assert.deepEqual(C.sheetDims({ shape: 'rect', L: 1000, W: 1000, H: 1000 }), { D: 0, H: 0 }, 'bồn hộp không dùng bảng đo');
+
+  // Phiếu ghi lúc bồn 104 cao 1,85 m: đo 100 cm, tỉ trọng 1 → 1.082,997 kg
+  const s = C.sheetMass(2.1, 1.274, 100, 1, 1.85);
+  const slip = (id, o = {}) => ({
+    id, tankId: 't104', type: 'measure', ts: '2026-12-22T01:00:00.000Z', density: 1,
+    measuredKg: Math.round(s.tons * 1e6) / 1000, volumeL: Math.round(s.paintM3 * 1e6) / 1000, heightMm: Math.round(s.leftCm * 1e4) / 1000,
+    input: { mode: 'sheet', V: 2.1, D: 1.274, H: 1.85, hCm: 100, density: 1 }, ...o,
+  });
+  const x1 = slip('x1');
+  assert.equal(x1.measuredKg, 1082.997);
+  assert.equal(C.sheetRedo(x1, { D: 1.274, H: 1.85 }), null, 'đã đúng số');
+  const r = C.sheetRedo(x1, { D: 1.274, H: 1.9 });
+  assert.deepEqual([r.id, r.tankId, r.ts, r.measuredKg, r.volumeL, r.heightMm, r.input],
+    ['x1', 't104', x1.ts, 1146.703, 1146.703, 900, { mode: 'sheet', V: 2.1, D: 1.274, H: 1.9, hCm: 100, density: 1 }]);
+  assert.equal(x1.measuredKg, 1082.997, 'phiếu cũ không bị sửa tại chỗ');
+  // Tỉ trọng của phiếu nhân thẳng (phiếu thiếu tỉ trọng ở cột thì lấy trong input, không có thì 1); tới / quá đáy bồn → 0
+  near(C.sheetRedo(slip('x3', { density: 1.2 }), { D: 1.3, H: 1.85 }).measuredKg, 3.14 * 0.65 * 0.65 * 0.85 * 1.2 * 1000, 1e-9);
+  near(C.sheetRedo(slip('x4', { density: null, input: { ...x1.input, density: 0.8 } }), { D: 1.3, H: 1.85 }).measuredKg, 3.14 * 0.65 * 0.65 * 0.85 * 0.8 * 1000, 1e-9);
+  const deep = C.sheetRedo(slip('x2', { input: { ...x1.input, hCm: 200 } }), { D: 1.274, H: 1.9 });
+  assert.deepEqual([deep.measuredKg, deep.volumeL, deep.heightMm], [0, 0, 0]);
+  // Chưa đủ số, phiếu kiểu khác, phiếu cũ đo cả hai bồn: không tính
+  assert.equal(C.sheetRedo(x1, { D: 1.274, H: 0 }), null);
+  assert.equal(C.sheetRedo(x1, { D: 0, H: 1.9 }), null);
+  assert.equal(C.sheetRedo({ ...x1, input: { mode: 'kg', kg: 50 } }, { D: 1.274, H: 1.9 }), null);
+  assert.equal(C.sheetRedo({ ...x1, input: { ...x1.input, parts: [] } }, { D: 1.274, H: 1.9 }), null);
+  assert.equal(C.sheetRedo({ ...x1, input: { ...x1.input, hCm: undefined } }, { D: 1.274, H: 1.9 }), null);
+
+  // sheetRecalc: chỉ khi đường kính / chiều cao của bồn đổi và đủ cả hai số; phiếu nạp, phiếu của bồn khác giữ nguyên
+  const x2 = slip('x2', { input: { ...x1.input, hCm: 200 } });
+  const list = [x1, x2, { id: 'r1', tankId: 't104', type: 'refill', qtyKg: 500 }, slip('o1', { tankId: 't105' })];
+  assert.deepEqual(C.sheetRecalc(t104, { ...t104, alert: { on: true, kg: 90 } }, list), [], 'sửa mục khác: không tính lại');
+  assert.deepEqual(C.sheetRecalc(t104, { ...t104, refHeightMm: 1900 }, list).map((x) => [x.id, x.measuredKg, x.input.H]), [['x1', 1146.703, 1.9], ['x2', 0, 1.9]]);
+  assert.deepEqual(C.sheetRecalc(t104, { ...C.resizeTank(t104, 1300, 2100), refHeightMm: 1850 }, list).map((x) => [x.id, x.input.D]), [['x1', 1.3], ['x2', 1.3]]);
+  assert.deepEqual(C.sheetRecalc(t104, { ...t104, noD: true }, list), [], 'xóa đường kính: chưa đủ số thì giữ nguyên');
+  assert.deepEqual(C.sheetRecalc(null, t104, list), [], 'bồn mới');
+  assert.deepEqual(C.sheetRecalc(t104, { ...t104, id: 't999', refHeightMm: 1900 }, list), [], 'khác mã');
+  assert.equal(list[0].measuredKg, 1082.997, 'danh sách phiếu không bị sửa tại chỗ');
+
+  // Mã gồm nhiều bồn: chỉ bồn đổi số (117 bồn số 2: Ø 2,4 → 2,5 m); phiếu ghi part, phiếu không ghi part là của bồn basePart
+  const t117 = { ...kindTank('6m3'), id: 't117', code: '117', models: ['6m3', '20m3'], basePart: 1,
+    parts: [{ n: 1, capL: 6000, D: 1900, H: 2100 }, { n: 2, capL: 20000, D: 2400, H: 4400 }] };
+  const on117 = (id, part, o = {}) => slip(id, { tankId: 't117', ...(part ? { part } : {}), input: { mode: 'sheet', V: 20, D: 2.4, H: 4.4, hCm: 100, density: 1, ...o } });
+  const list117 = [on117('p2', 2), on117('p1', 1, { V: 6, D: 1.9, H: 2.1 }), on117('p0', 0, { V: 6, D: 1.9, H: 2.1 })];
+  const wider = { ...t117, parts: [t117.parts[0], { ...t117.parts[1], D: 2500 }] };
+  assert.deepEqual(C.sheetRecalc(t117, wider, list117).map((x) => [x.id, x.part, x.measuredKg, x.input.D]), [['p2', 2, 16681.25, 2.5]]);
+  const taller1 = { ...t117, parts: [{ ...t117.parts[0], H: 2200 }, t117.parts[1]] };
+  assert.deepEqual(C.sheetRecalc(t117, taller1, list117).map((x) => [x.id, x.input.H]), [['p1', 2.2], ['p0', 2.2]], 'phiếu không ghi part: của bồn số 1');
+});
+
 test('chiều cao bồn: số đã khai báo, chưa có thì theo loại bồn; bảng đo giữ đúng công thức Excel, đo tới đáy bồn là 0 kg', () => {
   assert.deepEqual(['2m3', '6m3', '7m3', '14m3', '20m3', '50m3', '35m3', '75m3', 'tote', 'phuy', '10m3'].map((k) => C.tankHeight(kindTank(k))),
     [1850, 2100, 2500, 4940, 4400, 5800, 0, 0, 0, 0, 0]);

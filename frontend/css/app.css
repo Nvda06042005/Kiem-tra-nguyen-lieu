@@ -1357,6 +1357,10 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
 .log-sum { margin: 0 0 12px; }
 /* Bảng lịch sử tất cả bồn (cuối trang Lịch sử nạp, Tiêu thụ): dòng ghi cách sắp xếp sát bảng */
 .all-card .all-sort { margin: 0 0 8px; }
+/* Nút Sửa bồn: báo trước số phiếu Đo mức sẽ tính lại theo đường kính / chiều cao mới */
+.help.redo-note { color: var(--info-ink); font-weight: 500; }
+/* Trang Hướng dẫn: bảng kích thước bồn theo số đang lưu — mã bồn nhỏ cạnh từng số nên ô được xuống dòng */
+.data.size-table td.num { white-space: normal; }
 .cs-answer > .ic, .log-sum > .ic { flex: none; margin-top: 4px; color: var(--info-ink); }
 .cs-answer p { margin: 0; }
 .cs-big { font-size: 18px; letter-spacing: -.01em; }

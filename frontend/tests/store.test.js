@@ -786,6 +786,64 @@ test('bảng đo bồn: lưu kích thước bồn mới cùng kết quả đo tr
   assert.equal(srv.db.tanks.get('t101').geometry.D, 1900);
 });
 
+test('sửa đường kính / chiều cao bồn: phiếu Đo mức bằng bảng đã ghi của bồn tính lại trong CÙNG lần ghi, máy khác thấy số mới', async () => {
+  const srv = server();
+  const A = device();
+  const B = device();
+  await A.store.open(srv.adapter());
+  await B.store.open(srv.adapter());
+  const C = require('../js/calc.js');
+  const sheet = (h, H, D = 1.274, den = 1) => {
+    const s = C.sheetMass(2.1, D, h, den, H);
+    return { type: 'measure', tankId: 't104', density: den, measuredKg: Math.round(s.tons * 1e6) / 1000, volumeL: Math.round(s.paintM3 * 1e6) / 1000,
+      heightMm: Math.round(s.leftCm * 1e4) / 1000, input: { mode: 'sheet', V: 2.1, D, H, hCm: h, density: den } };
+  };
+  // Bồn 104 loại 2m3: Ø 1,274 m cao 1,85 m; đo 100 cm, tỉ trọng 1 → 1.082,997 kg; nạp 500 kg sau đó
+  await A.store.saveTank({ ...C.resizeTank(A.store.tank('t104'), 1274, 2100), models: ['2m3'], refHeightMm: 1850 });
+  await A.store.addTx({ ...sheet(100, 1.85), ts: ago(30) });
+  await A.store.addTx({ type: 'refill', tankId: 't104', ts: ago(20), qtyKg: 500, unit: 'kg' });
+  await A.store.addTx({ type: 'measure', tankId: 't105', ts: ago(25), measuredKg: 300 });
+  assert.equal(A.store.metrics('t104').balanceKg, 1582.997);
+  const measureRow = () => [...srv.db.tx.values()].find((x) => x.tank_id === 't104' && x.type === 'measure');
+  const applies = () => srv.calls.filter((c) => c === 'apply').length;
+
+  // Sửa mục khác (ngưỡng cảnh báo): không tính lại
+  await A.store.saveTank({ ...A.store.tank('t104'), alert: { on: true, kg: 90, unit: 'kg' } });
+  assert.equal(A.store.lastRecalc(), 0);
+  assert.equal(Number(measureRow().measured_kg), 1082.997);
+
+  // Sửa chiều cao 1,85 → 1,9 m (nút Sửa): phiếu đo tính lại — còn 90 cm — ghi cùng lần lưu bồn; phiếu nạp, bồn khác giữ nguyên
+  const n0 = applies();
+  await A.store.saveTank({ ...A.store.tank('t104'), refHeightMm: 1900 });
+  assert.equal(applies(), n0 + 1, 'một lần ghi');
+  assert.equal(A.store.lastRecalc(), 1);
+  assert.deepEqual([Number(measureRow().measured_kg), Number(measureRow().volume_l), Number(measureRow().height_mm), measureRow().input.H, measureRow().input.hCm],
+    [1146.703, 1146.703, 900, 1.9, 100]);
+  assert.equal(A.store.metrics('t104').balanceKg, 1646.703);
+  assert.equal(A.store.metrics('t105').balanceKg, 300);
+  await tick(20);
+  assert.equal(B.store.metrics('t104').balanceKg, 1646.703, 'máy khác thấy số mới');
+  assert.equal(B.store.txAll().find((x) => x.tankId === 't104' && x.type === 'measure').input.H, 1.9);
+
+  // Lưu kết quả đo kèm chiều cao mới (ô Chiều cao bồn của phiếu Đo mức): phiếu đo cũ tính lại theo 2 m, phiếu mới lưu đúng số nhập
+  const n1 = applies();
+  await A.store.addMeasure({ ...sheet(150, 2), ts: ago(10) }, { ...A.store.tank('t104'), refHeightMm: 2000 });
+  assert.equal(applies(), n1 + 1, 'một lần ghi');
+  assert.equal(A.store.lastRecalc(), 1);
+  const rows = [...srv.db.tx.values()].filter((x) => x.tank_id === 't104' && x.type === 'measure').sort((a, b) => a.ts.localeCompare(b.ts));
+  assert.deepEqual(rows.map((x) => [Number(x.measured_kg), x.input.H]), [[1274.115, 2], [Math.round(C.sheetMass(2.1, 1.274, 150, 1, 2).tons * 1e6) / 1000, 2]]);
+  assert.equal(A.store.lastRecalc(), 1);
+
+  // Kết quả đo lỗi → không ghi gì: kích thước bồn, phiếu cũ giữ nguyên
+  await assert.rejects(A.store.addMeasure({ ...sheet(150, 2.2), ts: new Date(Date.now() + 3600e3).toISOString() }, { ...A.store.tank('t104'), refHeightMm: 2200 }), /tương lai/);
+  assert.equal(Number(srv.db.tanks.get('t104').ref_height_mm), 2000);
+  assert.equal(Number(measureRow().measured_kg), 1274.115);
+  // Xóa đường kính (chưa có): chưa đủ số thì phiếu giữ nguyên
+  await A.store.saveTank({ ...C.resizeTank(A.store.tank('t104'), 0, 2100), models: ['2m3'] });
+  assert.equal(A.store.lastRecalc(), 0);
+  assert.equal(Number(measureRow().measured_kg), 1274.115);
+});
+
 test('ánh xạ dòng: planRows/fromRows giữ nguyên dữ liệu qua máy chủ', () => {
   const tx = { id: 'x1', tankId: 't1', type: 'refill', ts: '2026-12-16T01:02:03.456Z', qtyKg: 12.345678, unit: 'kg', lot: 'L01', createdAt: 1765846923456, demo: true, custom: { a: 1 } };
   const plan = { materials: { insert: [], update: [], delete: ['m9'] }, tanks: { insert: [], update: [], delete: [] }, tx: { insert: [tx], update: [], delete: [] }, settings: { plantName: 'X', theme: 'dark' } };
