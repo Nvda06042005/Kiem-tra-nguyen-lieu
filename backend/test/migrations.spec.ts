@@ -941,6 +941,27 @@ describeDb('migration trên PostgreSQL', () => {
     expect(note('kovanano_tank_stock.fill_pct')).not.toContain('đáy côn');
   });
 
+  it('027: cột size của view kovanano_tank_stock có chú thích loại bồn (như dòng dưới mã bồn ở trang Bồn chứa) — không đổi dữ liệu', async () => {
+    const db = await createDatabase('kovanano_migrations_027');
+    await applyMigrations(db, upTo(26));
+    const read = () => Promise.all(['kovanano_tanks', 'kovanano_tx', 'kovanano_tank_stock'].map((t) => sql(db, `select * from ${t} order by 1`)));
+    const before = await read();
+    expect(await applyMigrations(db, upTo(27))).toEqual(['027_tank_type_column_note.sql']);
+    expect(await read()).toEqual(before);
+
+    const [n] = await sql<{ size: string; view: string }>(db, `select
+        col_description('kovanano_tank_stock'::regclass, (select attnum from pg_attribute where attrelid = 'kovanano_tank_stock'::regclass and attname = 'size')) as size,
+        obj_description('kovanano_tank_stock'::regclass, 'pg_class') as view`);
+    expect(n.size).toContain('giống dòng nhỏ dưới mã bồn ở bảng Bồn chứa');
+    expect(n.size).toContain('Trống = chưa chọn loại bồn');
+    expect(n.view).toContain('size: loại bồn');
+    expect(n.view).toContain('diameter_m: đường kính xưởng đã nhập');
+    // Cột size đúng loại bồn trang web ghi dưới mã bồn: 101 → 2m3, tote 103 → Tote, 113 chưa chọn → trống, 117 → 6m3 / 20m3, 125 → 14m3
+    const sizes = await sql<{ tank_id: string; size: string | null }>(db,
+      `select tank_id, size from kovanano_tank_stock where tank_id in ('t101', 't103', 't113', 't117~1', 't117~2', 't125~2') order by tank_id`);
+    expect(sizes.map((r) => `${r.tank_id}:${r.size ?? ''}`)).toEqual(['t101:2m3', 't103:Tote', 't113:', 't117~1:6m3', 't117~2:20m3', 't125~2:14m3']);
+  });
+
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {
     const uid = '11111111-2222-3333-4444-555555555555';
     await sql(url, `

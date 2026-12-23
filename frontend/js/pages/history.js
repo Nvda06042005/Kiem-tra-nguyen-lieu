@@ -1,6 +1,7 @@
 /*
- * KovaNano — Trang Lịch sử nạp (chọn bồn trước → các lần nạp của riêng bồn đó, có lịch từ ngày – đến ngày)
- * và Nhật ký giao dịch (mọi bồn, có bộ lọc). Bấm tên cột để sắp xếp tăng dần, bấm lần nữa để giảm dần.
+ * KovaNano — Trang Lịch sử nạp (chọn bồn trước → các lần nạp của riêng bồn đó, có lịch từ ngày – đến ngày; cuối trang là bảng
+ * lịch sử nạp tất cả bồn, có khoảng ngày riêng) và Nhật ký giao dịch (mọi bồn, có bộ lọc). Bấm tên cột để sắp xếp tăng dần,
+ * bấm lần nữa để giảm dần.
  */
 (function () {
   'use strict';
@@ -39,9 +40,12 @@
   }
 
   const delBtn = (x) => html`<button type="button" class="btn btn-sm btn-ghost" data-action="tx-delete" data-id="${x.id}" title="Xóa giao dịch">${icon('trash')}<span class="sr-only">Xóa giao dịch lúc ${fmt.dt(x.ts)}</span></button>`;
-  const more = (shown, total) => (total > shown
-    ? html`<div class="more-row"><span class="muted">Đang hiển thị ${fmt.n(shown, 0)}/${fmt.n(total, 0)} dòng.</span><button type="button" class="btn btn-sm" data-act="more">Hiển thị thêm ${Math.min(PAGE, total - shown)} dòng</button></div>`
+  const more = (shown, total, act = 'more') => (total > shown
+    ? html`<div class="more-row"><span class="muted">Đang hiển thị ${fmt.n(shown, 0)}/${fmt.n(total, 0)} dòng.</span><button type="button" class="btn btn-sm" data-act="${act}">Hiển thị thêm ${Math.min(PAGE, total - shown)} dòng</button></div>`
     : '');
+  /** Ô Bồn trong bảng nhiều bồn: mã bồn (bấm để mở bồn) + tên bồn của mã gồm nhiều bồn (VD "117 6m3"). */
+  const tankCell = (t) => html`<td class="nowrap"><a href="#/tank/${encodeURIComponent(t.id)}">${t.code}</a>${t.partName ? html` <span class="muted">${t.partName}</span>` : ''}</td>`;
+  const tankText = (t) => [t.code, t.partName].filter(Boolean).join(' ');
 
   /** Bấm tên cột (nút data-sort) → đổi cách sắp xếp rồi vẽ lại, giữ tiêu điểm trên nút vừa bấm. */
   function bindSort(root, s, draw) {
@@ -70,8 +74,9 @@
   const rfGet = (o, k) => (k === 'ts' ? Date.parse(o.x.ts) : k === 'kg' ? o.kg : k === 'L' ? o.L : k === 'pack' ? (o.pk ? o.pk.items : null)
     : k === 'before' ? (o.r ? o.r.before : null) : k === 'after' ? (o.r ? o.r.after : null) : o.pctAfter);
 
-  function refillData() {
-    const res = query({ types: ['refill'], range: R.range, tank: R.tank });
+  /** Các lần nạp trong khoảng range của một bồn (tank) hoặc mọi bồn (tank = ''), kèm kg, lít, quy cách, mức sau nạp; xếp theo sort. */
+  function refillRows(range, tank, sort, get) {
+    const res = query({ types: ['refill'], range, tank });
     const st = KN.store;
     res.rows.forEach((o) => {
       const dens = o.x.density || st.densityOf(o.t);
@@ -84,9 +89,10 @@
       o.pctAfter = capL > 0 && o.r ? (o.r.after / dens / capL) * 100 : null;
     });
     res.last = res.rows[0] || null; // mới nhất (trước khi xếp theo cột)
-    res.rows = KN.ui.sortBy(res.rows, R.sort, rfGet, newestFirst);
+    res.rows = KN.ui.sortBy(res.rows, sort, get, newestFirst);
     return res;
   }
+  const refillData = () => refillRows(R.range, R.tank, R.sort, rfGet);
 
   /** Lượng nạp theo ngày; khoảng dài gộp theo tuần (> 92 ngày) hoặc theo tháng (> 400 ngày). */
   function refillChart(root, rows, from, to) {
@@ -214,12 +220,96 @@
     }]);
   }
 
+  /* ---------------- Lịch sử nạp tất cả bồn — bảng cuối trang, có khoảng ngày riêng, xem được cả khi chưa chọn bồn ---------------- */
+  const RA = { range: { preset: '30d' }, limit: PAGE, sort: { k: 'ts', dir: -1 } };
+  const RA_COLS = [RF_COLS[0], { k: 'tank', label: 'Bồn' }, ...RF_COLS.slice(1)];
+  const raGet = (o, k) => (k === 'tank' ? C.tankRef(o.t) : rfGet(o, k));
+  const allRefills = () => refillRows(RA.range, '', RA.sort, raGet);
+  const sumOf = (rows, k) => rows.reduce((a, o) => a + o[k], 0);
+  const tankCount = (rows) => new Set(rows.map((o) => o.t.id)).size;
+
+  function allRefillCard() {
+    return html`
+      <section class="card all-card" data-slot="all" aria-labelledby="rfa-title">
+        <header class="card-head wrap"><div><h2 id="rfa-title">Lịch sử nạp tất cả bồn</h2>
+          <p class="card-sub">Mọi lần nạp của mọi bồn, mới nhất trước · khoảng ngày của bảng này chọn riêng ở đây</p></div></header>
+        <div class="toolbar">
+          ${KN.ui.rangeControls(RA.range, 'rfa')}
+          <div class="toolbar-end"><button type="button" class="btn" data-act="xlsx-all">${icon('sheet')}Xuất Excel</button></div>
+        </div>
+        <div data-slot="all-body" aria-live="polite"></div>
+      </section>`;
+  }
+
+  function allRefillBody(res) {
+    const { rows } = res;
+    const kg = sumOf(rows, 'kg'), L = sumOf(rows, 'L');
+    const shown = rows.slice(0, RA.limit);
+    return html`
+      <p class="log-sum">${icon('calendar')}<span><strong>Tất cả bồn</strong> từ <strong>${fmt.dayKey(res.from)}</strong> đến <strong>${fmt.dayKey(res.to)}</strong>:
+        nạp <strong>${fmt.n(rows.length, 0)} lần</strong>${rows.length ? ` vào ${fmt.n(tankCount(rows), 0)} bồn` : ''}, tổng <strong>${fmt.kg(kg, 1)}</strong> <span class="muted">(${fmt.n(kg / 1000, 3)} tấn)</span></span></p>
+      ${rows.length
+        ? html`<p class="muted small all-sort">${KN.ui.sortNote(RA_COLS, RA.sort, WORDS)}</p>
+          <div class="table-wrap scroll-y"><table class="data">
+            <caption class="sr-only">Lịch sử nạp tất cả bồn — bấm tên cột để sắp xếp</caption>
+            <thead><tr>${RA_COLS.map((c) => KN.ui.sortTh(c, RA.sort))}<th class="actions"><span class="sr-only">Xóa</span></th></tr></thead>
+            <tbody>${shown.map((o) => html`<tr>
+              <td class="nowrap">${fmt.dt(o.x.ts)}</td>
+              ${tankCell(o.t)}
+              <td class="num strong">${fmt.n(o.kg, 1)}</td>
+              <td class="nowrap">${o.packText || html`<span class="muted">—</span>`}</td>
+              <td class="num">${fmt.n(o.L, 1)}</td>
+              <td class="num">${o.r ? fmt.n(o.r.before, 1) : '—'}</td>
+              <td class="num">${o.r ? fmt.n(o.r.after, 1) : '—'}</td>
+              <td class="num">${o.pctAfter == null ? '—' : fmt.pct(o.pctAfter)}</td>
+              <td class="actions">${delBtn(o.x)}</td>
+            </tr>`)}</tbody>
+            <tfoot><tr><th scope="row" colspan="2">Tổng ${fmt.n(rows.length, 0)} lần nạp · ${fmt.n(tankCount(rows), 0)} bồn</th><td class="num strong">${fmt.n(kg, 1)}</td><td class="nowrap">${packTotal(rows)}</td><td class="num">${fmt.n(L, 1)}</td><td colspan="4"></td></tr></tfoot>
+          </table></div>${more(shown.length, rows.length, 'more-all')}`
+        : empty('Không có lần nạp nào', 'Không bồn nào có phiếu nạp trong khoảng thời gian đã chọn.')}`;
+  }
+
+  /** Excel: đúng các cột của bảng "Lịch sử nạp tất cả bồn" (cùng khoảng ngày, thứ tự đang sắp xếp), dòng tổng. */
+  function exportAllRefills() {
+    const res = allRefills();
+    const kg = sumOf(res.rows, 'kg'), L = sumOf(res.rows, 'L');
+    KN.ui.exportXlsx(`Lich_su_nap_tat_ca_bon_${res.from}_${res.to}.xlsx`, {
+      title: 'Báo cáo lịch sử nạp tất cả bồn',
+      subtitle: `Tất cả bồn · từ ngày ${fmt.dayKey(res.from)} đến ngày ${fmt.dayKey(res.to)}`,
+      meta: [
+        ['Bồn', 'Tất cả bồn'],
+        ['Kỳ báo cáo', `${fmt.dayKey(res.from)} – ${fmt.dayKey(res.to)}`],
+        ['Số lần nạp', `${fmt.n(res.rows.length, 0)} lần · ${fmt.n(tankCount(res.rows), 0)} bồn`],
+        ['Tổng khối lượng nạp', `${fmt.kg(kg, 1)} (${fmt.n(kg / 1000, 3)} tấn)`],
+        ['Tổng thể tích nạp', `${fmt.L(L, 0)} (${fmt.n(L / 1000, 2)} m³)`],
+      ],
+    }, [{
+      name: 'Lịch sử nạp',
+      section: 'Các lần nạp của mọi bồn',
+      note: `Sắp xếp: ${KN.ui.sortText(RA_COLS, RA.sort, WORDS)}.`,
+      columns: [
+        { header: 'Thời gian', type: 'datetime', width: 17 },
+        { header: 'Bồn', type: 'text', width: 12 },
+        { header: 'Lượng nạp (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Quy cách', type: 'text', width: 26 },
+        { header: 'Thể tích (L)', type: 'number', decimals: 1, width: 13 },
+        { header: 'Tồn trước (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Tồn sau (kg)', type: 'number', decimals: 1, width: 14 },
+        { header: 'Mức sau nạp', type: 'number', decimals: 1, pct: true, width: 12 },
+      ],
+      rows: res.rows.map((o) => [new Date(o.x.ts), tankText(o.t), o.kg, o.packText, o.L, o.r ? o.r.before : null, o.r ? o.r.after : null, o.pctAfter]),
+      totals: [`Tổng ${fmt.n(res.rows.length, 0)} lần nạp`, `${fmt.n(tankCount(res.rows), 0)} bồn`, kg, packTotal(res.rows), L, null, null, null],
+      empty: 'Không bồn nào có phiếu nạp trong khoảng thời gian đã chọn.',
+    }]);
+  }
+
   KN.pages.refills = {
     title: 'Lịch sử nạp',
     render(param, query) {
       const t = query && query.tank ? KN.store.unit(query.tank) : null;
       R.tank = t ? t.id : '';
       R.limit = PAGE;
+      RA.limit = PAGE;
       return html`
         <section class="card pick-card">
           <header class="card-head"><div><h2>Chọn bồn</h2><p class="card-sub">${t ? 'Đang xem các lần nạp của bồn được tô đậm · bấm bồn khác để đổi' : 'Bấm một bồn để xem bồn đó đã được nạp những lần nào, bao nhiêu kg'}</p></div></header>
@@ -234,34 +324,49 @@
             </div>
             <div data-slot="answer" aria-live="polite"></div>
           </section>
-          <div class="page-stack" data-slot="body"></div>` : ''}`;
+          <div class="page-stack" data-slot="body"></div>` : ''}
+        ${allRefillCard()}`;
     },
     mount(root) {
+      // Bảng tất cả bồn: khoảng ngày, sắp xếp, "Hiển thị thêm", Excel riêng (không lẫn với phần của bồn đang chọn)
+      const card = root.querySelector('[data-slot="all"]');
+      const allBox = card.querySelector('[data-slot="all-body"]');
+      const drawAll = () => KN.ui.keepFocus(allBox, () => { allBox.innerHTML = allRefillBody(allRefills()); });
+      this._drawAll = drawAll;
+      KN.ui.bindRange(card, RA.range, () => { RA.limit = PAGE; drawAll(); });
+      bindSort(allBox, RA.sort, drawAll);
+      card.querySelector('[data-act="xlsx-all"]').addEventListener('click', exportAllRefills);
+      allBox.addEventListener('click', (e) => { if (e.target.closest('[data-act="more-all"]')) { RA.limit += PAGE; drawAll(); } });
+      drawAll();
+
       const t = KN.store.tank(R.tank);
       if (!t) return;
+      const filters = root.querySelector('section.filters');
+      const body = root.querySelector('[data-slot="body"]');
       const draw = () => {
         const tank = KN.store.tank(R.tank);
         if (!tank) return;
         const res = refillData();
         KN.ui.refreshTankHead(root, tank, rfActions(tank));
         root.querySelector('[data-slot="answer"]').innerHTML = refillAnswer(tank, res);
-        root.querySelector('[data-slot="body"]').innerHTML = refillBody(tank, res);
+        body.innerHTML = refillBody(tank, res);
         refillChart(root, res.rows, res.from, res.to);
       };
       this._draw = draw;
-      KN.ui.bindRange(root, R.range, () => { R.limit = PAGE; draw(); });
-      bindSort(root, R.sort, draw);
-      root.querySelector('[data-act="xlsx"]').addEventListener('click', exportRefills);
-      root.addEventListener('click', (e) => { if (e.target.closest('[data-act="more"]')) { R.limit += PAGE; draw(); } });
+      KN.ui.bindRange(filters, R.range, () => { R.limit = PAGE; draw(); });
+      bindSort(body, R.sort, draw);
+      filters.querySelector('[data-act="xlsx"]').addEventListener('click', exportRefills);
+      body.addEventListener('click', (e) => { if (e.target.closest('[data-act="more"]')) { R.limit += PAGE; draw(); } });
       draw();
     },
     update() {
+      if (this._drawAll) this._drawAll();
       const t = KN.store.unit(R.tank); // mã vừa được thêm / xóa bồn ở máy khác thì id của bồn đổi theo
       if (!this._draw || !t) return;
       R.tank = t.id;
       this._draw();
     },
-    unmount() { this._draw = null; },
+    unmount() { this._draw = null; this._drawAll = null; },
   };
 
   /* ================================================================== *

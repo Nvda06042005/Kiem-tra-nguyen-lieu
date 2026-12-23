@@ -874,11 +874,13 @@ th.num .th-in .sort { width: auto; }
 .tanks-table .td-nodata { display: inline-block; white-space: normal; line-height: 1.25; font-size: 12.5px; text-align: right; }
 .tanks-table .td-nodata > span { white-space: nowrap; }
 .row-acts { display: inline-flex; }
+/* Cột Bồn: dưới mã bồn là dòng nhỏ ghi bồn loại nào (2m3, 14m3, Tote, Phuy…) — mọi bồn như bồn của mã gồm nhiều bồn */
+.tanks-table .tk-sub { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.25; font-weight: 400; color: var(--text-2); white-space: nowrap; }
+.tanks-table .tk-sub.is-none { color: var(--text-3); white-space: normal; max-width: 8.5em; }
+.data .row-off .tk-sub { color: var(--text-3); }
 @media (max-width: 1679px) {
   .tanks-table .colf-btn { width: 24px; }
   .tanks-table .meter { width: 46px; }
-  .tanks-table tbody td:first-child { white-space: normal; } /* "117 20m3": tên bồn xuống dòng dưới mã khi bảng chật */
-  .tanks-table tbody td.is-long { width: 92px; } /* "101 / Tote số 2": còn chỗ thì cột đủ rộng để tên nằm trên một hàng; hết chỗ vẫn co lại */
 }
 @media (max-width: 1599px) {
   /* Màn hình 1536–1599px (còn thanh bên): lề ô và thanh mức hẹp thêm để cột "Nạp gần nhất" không bị cột thao tác che */
@@ -1353,6 +1355,8 @@ html.kiosk .hmi { border-radius: 0; border: 0; min-height: 100vh; }
   border-radius: var(--radius-sm); background: var(--info-bg); color: var(--text); line-height: 1.6;
 }
 .log-sum { margin: 0 0 12px; }
+/* Bảng lịch sử tất cả bồn (cuối trang Lịch sử nạp, Tiêu thụ): dòng ghi cách sắp xếp sát bảng */
+.all-card .all-sort { margin: 0 0 8px; }
 .cs-answer > .ic, .log-sum > .ic { flex: none; margin-top: 4px; color: var(--info-ink); }
 .cs-answer p { margin: 0; }
 .cs-big { font-size: 18px; letter-spacing: -.01em; }

@@ -84,6 +84,12 @@
         : html`<span class="al-lim${on ? '' : ' is-off'}">${alertShortHtml(t)}</span>`}
     </div>`;
   }
+  /**
+   * Dòng nhỏ dưới mã bồn ở bảng Bồn chứa: bồn là loại nào — "2m3", "14m3", "Tote", "Phuy", cỡ tự nhập "10m3"; bồn của mã gồm nhiều bồn:
+   * tên bồn đó (VD "14m3"); bồn pasti thêm tên gọi ở xưởng ("P5 · 2m3"). Chưa chọn loại bồn thì '' (ô ghi "chưa chọn loại bồn").
+   */
+  const typeLine = (t) => (t.partName ? C.tankLabel(t) : [C.tankLabel(t), C.tankModelText(t)].filter(Boolean).join(' · '));
+  const NO_TYPE = 'chưa chọn loại bồn';
   const colOf = (k) => COLS.find((c) => c.k === k);
   const sortVal = (c, m) => (c.get ? c.get(m) : (() => { const v = c.val(m); return v == null ? -1 : v; })());
   const roundTo = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
@@ -110,7 +116,7 @@
       const f = list.f[c.k];
       if (f) rows = rows.filter((m) => passes(c, f, m, kf));
     }
-    if (q) rows = rows.filter((m) => [m.tank.code, C.tankLabel(m.tank), C.TANK_KINDS[C.tankKind(m.tank)].label].some((s) => s && String(s).toLowerCase().includes(q)));
+    if (q) rows = rows.filter((m) => [m.tank.code, typeLine(m.tank), C.TANK_KINDS[C.tankKind(m.tank)].label].some((s) => s && String(s).toLowerCase().includes(q)));
     const col = colOf(list.sort) || COLS[0];
     rows.sort((a, b) => {
       const x = sortVal(col, a), y = sortVal(col, b);
@@ -176,10 +182,12 @@
           <thead><tr>${COLS.map(th)}<th class="actions"><span class="sr-only">Thao tác</span></th></tr></thead>
           <tbody>${rows.length ? rows.map((m) => {
             const t = m.tank;
-            const label = C.tankLabel(t);
+            const sub = typeLine(t);
             const name = C.tankRef(t);
             return html`<tr class="${m.active ? (m.status === 'critical' || m.status === 'empty' || m.status === 'over' ? 'row-alert' : '') : 'row-off'}">
-              <td class="${/ số \d/.test(label) ? 'is-long' : ''}"><a class="strong-link" href="#/tank/${encodeURIComponent(t.id)}">${t.code}</a>${label ? html` <span class="muted">${label.replace('số ', 'số\u00a0')}</span>` : ''}</td>
+              <td class="tk-cell"><a class="strong-link" href="#/tank/${encodeURIComponent(t.id)}">${t.code}</a>${sub
+                ? html` <span class="tk-sub">${sub.replace(/số /g, 'số\u00a0')}</span>`
+                : html` <span class="tk-sub is-none">${NO_TYPE}</span>`}</td>
               <td><div class="use-cell">${useSwitch(t)}${badge(m.status)}</div></td>
               <td class="num"><div class="meter-cell">${meter(m.pct, m.status)}<span>${has(m) ? fmt.pct(m.pct) : '—'}</span></div></td>
               <td class="num">${has(m) ? fmt.n(m.heightMm, 0) : '—'}</td>
@@ -398,7 +406,7 @@
       section: 'Mức bồn hiện tại',
       note: 'Mức: % dung tích bồn. Cao: mặt hàng trong bồn cao bao nhiêu, tính từ đáy. Đường kính, Chiều cao bồn: số xưởng đã cho. Còn nạp: còn nạp được tới mức nạp tối đa an toàn. Cảnh báo: ngưỡng báo “Dưới ngưỡng” (≤ 5% là “Gần hết”).',
       columns: [
-        { header: 'Bồn', width: 11, type: 'text' },
+        { header: 'Bồn', width: 14, type: 'text' },
         { header: 'Trạng thái', width: 16, type: 'text' },
         { header: 'Mức (%)', width: 9, type: 'number', decimals: 1, pct: true },
         { header: 'Cao (mm)', width: 10, type: 'number', decimals: 0 },
@@ -412,7 +420,7 @@
         { header: 'Cảnh báo', width: 13, type: 'text' },
       ],
       rows: rows.map((m) => [
-        [m.tank.code, C.tankLabel(m.tank)].filter(Boolean).join(' '), m.info.label,
+        [m.tank.code, typeLine(m.tank)].filter(Boolean).join(' '), m.info.label,
         has(m) ? m.pct : null, has(m) ? m.heightMm : null, has(m) ? m.balanceKg : null, has(m) ? m.volL : null,
         m.capL, xlSize(diaM(m.tank), usesD(m.tank)), xlSize(tallM(m.tank), usesH(m.tank)),
         canFill(m) ? m.ullageKg : null, m.lastRefill ? new Date(m.lastRefill.tx.ts) : null, alertShort(m.tank),
