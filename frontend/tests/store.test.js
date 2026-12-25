@@ -903,3 +903,47 @@ test('quy cách nạp lưu trong cột extra của mã: máy khác thấy đúng
   await tick();
   assert.deepEqual(['t117~1', 't117~2'].map((id) => C.packOf(other.store.tank(id)).kg), [180, 180]);
 });
+
+test('bồn Jumbo (bao jumbo): đếm bao ghi như phiếu đo, lưu kèm quy cách bao jumbo trong MỘT lần ghi; nạp theo số bao', async () => {
+  const srv = server();
+  const { store } = device();
+  await store.open(srv.adapter());
+  const C = require('../js/calc.js');
+  const other = device();
+  await other.store.open(srv.adapter());
+
+  // Bồn 103 thành Jumbo: sức chứa xưởng tự nhập (10 m³), không có đường kính, chiều cao
+  await store.saveTank(C.resizeTank({ ...store.tank('t103'), shape: 'vcyl', bottom: 'flat', models: ['jumbo'], refHeightMm: 0 }, 0, 10000));
+  const t = store.tank('t103');
+  assert.deepEqual(clone([C.tankModels(t), C.tankKind(t), C.bagTank(t), C.tankHeight(t), !!t.noD]), [['jumbo'], 'jumbo', true, 0, true]);
+  near(store.geoOf(t).capacityL, 10000, 0.1);
+  assert.deepEqual(srv.db.tanks.get('t103').extra.models, ['jumbo']);
+
+  // Đếm bao: 3 bao × 1.000 kg + 250 kg bao dở = 3.250 kg; kg mỗi bao lưu vào quy cách nạp trong cùng lần ghi
+  const kg = C.bagMass(3, 1000, 250);
+  const tx = { type: 'measure', tankId: 't103', ts: ago(10), density: store.densityOf(t), measuredKg: kg, volumeL: kg, heightMm: 0, input: { mode: 'bags', n: 3, kg: 1000, rest: 250 } };
+  assert.deepEqual(clone(store.checkTx(tx).errors), []);
+  const applies = srv.calls.filter((c) => c === 'apply').length;
+  await store.addMeasure(tx, { ...store.tank('t103'), pack: { type: 'jumbo', kg: 1000 } });
+  assert.equal(srv.calls.filter((c) => c === 'apply').length, applies + 1, 'một lần ghi');
+  assert.deepEqual(srv.db.tanks.get('t103').extra.pack, { type: 'jumbo', kg: 1000 });
+  const row = [...srv.db.tx.values()].find((r) => r.tank_id === 't103');
+  assert.deepEqual([row.type, row.measured_kg, row.input], ['measure', 3250, { mode: 'bags', n: 3, kg: 1000, rest: 250 }]);
+  await tick();
+  const m = other.store.metrics('t103');
+  assert.equal(m.balanceKg, 3250);
+  near(m.pct, 32.5, 1e-3); // 3.250 kg ÷ tỉ trọng 1 ÷ 10.000 L (thân bồn lưu tới 0,01 mm nên dung tích lệch vài mL)
+  assert.deepEqual(C.txBags(other.store.txOfTank('t103')[0]), { n: 3, kg: 1000, rest: 250, totalKg: 3250 });
+  assert.deepEqual(C.packOf(other.store.tank('t103')), { type: 'jumbo', kg: 1000 });
+
+  // Nạp 2 bao jumbo = 2.000 kg: phiếu ghi số bao và quy cách lúc nạp
+  await store.addTx({ type: 'refill', tankId: 't103', ts: ago(5), qtyKg: 2000, qtyL: 2000, density: 1, unit: 'kg', input: { mode: 'pack', n: 2, type: 'jumbo', kg: 1000 } });
+  assert.equal(store.metrics('t103').balanceKg, 5250);
+  assert.deepEqual(C.txPack(store.txOfTank('t103').find((x) => x.type === 'refill')), { type: 'jumbo', kg: 1000, items: 2, totalKg: 2000, even: true });
+
+  // Đếm nhiều hơn sức chứa → không ghi, lỗi chỉ chỗ sửa (thể tích ở nút Sửa)
+  const over = { ...tx, ts: ago(1), measuredKg: 12000, volumeL: 12000, input: { mode: 'bags', n: 12, kg: 1000, rest: 0 } };
+  assert.match(store.checkTx(over).errors.join(' '), /Số bao đếm được nhiều hơn sức chứa của bồn \(thể tích 10(\.000)? m³.*nút Sửa/);
+  // Phiếu đo kiểu khác vẫn báo như cũ
+  assert.match(store.checkTx({ ...over, input: { mode: 'mass', value: 12000 } }).errors.join(' '), /Giá trị đo vượt dung tích bồn/);
+});

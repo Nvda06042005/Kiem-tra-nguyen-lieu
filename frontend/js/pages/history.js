@@ -65,7 +65,7 @@
   const RF_COLS = [
     { k: 'ts', label: 'Thời gian' },
     { k: 'kg', label: 'Lượng nạp (kg)', num: true },
-    { k: 'pack', label: 'Quy cách', name: 'Quy cách nạp', title: 'Nạp theo quy cách (phuy, tote) — bấm để xếp theo số phuy / tote' },
+    { k: 'pack', label: 'Quy cách', name: 'Quy cách nạp', title: 'Nạp theo quy cách (phuy, tote, bao jumbo) — bấm để xếp theo số phuy / tote / bao' },
     { k: 'L', label: 'Thể tích (L)', num: true },
     { k: 'before', label: 'Tồn trước (kg)', num: true },
     { k: 'after', label: 'Tồn sau (kg)', num: true },
@@ -138,11 +138,11 @@
       </div>`;
   }
 
-  /** Tổng số phuy / tote của các phiếu nạp theo quy cách (VD "48 phuy"); không có phiếu nào, hoặc lẫn phuy với tote → ''. */
+  /** Tổng số phuy / tote / bao jumbo của các phiếu nạp theo quy cách (VD "48 phuy"); không có phiếu nào, hoặc lẫn nhiều loại → ''. */
   function packTotal(rows) {
     const pks = rows.map((o) => o.pk).filter(Boolean);
     if (!pks.length || pks.some((p) => p.type !== pks[0].type)) return '';
-    return `${fmt.n(pks.reduce((a, p) => a + p.items, 0), 3)} ${pks[0].type}`;
+    return `${fmt.n(pks.reduce((a, p) => a + p.items, 0), 3)} ${C.packWord(pks[0].type)}`;
   }
 
   function refillBody(t, res) {

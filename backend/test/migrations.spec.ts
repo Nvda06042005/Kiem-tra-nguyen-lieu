@@ -1067,6 +1067,67 @@ describeDb('migration trên PostgreSQL', () => {
     expect(n.kg).toContain('migration 028');
   });
 
+  it('029: bao jumbo — view tồn kho ghi loại Jumbo, view quy cách nạp nhận bao jumbo, chú thích mới; không đổi dòng dữ liệu nào', async () => {
+    const db = await createDatabase('kovanano_migrations_029');
+    await applyMigrations(db, upTo(28));
+    // Như trang web ghi: bồn 110 là Jumbo (không có đường kính, chiều cao), quy cách 1 bao jumbo = 1.000 kg, phiếu đếm bao 3 × 1.000 + 250;
+    // bồn 101 quy cách phuy 200 kg (phải giữ như cũ)
+    await sql(db, [
+      `update kovanano_tanks set extra = extra || '{"models": ["jumbo"], "noD": true, "pack": {"type": "jumbo", "kg": 1000}}'::jsonb, ref_height_mm = 0 where id = 't110';`,
+      `update kovanano_tanks set extra = extra || '{"pack": {"type": "phuy", "kg": 200}}'::jsonb where id = 't101';`,
+      `insert into kovanano_tx (id, tank_id, type, ts, measured_kg, density, volume_l, height_mm, input, extra) values
+        ('j1', 't110', 'measure', '2026-12-25 08:00+07', 3250, 1, 3250, 0, '{"mode": "bags", "n": 3, "kg": 1000, "rest": 250}', '{}');`,
+      `insert into kovanano_tx (id, tank_id, type, ts, qty_kg, unit, input, extra) values
+        ('j2', 't110', 'refill', '2026-12-25 09:00+07', 1000, 'kg', '{"mode": "pack", "n": 1, "type": "jumbo", "kg": 1000}', '{}');`,
+    ].join('\n'));
+    const stock = () => sql<{ tank_id: string; size: string | null; balance_kg: string }>(db,
+      `select tank_id, size, balance_kg from kovanano_tank_stock order by tank_id`);
+    const specs = () => sql<{ tank_id: string; pack_type: string | null; kg_each: string | null; spec: string | null; formula: string | null }>(db,
+      `select * from kovanano_refill_specs where pack_type is not null or tank_id = 't110' order by tank_id`);
+    const read = () => Promise.all(['kovanano_tanks', 'kovanano_tx'].map((t) => sql(db, `select * from ${t} order by 1`)));
+    const before = await read();
+    const stock28 = await stock();
+    // Trước 029: loại jumbo lạ nên size trống, quy cách bao jumbo không hiện
+    expect(stock28.find((r) => r.tank_id === 't110')).toEqual({ tank_id: 't110', size: null, balance_kg: '4250.000' });
+    expect((await specs()).map((r) => [r.tank_id, r.pack_type])).toEqual([['t101', 'phuy'], ['t110', null]]);
+
+    expect(await applyMigrations(db, upTo(29))).toEqual(['029_jumbo_bags.sql']);
+    expect(await read()).toEqual(before);
+    // Sau 029: chỉ cột size của bồn Jumbo đổi; mọi bồn khác, mọi số tồn giữ nguyên
+    const stock29 = await stock();
+    expect(stock29).toEqual(stock28.map((r) => (r.tank_id === 't110' ? { ...r, size: 'Jumbo' } : r)));
+    const [jb] = await sql<{ volume_m3: string; diameter_m: string | null; height_m: string | null; fill_pct: string }>(db,
+      `select volume_m3, diameter_m, height_m, fill_pct from kovanano_tank_stock where tank_id = 't110'`);
+    expect([jb.diameter_m, jb.height_m]).toEqual([null, null]);
+    expect(Number(jb.fill_pct)).toBeCloseTo((4250 / (Number(jb.volume_m3) * 1000)) * 100, 0);
+    expect(await specs()).toEqual([
+      { tank_id: 't101', code: '101', pack_type: 'phuy', kg_each: '200', spec: '1 phuy = 200 kg', formula: 'Khối lượng nạp = số phuy × 200 kg' },
+      { tank_id: 't110', code: '110', pack_type: 'jumbo', kg_each: '1000', spec: '1 bao jumbo = 1.000 kg', formula: 'Khối lượng nạp = số bao jumbo × 1.000 kg' },
+    ]);
+    // Quyền và cách chạy của hai view giữ như trước (create or replace)
+    const opts = await sql<{ relname: string; reloptions: string[] }>(db,
+      `select relname, reloptions from pg_class where relname in ('kovanano_refill_specs', 'kovanano_tank_stock') order by relname`);
+    expect(opts.map((o) => [o.relname, o.reloptions])).toEqual([['kovanano_refill_specs', ['security_invoker=true']], ['kovanano_tank_stock', ['security_invoker=true']]]);
+
+    const note = (rel: string, col?: string) => col
+      ? `col_description('${rel}'::regclass, (select attnum from pg_attribute where attrelid = '${rel}'::regclass and attname = '${col}'))`
+      : `obj_description('${rel}'::regclass, 'pg_class')`;
+    const [n] = await sql<Record<string, string>>(db, `select ${note('kovanano_refill_specs')} as specs, ${note('kovanano_tank_stock')} as stock,
+        ${note('kovanano_tank_stock', 'size')} as size, ${note('kovanano_tank_stock', 'balance_kg')} as balance, ${note('kovanano_tank_stock', 'fill_pct')} as fill,
+        ${note('kovanano_tanks', 'extra')} as extra, ${note('kovanano_tx', 'input')} as input, ${note('kovanano_tx', 'unit')} as unit`);
+    expect(n.specs).toContain('pack_type phuy, tote hoặc jumbo');
+    expect(n.stock).toContain('Tote, Phuy, Jumbo');
+    expect(n.size).toContain('Jumbo (hàng để nguyên trong bao jumbo');
+    expect(n.extra).toContain('pack quy cách nạp {type: phuy|tote|jumbo');
+    expect(n.extra).toContain('kind loại (liquid, powder, tote, drum, jumbo)');
+    expect(n.input).toContain('{mode: bags, n số bao nguyên, kg kg mỗi bao, rest kg bao đang dùng dở}: measured_kg = n × kg + rest');
+    expect(n.input).toContain('migration 028'); // phần cũ của chú thích vẫn còn
+    expect(n.unit).toContain('phuy/tote/bao jumbo');
+    // Chú thích cột cũ (022, 026) còn nguyên sau create or replace
+    expect(n.balance).toBeTruthy();
+    expect(n.fill).toBeTruthy();
+  });
+
   it('trigger ghi người sửa theo kovanano.user_id; nhật ký ghi người thao tác; quay lại thời điểm trước', async () => {
     const uid = '11111111-2222-3333-4444-555555555555';
     await sql(url, `

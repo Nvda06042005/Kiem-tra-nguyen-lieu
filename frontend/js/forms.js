@@ -125,10 +125,10 @@
 
   /* ------------------------------------------------------------------ *
    *  Quy cách nạp (VD bồn 101: 1 phuy = 200 kg) — khung trong hộp thoại "Quy cách nạp" (mở từ trang Quy cách nạp và phiếu Nạp).
-   *  Của cả mã bồn; lưu trong bồn: tank.pack = { type: 'phuy' | 'tote', kg } (xem C.packNorm). Chọn "Không": phiếu Nạp không có ô
-   *  Số phuy / Số tote.
+   *  Của cả mã bồn; lưu trong bồn: tank.pack = { type: 'phuy' | 'tote' | 'jumbo', kg } (xem C.packNorm). Chọn "Không": phiếu Nạp
+   *  không có ô Số phuy / Số tote / Số bao jumbo. Bao jumbo không có số kg hay gặp: xưởng tự nhập kg mỗi bao.
    * ------------------------------------------------------------------ */
-  const PACK_CHOICES = [['', 'Không'], ['phuy', 'Phuy'], ['tote', 'Tote']];
+  const PACK_CHOICES = [['', 'Không'], ['phuy', 'Phuy'], ['tote', 'Tote'], ['jumbo', 'Bao jumbo']];
   const packSame = (a, b) => JSON.stringify(C.packNorm(a)) === JSON.stringify(C.packNorm(b));
   function packFields(p) {
     const v = C.packNorm(p);
@@ -142,7 +142,7 @@
         </div>
         <div class="pack-body" data-pk="body" ${type ? '' : 'hidden'}>
           <div class="field">
-            <label for="tp-pk-kg">Mỗi <span data-pk="word">${type || 'phuy'}</span> nặng</label>
+            <label for="tp-pk-kg">Mỗi <span data-pk="word">${C.packWord(type || 'phuy')}</span> nặng</label>
             <div class="input-group">
               <input id="tp-pk-kg" name="packKg" data-pk="kg" type="text" inputmode="decimal" autocomplete="off" value="${fnum(kg)}" aria-describedby="tp-pk-kg-err">
               <span class="input-unit">kg</span>
@@ -164,23 +164,28 @@
     if (!type) return { value: null, error: '' };
     const text = inPack(box, 'kg').value.trim();
     const kg = C.parseNumber(text);
-    const error = kg > 100000 ? 'Một phuy / tote tối đa 100.000 kg.'
-      : !(kg > 0) && (final || text) ? `Nhập khối lượng mỗi ${type} (kg), lớn hơn 0.` : '';
+    const word = C.packWord(type);
+    const error = kg > 100000 ? `Một ${word} tối đa 100.000 kg.`
+      : !(kg > 0) && (final || text) ? `Nhập khối lượng mỗi ${word} (kg), lớn hơn 0.` : '';
     return { value: C.packNorm({ type, kg }) || undefined, error };
   }
-  /** Vẽ lại khung theo loại đang chọn: tên phuy / tote trong nhãn, lỗi ô kg, câu giải thích. */
+  /** Vẽ lại khung theo loại đang chọn: tên phuy / tote / bao jumbo trong nhãn, lỗi ô kg, câu giải thích. */
   function packShow(box, final) {
     const type = packTypeOf(box);
+    const word = C.packWord(type || 'phuy');
     inPack(box, 'body').hidden = !type;
-    inPack(box, 'word').textContent = type || 'phuy';
+    inPack(box, 'word').textContent = word;
     const r = readPack(box, final);
     box.querySelector('[data-err="packKg"]').textContent = r.error;
     inPack(box, 'kg').setAttribute('aria-invalid', r.error ? 'true' : 'false');
-    inPack(box, 'sum').textContent = !type ? 'Hàng về bằng phuy hay tote thì chọn ở trên — khi nhập kg trên phiếu Nạp chọn được số phuy, tote.'
-      : r.value ? `Phiếu Nạp có ô Số ${type}: chọn số ${type} thì số kg tự điền.` : '';
+    inPack(box, 'sum').textContent = !type ? 'Hàng về bằng phuy, tote hay bao jumbo thì chọn ở trên — khi nhập kg trên phiếu Nạp chọn được số phuy, tote, bao jumbo.'
+      : r.value ? `Phiếu Nạp có ô Số ${word}: chọn số ${word} thì số kg tự điền.` : '';
     return r;
   }
-  /** Bấm Phuy / Tote: ô kg còn để số điền sẵn của loại kia (hoặc trống) thì đổi sang số hay gặp của loại vừa chọn. */
+  /**
+   * Bấm Phuy / Tote / Bao jumbo: ô kg còn để số điền sẵn của loại kia (hoặc trống) thì đổi sang số hay gặp của loại vừa chọn; bao
+   * jumbo không có số hay gặp → để trống cho xưởng tự nhập.
+   */
   function onPackChange(e) {
     if (e.target.dataset.pk !== 'type') return;
     const box = e.target.closest('.pack-box');
@@ -188,7 +193,8 @@
     if (type) {
       const el = inPack(box, 'kg');
       const kg = C.parseNumber(el.value);
-      if (!el.value.trim() || Object.values(C.PACK_TYPES).some((d) => d.kg === kg)) el.value = fnum(C.PACK_TYPES[type].kg);
+      const preset = C.PACK_TYPES[type].kg;
+      if (!el.value.trim() || Object.values(C.PACK_TYPES).some((d) => d.kg > 0 && d.kg === kg)) el.value = preset ? fnum(preset) : '';
     }
     packShow(box, false);
   }
@@ -215,7 +221,9 @@
           packShow(box, false);
           f.addEventListener('input', () => packShow(box, false));
           f.addEventListener('change', onPackChange);
-          (C.packNorm(t.pack) ? f.elements.packKg : box.querySelector('[data-pk="type"][value="phuy"]')).setAttribute('autofocus', '');
+          // Chưa khai báo: con trỏ vào lựa chọn hay gặp — bồn Jumbo là Bao jumbo, bồn khác là Phuy
+          const first = C.bagTank(t) ? 'jumbo' : 'phuy';
+          (C.packNorm(t.pack) ? f.elements.packKg : box.querySelector(`[data-pk="type"][value="${first}"]`)).setAttribute('autofocus', '');
         },
         onSubmit: async (f, dlg) => {
           const r = packShow(f.querySelector('.pack-box'), true);
@@ -344,6 +352,40 @@
               <div class="field-error" data-err="value"></div>
             </div>
             <div data-slot="mres"></div>
+          </div>
+          <div data-slot="bags" hidden>
+            <div class="form-grid three">
+              <div class="field">
+                <label for="tx-bag-n">Số bao nguyên <span class="req" aria-hidden="true">*</span></label>
+                <div class="stepper">
+                  <button type="button" class="btn" data-bag-step="-1" aria-label="Bớt 1 bao">${icon('minus')}</button>
+                  <input id="tx-bag-n" name="bagN" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="tx-bag-n-help tx-bag-n-err">
+                  <button type="button" class="btn" data-bag-step="1" aria-label="Thêm 1 bao">${icon('plus')}</button>
+                </div>
+                <div class="help" id="tx-bag-n-help">Đếm số bao còn nguyên, chưa mở.</div>
+                <div class="field-error" id="tx-bag-n-err" data-err="bagN"></div>
+              </div>
+              <div class="field">
+                <label for="tx-bag-kg">Mỗi bao nặng</label>
+                <div class="input-group">
+                  <input id="tx-bag-kg" name="bagKg" type="text" inputmode="decimal" autocomplete="off" aria-describedby="tx-bag-kg-help tx-bag-kg-err">
+                  <span class="input-unit">kg</span>
+                </div>
+                <div class="help" id="tx-bag-kg-help" data-slot="bag-kg-help"></div>
+                <div class="field-error" id="tx-bag-kg-err" data-err="bagKg"></div>
+              </div>
+              <div class="field">
+                <label for="tx-bag-rest">Bao đang dùng dở</label>
+                <div class="input-group">
+                  <input id="tx-bag-rest" name="bagRest" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-describedby="tx-bag-rest-help tx-bag-rest-err">
+                  <span class="input-unit">kg</span>
+                </div>
+                <div class="help" id="tx-bag-rest-help">Số kg còn trong bao đã mở (nhiều bao dở thì cộng lại). Không có thì để trống.</div>
+                <div class="field-error" id="tx-bag-rest-err" data-err="bagRest"></div>
+              </div>
+            </div>
+            <div class="xl-formula" data-slot="bag-res" aria-live="polite"></div>
+            <label class="xl-save" data-slot="bag-save" hidden><input type="checkbox" name="bagSave" checked> <span data-slot="bag-save-text"></span></label>
           </div>`
         : html`
           ${type === 'adjust' ? html`
@@ -409,7 +451,7 @@
     }
 
     /*
-     * Phiếu Nạp của bồn đã khai báo quy cách nạp: ô "Số phuy" (tote) đứng cạnh ô số lượng, hai ô đi cùng nhau.
+     * Phiếu Nạp của bồn đã khai báo quy cách nạp: ô "Số phuy" (tote, bao jumbo) đứng cạnh ô số lượng, hai ô đi cùng nhau.
      *   - Chọn số phuy → ô số lượng tự điền số phuy × kg mỗi phuy, theo đơn vị đang chọn.
      *   - Gõ số lượng → số phuy tự hiện khi đúng số nguyên lần (800 kg → 4); cân thực tế lệch chút ít (780 kg) thì giữ số phuy đã
      *     chọn; chưa rõ thì để trống, chọn số phuy sau vẫn giữ số cân đã gõ (C.packCount, C.packNear).
@@ -453,13 +495,14 @@
       slot('qty-row').classList.toggle('form-grid', !!p);
       slot('pack-field').hidden = !p;
       if (p) {
-        slot('pack-label').textContent = `Số ${p.type}`;
-        form.querySelector('[data-step="-1"]').setAttribute('aria-label', `Bớt 1 ${p.type}`);
-        form.querySelector('[data-step="1"]').setAttribute('aria-label', `Thêm 1 ${p.type}`);
+        const word = C.packWord(p.type);
+        slot('pack-label').textContent = `Số ${word}`;
+        form.querySelector('[data-step="-1"]').setAttribute('aria-label', `Bớt 1 ${word}`);
+        form.querySelector('[data-step="1"]').setAttribute('aria-label', `Thêm 1 ${word}`);
       }
       slot('pack-line').innerHTML = !t ? ''
         : p ? html`${icon('package')}<span>Quy cách nạp: <strong>${KN.ui.packText(p)}</strong></span><button type="button" class="link-btn" data-act="pack" aria-label="Sửa quy cách nạp ${t.code}">Sửa</button>`
-          : html`${icon('package')}<button type="button" class="link-btn" data-act="pack">Khai báo quy cách nạp</button><span class="muted">— để chọn số phuy, tote khi nhập kg</span>`;
+          : html`${icon('package')}<button type="button" class="link-btn" data-act="pack">Khai báo quy cách nạp</button><span class="muted">— để chọn số phuy, tote, bao jumbo khi nhập kg</span>`;
       if (filled && same) { fillQty(filled.n); return; } // vẫn chừng đó phuy, số kg theo quy cách của bồn này
       if (filled) { typed = { text: E('qty').value, q: readNum(E('qty')) }; filled = null; }
       if (!same) picked = 0;
@@ -488,24 +531,102 @@
     /** Dòng dưới ô Số phuy: phép tính (kèm số kg của phiếu khi cân thực tế khác), hoặc số kg đang nhập khoảng bao nhiêu phuy. */
     function packNote(n, kg) {
       const total = n > 0 ? round(n * spec.kg, 3) : 0;
+      const word = C.packWord(spec.type);
       slot('pack-note').textContent = n > 0
-        ? `${fmt.n(n, 3)} ${spec.type} × ${fmt.kg(spec.kg)} = ${fmt.kg(total)}${kg > 0 && Math.abs(kg - total) > spec.kg * 1e-4 ? ` — phiếu ghi ${fmt.kg(kg)}` : ''}`
-        : kg > 0 ? `≈ ${fmt.n(kg / spec.kg, 2)} ${spec.type}` : `Chọn số ${spec.type} thì số kg tự điền.`;
+        ? `${fmt.n(n, 3)} ${word} × ${fmt.kg(spec.kg)} = ${fmt.kg(total)}${kg > 0 && Math.abs(kg - total) > spec.kg * 1e-4 ? ` — phiếu ghi ${fmt.kg(kg)}` : ''}`
+        : kg > 0 ? `≈ ${fmt.n(kg / spec.kg, 2)} ${word}` : `Chọn số ${word} thì số kg tự điền.`;
       form.querySelector('[data-step="-1"]').setAttribute('aria-disabled', String(!(n > 0)));
     }
 
-    /** Bồn trụ đứng đo theo bảng (công thức Excel của xưởng); hình dạng khác nhập theo các cách cũ. */
-    const useSheet = (t) => !t || t.shape === 'vcyl';
+    /**
+     * Cách đo của bồn: 'bags' — bồn Jumbo (hàng để nguyên trong bao jumbo, C.bagTank) đếm bao; 'sheet' — bồn trụ đứng đo theo bảng
+     * (cách tính xưởng chốt); 'modes' — hình dạng khác nhập theo các cách cũ.
+     */
+    const wayOf = (t) => (t && C.bagTank(t) ? 'bags' : !t || t.shape === 'vcyl' ? 'sheet' : 'modes');
+    const useSheet = (t) => wayOf(t) === 'sheet';
     let sheetFor = null; // id bồn đã điền sẵn thể tích, đường kính, tỉ trọng vào bảng
+    let bagFor = null;   // id bồn đã điền sẵn kg mỗi bao
     let alertFor = null; // id bồn đã điền ngưỡng cảnh báo
 
     function showSheet(t) {
-      const on = useSheet(t);
-      slot('sheet').hidden = !on;
-      slot('modes').hidden = on;
+      const way = wayOf(t);
+      slot('sheet').hidden = way !== 'sheet';
+      slot('modes').hidden = way !== 'modes';
+      slot('bags').hidden = way !== 'bags';
       slot('xl-code').textContent = t ? C.tankRef(t) : '—';
       slot('xl-code2').textContent = t ? C.tankRef(t) : '';
-      return on;
+      return way === 'sheet';
+    }
+
+    /** kg mỗi bao điền sẵn: quy cách nạp "bao jumbo" của bồn, chưa có thì số của lần đếm bao gần nhất; không có thì để trống. */
+    function prefillBags(t) {
+      bagFor = t.id;
+      const p = C.packOf(t);
+      const last = store.txOfTank(t.id).map(C.txBags).filter((b) => b && b.kg > 0).pop();
+      E('bagKg').value = p && p.type === 'jumbo' ? fnum(p.kg) : last ? fnum(last.kg) : '';
+    }
+
+    /**
+     * Đếm bao (bồn Jumbo, C.bagMass): khối lượng = số bao nguyên × kg mỗi bao + số kg còn trong bao đang dùng dở. kg mỗi bao khác quy
+     * cách nạp của bồn (hoặc chưa khai báo) → hỏi lưu vào quy cách nạp (mặc định có). Trả về phần giao dịch + quy cách mới (nếu lưu).
+     */
+    function computeBags(t, geo, dens, final) {
+      if (t.id !== bagFor) prefillBags(t);
+      const nText = E('bagN').value.trim(), kgText = E('bagKg').value.trim(), restText = E('bagRest').value.trim();
+      const n = nText ? C.parseNumber(nText) : NaN;
+      const kg = kgText ? C.parseNumber(kgText) : NaN;
+      const rest = restText ? C.parseNumber(restText) : 0;
+      const p = C.packOf(t);
+      let ok = true;
+      if (!nText) {
+        if (final) setErr('bagN', 'Nhập số bao nguyên — không còn bao nguyên nào thì nhập 0.');
+        ok = false;
+      } else if (!(n >= 0) || !Number.isInteger(n)) {
+        setErr('bagN', 'Số bao là số nguyên, từ 0 trở lên.');
+        ok = false;
+      }
+      const needKg = !kgText && n > 0;
+      if (kgText && !(kg > 0 && kg <= 100000)) {
+        setErr('bagKg', 'Mỗi bao nặng phải lớn hơn 0, tối đa 100.000 kg.');
+        ok = false;
+      } else if (needKg) {
+        if (final) setErr('bagKg', 'Nhập số kg mỗi bao.');
+        ok = false;
+      }
+      if (!(rest >= 0)) {
+        setErr('bagRest', 'Nhập số kg từ 0 trở lên, hoặc để trống.');
+        ok = false;
+      }
+      form.querySelector('[data-bag-step="-1"]').setAttribute('aria-disabled', String(!(n > 0)));
+      slot('bag-kg-help').textContent = p && p.type === 'jumbo' ? `Theo quy cách nạp: ${KN.ui.packText(p)}.`
+        : 'Nhập số kg ghi trên bao (bao nào cũng nặng như nhau).';
+      const total = ok ? C.bagMass(n, kg, rest) : NaN;
+      if (!Number.isFinite(total)) ok = false;
+      const capL = geo.valid ? geo.capacityL : 0;
+      slot('bag-res').innerHTML = html`
+        <div><span class="muted">Công thức:</span> Khối lượng = Số bao nguyên × Kg mỗi bao + Kg bao dở</div>
+        ${ok ? html`<div class="xl-calc">Khối lượng = ${fmt.n(n, 0)} × ${fmt.n(kg > 0 ? kg : 0, 3)} + ${fmt.n(rest, 3)} = <strong>${fmt.kg(total)}</strong> = ${tons(total)}</div>
+            ${capL > 0 ? html`<div class="muted">Chiếm ${fmt.pct((total / dens / capL) * 100)} sức chứa của bồn (thể tích ${fmt.n(capL / 1000, 3)} m³, tỉ trọng ${fmt.n(dens, 3)}).</div>` : ''}`
+          : needKg ? html`<div class="muted">Nhập số kg mỗi bao để tính khối lượng.</div>` : ''}`;
+      // kg mỗi bao mới (chưa khai báo quy cách, hoặc khác quy cách bao jumbo đang lưu) → hỏi lưu vào quy cách nạp của mã
+      const offer = ok && kg > 0 && (!p || p.type === 'jumbo') && !(p && Math.abs(p.kg - kg) < 0.0005);
+      slot('bag-save').hidden = !offer;
+      if (offer) {
+        const many = store.unitsOf(store.codeOf(t.id)).length > 1;
+        slot('bag-save-text').innerHTML = html`Lưu quy cách nạp <strong>1 bao jumbo = ${fmt.kg(kg)}</strong> cho ${many ? 'mã' : 'bồn'} <strong>${t.code}</strong>
+          <span class="muted">(${p ? `đang lưu: ${KN.ui.packText(p)}` : 'chưa khai báo'})</span> — phiếu Nạp chọn được số bao, lần đếm sau tự điền số kg này`;
+      }
+      if (!ok) return null;
+      const volumeL = total / dens;
+      return {
+        pack: offer && E('bagSave').checked ? { type: 'jumbo', kg: round(kg, 3) } : null,
+        fields: {
+          measuredKg: total,
+          volumeL: round(volumeL, 3),
+          heightMm: geo.valid ? round(Math.max(0, geo.heightAt(Math.min(volumeL, geo.capacityL))), 3) : 0,
+          input: { mode: 'bags', n, kg: kg > 0 ? round(kg, 3) : 0, rest: round(rest, 3) },
+        },
+      };
     }
 
     /**
@@ -623,7 +744,7 @@
     }
 
     function compute(final) {
-      ['tankId', 'ts', 'qty', 'packN', 'dir', 'value', 'xlV', 'xlD', 'xlTall', 'xlH', 'xlDen', 'alertKg'].forEach((n) => setErr(n, ''));
+      ['tankId', 'ts', 'qty', 'packN', 'dir', 'value', 'xlV', 'xlD', 'xlTall', 'xlH', 'xlDen', 'bagN', 'bagKg', 'bagRest', 'alertKg'].forEach((n) => setErr(n, ''));
       takeSign();
       const t = store.tank(E('tankId').value);
       syncPack(t);
@@ -661,7 +782,13 @@
       let densP = dens;  // tỉ trọng bồn sau khi lưu
       let newTank = null;
       let newWhat = '';
-      if (type === 'measure' && useSheet(t)) {
+      let newPack = null; // quy cách nạp bao jumbo lưu cùng kết quả đếm bao
+      if (type === 'measure' && wayOf(t) === 'bags') {
+        const res = computeBags(t, geo, dens, final);
+        if (!res) { slot('preview').innerHTML = ''; return null; }
+        Object.assign(tx, res.fields);
+        newPack = res.pack;
+      } else if (type === 'measure' && useSheet(t)) {
         const res = computeSheet(t, geo, final);
         if (!res) { slot('preview').innerHTML = ''; return null; }
         Object.assign(tx, res.fields);
@@ -714,7 +841,7 @@
         const kg = qtyKg(dens);
         const count = spec ? readCount() : 0; // số phuy / tote của phiếu Nạp
         if (spec) packNote(count, kg);
-        if (Number.isNaN(count)) setErr('packN', `Nhập số ${spec.type} lớn hơn 0, hoặc để trống.`);
+        if (Number.isNaN(count)) setErr('packN', `Nhập số ${C.packWord(spec.type)} lớn hơn 0, hoặc để trống.`);
         if (!Number.isFinite(q) || q <= 0) {
           slot('conv').textContent = CONV_HELP;
           if (final || (E('qty').value.trim() && !Number.isFinite(q))) setErr('qty', `Nhập ${qtyLabel.toLowerCase()} lớn hơn 0.`);
@@ -765,7 +892,7 @@
         }
         alert = al.value;
       }
-      return { tx, chk, tank: newTank, tankWhat: newWhat, alert };
+      return { tx, chk, tank: newTank, tankWhat: newWhat, alert, pack: newPack };
     }
 
     /**
@@ -802,12 +929,13 @@
       const fullKg = geo.capacityL * dens;
       const emptyKg = Math.max(0, fullKg - Math.max(0, cur.balanceKg));
       const basis = `Tính theo thể tích bồn ${fmt.n(geo.capacityL / 1000, 3)} m³ và tỉ trọng ${fmt.n(dens, 3)}.`;
-      // Bồn có quy cách nạp: phần trống vừa bao nhiêu phuy / tote nguyên
+      // Bồn có quy cách nạp: phần trống vừa bao nhiêu phuy / tote / bao jumbo nguyên
       const fitLine = (kg, lead) => {
         const f = C.packFit(t, kg);
         if (!f) return '';
-        return f.items ? html`<div data-fit>${lead} vừa <strong>${fmt.n(f.items, 0)} ${f.type}</strong> (${fmt.kg(f.items * f.kg)}).</div>`
-          : html`<div data-fit>Không còn đủ chỗ cho 1 ${f.type} (${fmt.kg(f.kg)}).</div>`;
+        const word = C.packWord(f.type);
+        return f.items ? html`<div data-fit>${lead} vừa <strong>${fmt.n(f.items, 0)} ${word}</strong> (${fmt.kg(f.items * f.kg)}).</div>`
+          : html`<div data-fit>Không còn đủ chỗ cho 1 ${word} (${fmt.kg(f.kg)}).</div>`;
       };
       if (!cur.hasData) {
         return html`<div class="callout tone-info" data-room>${icon('info')}<div>
@@ -857,6 +985,21 @@
             step(e.key === 'ArrowUp' ? 1 : -1);
           });
         }
+        if (type === 'measure') {
+          // Ô Số bao nguyên (bồn Jumbo): nút − / + và phím ↑ / ↓ tới số nguyên kế tiếp, không dưới 0
+          const bagStep = (d) => {
+            const now = C.parseNumber(E('bagN').value);
+            const at = Number.isFinite(now) && now >= 0 ? now : 0;
+            E('bagN').value = String(Math.max(0, d > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1));
+            compute(false);
+          };
+          form.addEventListener('click', (e) => { const b = e.target.closest('[data-bag-step]'); if (b) bagStep(+b.dataset.bagStep); });
+          E('bagN').addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            e.preventDefault();
+            bagStep(e.key === 'ArrowUp' ? 1 : -1);
+          });
+        }
         form.addEventListener('input', update);
         form.addEventListener('change', (e) => {
           if (e.target.name === 'mode') {
@@ -881,7 +1024,9 @@
         // đường kính thì vào ô đường kính trước
         if (preset) {
           const t = store.tank(preset);
-          const target = type === 'adjust' ? form.querySelector('[name="dir"]') : type !== 'measure' ? E('qty') : !useSheet(t) ? E('value') : t.noD ? E('xlD') : E('xlH');
+          const way = wayOf(t);
+          const target = type === 'adjust' ? form.querySelector('[name="dir"]') : type !== 'measure' ? E('qty')
+            : way === 'bags' ? E('bagN') : way === 'modes' ? E('value') : t.noD ? E('xlD') : E('xlH');
           target.setAttribute('autofocus', '');
         }
       },
@@ -905,7 +1050,8 @@
         // Đổi ngưỡng cảnh báo → lưu vào bồn cùng lần ghi kết quả đo (kèm kích thước mới nếu có)
         const before = store.tank(r.tx.tankId);
         const alertChanged = !!r.alert && !alertSame(r.alert, before && before.alert);
-        const tankSave = alertChanged ? { ...(r.tank || before), alert: r.alert } : r.tank;
+        let tankSave = alertChanged ? { ...(r.tank || before), alert: r.alert } : r.tank;
+        if (r.pack) tankSave = { ...(tankSave || before), pack: r.pack }; // kg mỗi bao jumbo → quy cách nạp của mã
         try {
           if (tankSave) await store.addMeasure(r.tx, tankSave);
           else await store.addTx(r.tx);
@@ -917,8 +1063,8 @@
         const was = alertNorm(before && before.alert).on;
         const alertMsg = !alertChanged ? '' : r.alert.on ? (was ? 'đổi ngưỡng cảnh báo' : 'bật cảnh báo') : was ? 'tắt cảnh báo' : '';
         const redoN = r.tank ? store.lastRecalc() : 0; // phiếu đo cũ của bồn tính lại theo đường kính / chiều cao mới
-        const extras = [r.tank ? `cập nhật ${r.tankWhat || 'kích thước bồn'}` : '', alertMsg, redoN ? `tính lại ${fmt.n(redoN, 0)} phiếu đo cũ theo số mới` : '']
-          .filter(Boolean).join(', ');
+        const extras = [r.tank ? `cập nhật ${r.tankWhat || 'kích thước bồn'}` : '', alertMsg, redoN ? `tính lại ${fmt.n(redoN, 0)} phiếu đo cũ theo số mới` : '',
+          r.pack ? `lưu quy cách nạp ${KN.ui.packText(r.pack)}` : ''].filter(Boolean).join(', ');
         const name = C.tankRef(t);
         const byPack = KN.ui.txPackText(r.tx);
         const msg = {
@@ -926,7 +1072,9 @@
           usage: `Đã xuất ${fmt.kg(r.tx.qtyKg)} từ bồn ${name}.`,
           measure: r.tx.input && r.tx.input.mode === 'sheet'
             ? `Đã lưu kết quả đo bồn ${name}: ${fmt.fixed(r.tx.measuredKg / 1000, 2)} tấn (${fmt.kg(r.tx.measuredKg)})${extras ? ` và ${extras}` : ''}.`
-            : `Đã lưu kết quả đo bồn ${name}: ${fmt.kg(r.tx.measuredKg)}${extras ? ` và ${extras}` : ''}.`,
+            : C.txBags(r.tx)
+              ? `Đã lưu kết quả đếm bao ${name}: ${KN.ui.txBagsText(r.tx)} = ${fmt.kg(r.tx.measuredKg)}${extras ? ` và ${extras}` : ''}.`
+              : `Đã lưu kết quả đo bồn ${name}: ${fmt.kg(r.tx.measuredKg)}${extras ? ` và ${extras}` : ''}.`,
           adjust: `Đã ${r.tx.qtyKg < 0 ? 'giảm' : 'tăng'} tồn bồn ${name} ${fmt.kg(Math.abs(r.tx.qtyKg))} (${fmt.kg(r.chk.row.before)} → ${fmt.kg(r.chk.row.after)}).`,
         }[type];
         toast('good', msg);
@@ -1004,7 +1152,7 @@
         <div class="field">
           <label for="t-kind">Loại</label>
           <select id="t-kind" name="kind" aria-describedby="t-kind-help">${kindOptions(C.tankKind(base))}</select>
-          <div class="help" id="t-kind-help">Lỏng, bột, tote hay phuy — hiện trên thẻ bồn, lọc được ở Màn hình giám sát.</div>
+          <div class="help" id="t-kind-help">Lỏng, bột, tote, phuy hay jumbo — hiện trên thẻ bồn, lọc được ở Màn hình giám sát.</div>
         </div>
       </div>
       <div data-slot="code-note" aria-live="polite">${mates.length ? html`<p class="help code-note">Mã bồn và nhóm giám sát dùng chung cho cả ${fmt.n(mates.length + 1, 0)} bồn của mã ${t.code}; các mục còn lại là của riêng bồn ${sizeName(t)}.</p>` : ''}</div>
@@ -1020,10 +1168,10 @@
       <fieldset class="pick-field" aria-describedby="t-model-help">
         <legend>Hình dạng bồn</legend>
         <div class="model-pick">
-          ${Object.entries(C.TANK_MODELS).map(([k, v]) => card(k, KN.charts.picImg(k, PICK_H), v.label, `${fmt.n(v.m3, 1)} m³`))}
+          ${Object.entries(C.TANK_MODELS).map(([k, v]) => card(k, KN.charts.picImg(k, PICK_H), v.label, v.m3 ? `${fmt.n(v.m3, 1)} m³` : 'gõ số m³'))}
           ${card('size', KN.charts.picImg('6m3', PICK_H, true), html`<span data-slot="size-name">Cỡ khác</span>`, 'gõ số m³')}
         </div>
-        <div class="help" id="t-model-help">Bấm hình để chọn, thể tích và chiều cao tự điền theo loại (bồn 2m3 điền cả đường kính 1,274 m). Cỡ khác (VD 10 m³): gõ thẳng số m³ vào ô Thể tích bồn bên dưới.</div>
+        <div class="help" id="t-model-help">Bấm hình để chọn, thể tích và chiều cao tự điền theo loại (bồn 2m3 điền cả đường kính 1,274 m). Jumbo và cỡ khác (VD 10 m³): gõ số m³ vào ô Thể tích bồn bên dưới.</div>
       </fieldset>
       <input type="hidden" name="shape" value="${shape0}">
       <div class="tank-dims">
@@ -1045,7 +1193,9 @@
               ${outRow('rect', 'o-rv', 'THỂ TÍCH BỒN (tính ra)', 'm³')}
             </tbody>
           </table>
-          <div class="help" data-dim="vcyl">Chưa có đường kính, chiều cao thì để trống, nhập sau cũng được.</div>
+          <div class="help" data-dim="vcyl" data-slot="dim-help">Chưa có đường kính, chiều cao thì để trống, nhập sau cũng được.</div>
+          <div class="help" data-slot="bag-help" hidden>Jumbo (hàng để nguyên trong bao jumbo): không cần đường kính, chiều cao — đo mức bằng đếm bao.
+            Thể tích bồn là sức chứa của chỗ để bao, dùng để tính % (1 m³ ứng với 1.000 kg khi tỉ trọng là 1).</div>
           <div class="help redo-note" data-slot="redo-note" role="status" hidden></div>
           <div class="field" data-dim="table">
             <label for="t-table">Bảng hiệu chuẩn: mỗi dòng "chiều cao (mm) [Tab] thể tích (L)"</label>
@@ -1105,7 +1255,8 @@
       let g = null;
       if (shape === 'vcyl') {
         const V = need('vcylV', 'Thể tích bồn');
-        const D = maybe('vcylD', 'Đường kính bồn'), H = maybe('vcylH', 'Chiều cao bồn');
+        const bag = modelNow() === 'jumbo'; // Jumbo: đo bằng đếm bao, không cần đường kính, chiều cao
+        const D = bag ? 0 : maybe('vcylD', 'Đường kính bồn'), H = bag ? 0 : maybe('vcylH', 'Chiều cao bồn');
         if (V > 0 && D >= 0 && H >= 0) {
           g = C.resizeTank({ ...base, models: [modelNow()], refHeightMm: fromM(H) }, fromM(D), Math.round(V * 1e6) / 1e3);
           if (!g) errs.vcylV = 'Thể tích quá nhỏ so với đường kính bồn.';
@@ -1137,6 +1288,11 @@
       Object.values(DIM_INPUTS).flat().forEach((n) => setErr(n, ''));
       const key = modelNow();
       const info = C.modelInfo(key);
+      // Jumbo: không có ô đường kính, bán kính, chiều cao (đo mức bằng đếm bao)
+      const bag = shape === 'vcyl' && key === 'jumbo';
+      [F.vcylD, F.vcylH, slot('o-r')].forEach((el) => { el.closest('tr').hidden = shape !== 'vcyl' || bag; });
+      slot('dim-help').hidden = bag || shape !== 'vcyl';
+      slot('bag-help').hidden = !bag;
       // Đổi loại bồn (bấm hình, gõ thể tích cỡ khác) → chiều cao của loại mới; về loại cũ thì trả lại số đang lưu của bồn
       if (shape === 'vcyl' && !heightTyped) {
         const h = t && key === model0 ? H0 : toM(info && info.h);
@@ -1167,7 +1323,7 @@
       for (const n of ['vcylD', 'vcylH']) setNote(form, n, t && shape0 === 'vcyl' && !F[n].value.trim() ? NO_DATA : '');
       // Đổi đường kính / chiều cao bồn → khi lưu, các phiếu Đo mức đã ghi của bồn tính lại theo số mới (store.putTank): báo trước
       let redoN = 0;
-      if (t && shape === 'vcyl') {
+      if (t && shape === 'vcyl' && !bag) {
         const Dm = C.parseNumber(F.vcylD.value), Hm = C.parseNumber(F.vcylH.value);
         const dims = { D: Dm > 0 ? round(Dm, 4) : 0, H: Hm > 0 ? round(Hm, 3) : 0 };
         const cur = C.sheetDims(t);
@@ -1186,7 +1342,7 @@
         alert = readAlert(slot('alert'));
         active = F.active.checked;
         slot('use-state').textContent = active ? 'Đang dùng' : 'Không dùng';
-        slot('use-help').textContent = active ? 'Bồn, tote hay phuy tạm không dùng thì tắt nút này.'
+        slot('use-help').textContent = active ? 'Bồn, tote, phuy hay jumbo tạm không dùng thì tắt nút này.'
           : 'Hiện dấu ✕ đỏ, không cảnh báo. Tồn kho và lịch sử vẫn giữ nguyên.';
         // Gõ mã đã có: bồn này thành một bồn nữa của mã đó (nhóm theo mã đó)
         F.group.disabled = !!dup;
@@ -1212,7 +1368,7 @@
 
     modal({
       title: into ? `Thêm bồn vào mã ${into.code}` : t ? `Sửa bồn ${C.tankRef(t)}` : 'Thêm bồn mới',
-      size: 'lg',
+      size: 'tank', // rộng hơn 'lg' để 12 ô hình bồn nằm một hàng (app.css: dialog.modal-tank)
       body,
       footer: html`
         ${t ? html`<button type="button" class="btn btn-danger-ghost" data-act="delete" style="margin-right:auto">${icon('trash')}Xóa bồn</button>` : ''}
@@ -1244,11 +1400,13 @@
               picked = k;
               heightTyped = false;
               F.shape.value = 'vcyl';
-              // Chọn lại đúng hình cũ thì trả lại thể tích cũ (VD bồn 101 loại 2m3 nhưng V = 2,1 m³)
-              F.vcylV.value = k === model0 && V0 ? V0 : fnum(C.modelInfo(k).m3);
+              // Chọn lại đúng hình cũ thì trả lại thể tích cũ (VD bồn 101 loại 2m3 nhưng V = 2,1 m³). Jumbo không có thể tích chuẩn:
+              // không tự điền số — bồn đang có thể tích thì giữ, bồn mới để trống cho xưởng gõ
+              const m3 = C.modelInfo(k).m3;
+              F.vcylV.value = k === model0 && V0 ? V0 : m3 ? fnum(m3) : V0;
             }
             refresh(false);
-            if (picked === 'size') { F.vcylV.focus(); F.vcylV.select(); }
+            if (picked === 'size' || (picked === 'jumbo' && !F.vcylV.value.trim())) { F.vcylV.focus(); F.vcylV.select(); }
             return;
           }
           update();

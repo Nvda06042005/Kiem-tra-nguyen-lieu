@@ -464,7 +464,11 @@
     const measuredL = tx.type === 'measure' ? tx.measuredKg / (+tx.density > 0 ? +tx.density : dens) : 0;
     const roomL = geo.valid ? Math.max(geo.capacityL, +geo.fullL || 0) : 0;
     if (tx.type === 'measure' && geo.valid && measuredL > roomL * 1.002) {
-      errors.push(`Giá trị đo vượt dung tích bồn (${KN.fmt ? KN.fmt.n(roomL / 1000, 3) : (roomL / 1000).toFixed(3)} m³).`);
+      const m3 = KN.fmt ? KN.fmt.n(roomL / 1000, 3) : (roomL / 1000).toFixed(3);
+      // Đếm bao (bồn Jumbo): thể tích bồn là sức chứa xưởng tự nhập → nói rõ chỗ sửa
+      errors.push(C.txBags(tx)
+        ? `Số bao đếm được nhiều hơn sức chứa của bồn (thể tích ${m3} m³, tỉ trọng ${KN.fmt ? KN.fmt.n(+tx.density > 0 ? +tx.density : dens, 3) : dens}). Nếu đếm đúng, tăng thể tích ở nút Sửa của bồn rồi ghi lại.`
+        : `Giá trị đo vượt dung tích bồn (${m3} m³).`);
     }
     return { errors, warnings, row };
   }

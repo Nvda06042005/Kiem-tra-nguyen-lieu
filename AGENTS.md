@@ -16,6 +16,9 @@
   cũ V × tỉ trọng − 3,14 × r × r × h × tỉ trọng hay đáy côn; V chỉ để tính %. Phiếu đo **luôn tính theo đường kính, chiều cao đang lưu
   ở bồn** (23/12/2026, migration 028 tính lại một lần): sửa đường kính / chiều cao bồn thì phiếu Đo mức đã ghi của bồn đó tính lại trong
   cùng lần lưu (`sheetRecalc` trong `store.putTank`); số đo h và tỉ trọng của phiếu giữ nguyên.
+- **Bao jumbo** (25/12/2026, migration 029): loại bồn Jumbo (`TANK_MODELS.jumbo`) và quy cách bao jumbo (`PACK_TYPES.jumbo`)
+  **không có số có sẵn** — sức chứa và kg mỗi bao do xưởng tự nhập, đừng thêm số mặc định. Bồn Jumbo (`C.bagTank`) đo mức bằng đếm bao:
+  số bao nguyên × kg mỗi bao + kg bao dở (`C.bagMass`, `input.mode = 'bags'`), không dùng bảng Đo mức.
 - **Quyền** kiểm tra ở máy chủ (`@Roles` trong controller); ẩn nút trên giao diện chỉ để dễ dùng.
 - Đổi địa chỉ API: sửa cùng lúc `PRODUCTION_API` trong `frontend/js/config.js` và `connect-src` trong `vercel.json`.
 - **Bí mật** (`DATABASE_URL`, mật khẩu cơ sở dữ liệu, `AUTH_SECRET_KEY`, `ADMIN_PASSWORD`, khóa `service_role`) không bao giờ

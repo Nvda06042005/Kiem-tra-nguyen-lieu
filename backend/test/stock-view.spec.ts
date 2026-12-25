@@ -159,7 +159,17 @@ describeDb('view kovanano_tank_stock: tồn từng bồn như trên trang web', 
     await slip('t117~1', 'adjust', { qtyKg: 33.25 });
     await store.addTank('t113', { ...made('2m3', 0), ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 3456), models: [] });
     await store.addTank('t122', { ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, 7200), models: [] }); // đúng 7,2 m³ → gọi là 7m3
+    // Bồn Jumbo (029): mã 105 thêm một bồn Jumbo sức chứa 5 m³ (xưởng tự nhập; không đường kính, chiều cao), quy cách 1 bao jumbo =
+    // 1.000 kg, đếm bao 3 × 1.000 kg + 250 kg rồi nạp 1 bao; mã 110 đổi hẳn sang Jumbo 8 m³
+    const jumbo = (V: number) => ({ ...C.resizeTank({ shape: 'vcyl', bottom: 'flat' }, 0, V * 1000), models: ['jumbo'], refHeightMm: 0 });
+    const jb = await store.addTank('t105', jumbo(5));
+    await store.saveTank({ ...store.tank(jb), pack: { type: 'jumbo', kg: 1000 } });
+    await slip(jb, 'measure', { measuredKg: 3250, density: 1, volumeL: 3250, heightMm: 0, input: { mode: 'bags', n: 3, kg: 1000, rest: 250 } });
+    await slip(jb, 'refill', { qtyKg: 1000, input: { mode: 'pack', n: 1, type: 'jumbo', kg: 1000 } });
+    await store.saveTank({ ...store.tank('t110'), ...jumbo(8) });
     view = await expectSameAsPage(url, page);
+    expect(view.filter((r) => r.size === 'Jumbo').map((r) => [r.name, round(r.volume_m3, 3), r.diameter_m, r.height_m, Number(r.balance_kg), Number(r.fill_pct)]))
+      .toEqual([['105 (Jumbo)', 5, null, null, 4250, 85], ['110', 8, null, null, 0, 0]]);
     const big = view.find((r) => r.tank_id === ten)!;
     expect([big.size, round(big.height_m, 3)]).toEqual(['14m3', 4.94]);
     expect(view.filter((r) => r.code === '122').map((r) => [r.name, r.size])).toEqual([['122 (1,7m3)', null], ['122 (7m3)', null]]);

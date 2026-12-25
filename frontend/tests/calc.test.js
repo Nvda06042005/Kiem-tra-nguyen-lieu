@@ -19,12 +19,13 @@ test('loại bồn: chỉ giữ mã hợp lệ; tên hiển thị; cỡ tự nh�
   assert.deepEqual(C.tankModels(null), []);
   assert.equal(C.tankModelText({ models: ['6m3', '20m3'] }), '6m3 + 20m3');
   // tên như mã trong cơ sở dữ liệu; thể tích và chiều cao bồn (số của xưởng) để tự điền ở form bồn
-  assert.deepEqual(Object.keys(C.TANK_MODELS), ['2m3', '6m3', '7m3', '14m3', '20m3', '35m3', '50m3', '75m3', 'tote', 'phuy']);
-  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.m3), [2.1, 6, 7.2, 14, 20, 35, 50, 75, 1, 0.2]);
-  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.h || 0), [1850, 2100, 2500, 4940, 4400, 0, 5800, 0, 0, 0]);
+  assert.deepEqual(Object.keys(C.TANK_MODELS), ['2m3', '6m3', '7m3', '14m3', '20m3', '35m3', '50m3', '75m3', 'tote', 'phuy', 'jumbo']);
+  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.m3), [2.1, 6, 7.2, 14, 20, 35, 50, 75, 1, 0.2, 0], 'Jumbo không có thể tích chuẩn');
+  assert.deepEqual(Object.values(C.TANK_MODELS).map((m) => m.h || 0), [1850, 2100, 2500, 4940, 4400, 0, 5800, 0, 0, 0, 0]);
   for (const m of Object.values(C.TANK_MODELS)) assert.ok(fs.existsSync(path.join(__dirname, '../assets/tanks', m.img)), m.img);
   assert.equal(C.tankModelText({ models: ['tote'] }), 'Tote');
   assert.equal(C.tankModelText({ models: ['phuy'] }), 'Phuy');
+  assert.equal(C.tankModelText({ models: ['jumbo'] }), 'Jumbo');
   assert.equal(C.tankModelText({}), '');
   assert.deepEqual(C.modelInfo('10m3'), { label: '10m3', m3: 10, custom: true });
   assert.equal(C.tankModelText({ models: ['2.5m3'] }), '2,5m3');
@@ -48,7 +49,9 @@ test('sửa thể tích bồn: số tròn khác cỡ là đổi cỡ (7m3 → 10
 });
 
 test('cỡ hình bồn theo thể tích: bồn to hơn vẽ to hơn thấy rõ, cỡ tự gõ nằm giữa hai cỡ có sẵn', () => {
-  const sizes = Object.values(C.TANK_MODELS).map((m) => m.m3).sort((a, b) => a - b);
+  // Jumbo không có thể tích chuẩn: hình vẽ cỡ như tote (pic = 1 m³)
+  assert.equal(C.TANK_MODELS.jumbo.pic, C.TANK_MODELS.tote.m3);
+  const sizes = Object.values(C.TANK_MODELS).filter((m) => m.m3 > 0).map((m) => m.m3).sort((a, b) => a - b);
   for (let i = 1; i < sizes.length; i++) {
     assert.ok(C.pictureRatio(sizes[i]) >= C.pictureRatio(sizes[i - 1]) + 0.039, `${sizes[i]} m³ phải cao hơn ${sizes[i - 1]} m³`);
   }
@@ -831,9 +834,52 @@ test('nhóm Màn hình giám sát: chất rắn 214, 215, 501, 502, 600; pasti 2
   assert.equal(C.tankLabel(t('101')), '');
 });
 
-test('loại bồn (lỏng / bột / tote / phuy): tự theo hình bồn và nhóm, chọn tay thì giữ', () => {
-  assert.deepEqual(Object.keys(C.TANK_KINDS), ['liquid', 'powder', 'tote', 'drum']);
-  assert.deepEqual(Object.values(C.TANK_KINDS).map((k) => k.label), ['Lỏng', 'Bột', 'Tote', 'Phuy']);
+test('bao jumbo (yêu cầu 25/12/2026): loại Jumbo, quy cách nạp bao jumbo, đo mức bằng đếm bao', () => {
+  // Loại Jumbo: không có thể tích, chiều cao, đường kính điền sẵn — xưởng tự nhập; hình vẽ cỡ như tote
+  const J = C.TANK_MODELS.jumbo;
+  assert.deepEqual([J.label, J.m3, J.h || 0, J.d || 0, J.pic, J.img], ['Jumbo', 0, 0, 0, 1, 'jumbo.webp']);
+  assert.deepEqual([12, 2.1, 0].map((v) => C.modelForVolume('jumbo', v)), ['jumbo', 'jumbo', 'jumbo'], 'sửa thể tích vẫn là Jumbo');
+  assert.equal(C.sizeName('jumbo', 12000), 'Jumbo');
+  assert.ok(C.bagTank({ code: '701', models: ['jumbo'] }));
+  assert.ok(C.bagTank({ code: '702', models: ['2m3'], kind: 'jumbo' }), 'ô Loại chọn Jumbo');
+  assert.ok(!C.bagTank({ code: '101', models: ['2m3'] }));
+  assert.ok(!C.bagTank({ code: '214' }), 'bồn bột không tự thành Jumbo');
+  assert.ok(!C.bagTank(null));
+  // Quy cách nạp bao jumbo: không có số kg điền sẵn — xưởng tự nhập; kg phải lớn hơn 0
+  assert.deepEqual(Object.keys(C.PACK_TYPES), ['phuy', 'tote', 'jumbo']);
+  assert.equal(C.PACK_TYPES.jumbo.kg, 0);
+  assert.deepEqual(C.packNorm({ type: 'jumbo', kg: '1000' }), { type: 'jumbo', kg: 1000 });
+  assert.deepEqual([{ type: 'jumbo' }, { type: 'jumbo', kg: 0 }, { type: 'jumbo', kg: 200000 }].map(C.packNorm), [null, null, null]);
+  assert.deepEqual(['phuy', 'tote', 'jumbo', 'pallet', '', undefined].map(C.packWord), ['phuy', 'tote', 'bao jumbo', 'pallet', '', '']);
+  // Đếm bao: số bao nguyên × kg mỗi bao + kg bao dở
+  assert.equal(C.bagMass(3, 1000, 250), 3250);
+  assert.equal(C.bagMass(3, '1000', ''), 3000, 'không có bao dở');
+  assert.equal(C.bagMass(0, NaN, 250), 250, 'không còn bao nguyên: không cần kg mỗi bao');
+  assert.equal(C.bagMass(0, '', 0), 0);
+  assert.equal(C.bagMass(2, 512.5, 0.25), 1025.25);
+  for (const bad of [[-1, 1000, 0], [2.5, 1000, 0], [3, 0, 0], [3, NaN, 0], [3, 1000, -1], ['', 1000, 0], [null, 1000, 0]]) {
+    assert.ok(Number.isNaN(C.bagMass(...bad)), JSON.stringify(bad));
+  }
+  assert.deepEqual(C.txBags({ type: 'measure', input: { mode: 'bags', n: 3, kg: 1000, rest: 250 } }), { n: 3, kg: 1000, rest: 250, totalKg: 3250 });
+  assert.deepEqual(C.txBags({ type: 'measure', input: { mode: 'bags', n: 0, kg: 0, rest: 40 } }), { n: 0, kg: 0, rest: 40, totalKg: 40 });
+  assert.equal(C.txBags({ type: 'measure', input: { mode: 'sheet', hCm: 100 } }), null);
+  assert.equal(C.txBags({ type: 'refill', input: { mode: 'bags', n: 3, kg: 1000 } }), null);
+  assert.equal(C.txBags({ type: 'measure' }), null);
+  // Phiếu đếm bao không bị tính lại khi sửa đường kính / chiều cao bồn (chỉ phiếu bảng đo)
+  assert.equal(C.sheetRedo({ type: 'measure', measuredKg: 3250, input: { mode: 'bags', n: 3, kg: 1000, rest: 250 } }, { D: 1.274, H: 1.85 }), null);
+  // Nạp theo bao jumbo: như phuy, tote
+  const t = { code: '701', models: ['jumbo'], pack: { type: 'jumbo', kg: 1000 } };
+  assert.deepEqual(C.packFit(t, 3500), { type: 'jumbo', kg: 1000, items: 3 });
+  assert.deepEqual(C.txPack({ type: 'refill', qtyKg: 2000, input: { mode: 'pack', n: 2, type: 'jumbo', kg: 1000 } }),
+    { type: 'jumbo', kg: 1000, items: 2, totalKg: 2000, even: true });
+  assert.equal(C.packCount(C.packOf(t), 3000, 0), 3);
+});
+
+test('loại bồn (lỏng / bột / tote / phuy / jumbo): tự theo hình bồn và nhóm, chọn tay thì giữ', () => {
+  assert.deepEqual(Object.keys(C.TANK_KINDS), ['liquid', 'powder', 'tote', 'drum', 'jumbo']);
+  assert.deepEqual(Object.values(C.TANK_KINDS).map((k) => k.label), ['Lỏng', 'Bột', 'Tote', 'Phuy', 'Jumbo']);
+  assert.equal(C.tankKind({ code: '701', models: ['jumbo'] }), 'jumbo');
+  assert.equal(C.tankKind({ code: '214', models: ['jumbo'] }), 'jumbo', 'hình Jumbo đứng trước nhóm chất rắn');
   assert.equal(C.tankKind({ code: '101' }), 'liquid');
   assert.equal(C.tankKind({ code: '208' }), 'liquid', 'pasti vẫn là chất lỏng');
   assert.equal(C.tankKind({ code: '214' }), 'powder');

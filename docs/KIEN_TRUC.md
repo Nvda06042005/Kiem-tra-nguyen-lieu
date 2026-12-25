@@ -20,13 +20,13 @@ frontend/  (Vercel)                                        backend/  (Render, Ne
 | `frontend/js/config.js` | Địa chỉ máy chủ API (`PRODUCTION_API`); chạy trên `localhost` thì tự dùng `http://localhost:8000`. |
 | `frontend/js/api.js` | Đăng nhập, gọi API (tự thử lại khi máy chủ đang khởi động), kênh cập nhật tức thì. |
 | `frontend/js/store.js` | Số liệu đang mở trên trang: đọc từ máy chủ, ghi qua máy chủ, nhận thay đổi của máy khác. Tách mã gồm nhiều bồn thành từng bồn riêng cho mọi trang (`tanksSorted`, `txAll`), thêm / xóa một bồn trong mã (`addTank`, `deleteTank`; xem mục **Một mã gồm nhiều bồn**). |
-| `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày và theo kỳ (`periodSummary`), nhóm giám sát (`tankGroup`), loại bồn (`tankKind`), bồn đang dùng hay không (`tankActive`), cỡ bồn (`modelInfo`, `modelForVolume`), chiều cao bồn (`tankHeight`), các bồn của một mã (`tankUnits`, `addUnit`, `withUnit`, `removeUnit`, `txSplitter`), ngưỡng cảnh báo (`alertOf`), quy cách nạp (`packNorm`, `packOf`, `txPack`, `packFit`), ngày giờ theo giờ Việt Nam (`vnParts`, `vnMs`, `localKey`) — chạy trên trình duyệt. |
+| `frontend/js/calc.js` | Công thức thể tích bồn, tồn kho, tiêu thụ theo ngày và theo kỳ (`periodSummary`), nhóm giám sát (`tankGroup`), loại bồn (`tankKind`), bồn đang dùng hay không (`tankActive`), cỡ bồn (`modelInfo`, `modelForVolume`), chiều cao bồn (`tankHeight`), các bồn của một mã (`tankUnits`, `addUnit`, `withUnit`, `removeUnit`, `txSplitter`), ngưỡng cảnh báo (`alertOf`), quy cách nạp (`packNorm`, `packOf`, `txPack`, `packFit`, `packWord`), bồn Jumbo đếm bao (`bagTank`, `bagMass`, `txBags`), ngày giờ theo giờ Việt Nam (`vnParts`, `vnMs`, `localKey`) — chạy trên trình duyệt. |
 | `frontend/js/paint-fx.js` | Hiệu ứng sơn bóng (WebGL2) cho dải sơn dọc mép dưới thanh trên; chuyển từ React Bits "Metallic Paint" (giấy phép trong `frontend/third-party/react-bits/`). Chỉ để trang trí: ánh sơn chạy khoảng 2,6 giây khi mở trang và một lúc khi rê chuột qua thanh trên, rồi chậm dần và đứng yên (không vẽ khung hình nào khi đứng yên). Không có WebGL2 thì không hiện; máy vẽ bằng CPU hoặc bật giảm chuyển động thì luôn đứng yên. |
 | `frontend/js/charts.js` | Biểu đồ SVG và hình bồn: bồn đã chọn loại thì dùng hình trong `frontend/assets/tanks/` và vẽ mức chất lỏng (màu theo trạng thái, vạch chia 10%, ngưỡng) đè lên ống thủy của hình; bồn chưa chọn loại thì vẽ theo hình học. Bồn to vẽ to, bồn nhỏ vẽ nhỏ theo thể tích (`C.pictureRatio`: chiều cao hình từ 0,37 ở phuy tới 1 ở bồn 75 m³, chia bậc cho dễ phân biệt chứ không theo tỷ lệ thật), các hình đứng trên cùng một mặt sàn; Màn hình giám sát dùng đủ bậc, nơi xem từng bồn dùng 70% độ chênh. Vạch ngưỡng: mức nạp tối đa, "Báo dưới …" (khi bật cảnh báo theo kg / tấn) và "Gần hết 5%". Bồn không dùng: hình mờ, dấu ✕ đỏ đè giữa (`offMark`), không vẽ vạch ngưỡng. Mã gồm nhiều bồn: mỗi bồn một hình, một mức riêng. |
-| `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20, 35, 50, 75 m³, tote, phuy, và 7 hình để trống chữ số (`…-trong.webp`) cho cỡ tự nhập và cho lúc hình vẽ nhỏ, số có sẵn trong ảnh bị mờ (khi đó số m³ được in lại bằng chữ). Loại bồn lưu ở trường `models` trong cột `extra` của `kovanano_tanks`, không cần cột mới; tên hiện trên trang đúng như mã trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy — `TANK_MODELS` trong `calc.js`, kèm thể tích `m3`, chiều cao `h` và tên file hình; bồn 2m3 thật là 2,1 m³, 7m3 là 7,2 m³, số in trên hình vẫn theo tên loại). Cỡ khác thì mã là số m³ (`10m3`, `2.5m3`): `charts.js` lấy hình trống của cỡ gần nhất rồi in số m³ lên thân bồn. Thể tích vẫn tính theo kích thước bồn; chọn hình ở form bồn chỉ điền sẵn V và chiều cao. Bồn có sẵn chưa ai nhập kích thước thì thể tích lấy theo loại (migration 012); đường kính chưa ai nhập thì `extra.noD = true` (migration 019 đánh dấu mọi bồn như vậy), D chỉ là số tạm để ra đúng dung tích, không hiển thị. |
+| `frontend/assets/tanks/` | Hình các loại bồn (WebP nền trong, cao 640 px): 2, 6, 7, 14, 20, 35, 50, 75 m³, tote, phuy, jumbo (bao jumbo — hình tự vẽ, có ảnh thật thì thay file `jumbo.webp`), và 7 hình để trống chữ số (`…-trong.webp`) cho cỡ tự nhập và cho lúc hình vẽ nhỏ, số có sẵn trong ảnh bị mờ (khi đó số m³ được in lại bằng chữ). Loại bồn lưu ở trường `models` trong cột `extra` của `kovanano_tanks`, không cần cột mới; tên hiện trên trang đúng như mã trong cơ sở dữ liệu (2m3, 6m3, 7m3, 14m3, 20m3, 35m3, 50m3, 75m3, Tote, Phuy, Jumbo — `TANK_MODELS` trong `calc.js`, kèm thể tích `m3`, chiều cao `h` và tên file hình; Jumbo có `m3` = 0: không có số sẵn, xưởng tự gõ sức chứa, `pic` chỉ là cỡ hình; bồn 2m3 thật là 2,1 m³, 7m3 là 7,2 m³, số in trên hình vẫn theo tên loại). Cỡ khác thì mã là số m³ (`10m3`, `2.5m3`): `charts.js` lấy hình trống của cỡ gần nhất rồi in số m³ lên thân bồn. Thể tích vẫn tính theo kích thước bồn; chọn hình ở form bồn chỉ điền sẵn V và chiều cao. Bồn có sẵn chưa ai nhập kích thước thì thể tích lấy theo loại (migration 012); đường kính chưa ai nhập thì `extra.noD = true` (migration 019 đánh dấu mọi bồn như vậy), D chỉ là số tạm để ra đúng dung tích, không hiển thị. |
 | `frontend/assets/report-logo.png` | Logo KOVA + chữ KovaNanoPro (PNG 560×112, nền trong) đặt ở góc trên mọi file Excel báo cáo. |
-| `frontend/js/pages/` | Từng trang: Tổng quan (chọn kỳ từ ngày – đến ngày; khối “Tổng tồn kho trong kỳ” = phép tính Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ, cùng chữ và số với phần đầu file Excel; bảng mọi bồn), Giám sát (mở ra là Giám sát tổng, lọc theo nhóm chất lỏng / chất rắn / pasti và theo loại lỏng / bột / tote / phuy), Bồn (lọc từng cột như Excel; dưới mã bồn là dòng loại bồn — 2m3, 14m3, Tote, Phuy…, mã gồm nhiều bồn thì tên bồn của dòng đó; trang chi tiết của mã gồm nhiều bồn xếp mỗi hàng hai bồn, mỗi bồn một cột), Lịch sử nạp, Tiêu thụ và Quy cách nạp (chọn bồn trước bằng hàng nút, `#/refills?tank=…`, `#/consumption?tank=…`, `#/packs?tank=…`; cuối trang Lịch sử nạp và Tiêu thụ là bảng lịch sử tất cả bồn — mọi lần nạp / mọi phiếu xuất dùng, khoảng ngày, sắp xếp, Excel riêng, có cả khi chưa chọn bồn), Nhật ký (bấm tên cột để sắp xếp), Hướng dẫn (menu "Trợ giúp"; `#/guide?sec=g-pack` mở thẳng một mục), Tài khoản, Cài đặt. Trang Nguyên liệu và trang Tính bồn đã bỏ (xưởng không theo dõi tên nguyên liệu; bảng `kovanano_materials` chỉ giữ dữ liệu cũ; tính khối lượng dùng phiếu Đo mức). Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
-| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), kèm nút gạt đặt ngưỡng cảnh báo. Một form bồn (`openTank`) cho cả thêm mã mới, thêm bồn vào mã đã có, sửa một bồn: mã bồn, nhóm giám sát, loại (lỏng / bột / tote / phuy), “Hình dạng bồn” chọn bằng hình (2m3 … Phuy → tự điền thể tích V và chiều cao theo loại, sửa được; “Cỡ khác” → gõ số m³). Gõ V là số tròn khác cỡ đang chọn thì bồn đổi sang cỡ đó (7m3 → 10 = 10m3), số lẻ lệch không quá 15% thì giữ cỡ (`modelForVolume`). Đường kính và chiều cao để trống được: ô trống ghi “chưa có dữ liệu”. **Đường kính do xưởng tự nhập** (quyết định 21/12/2026): không tự tính từ V và chiều cao, không tự điền, không gợi ý số. Chưa có đường kính (`noD`) mà biết chiều cao thì mức trong bồn chia đều theo thể tích; trống cả hai thì chỉ có dung tích và %, chưa có chiều cao mức. Không còn ô chọn hình dạng: bồn mới luôn là trụ đứng; bồn đã có hình dạng khác (nằm ngang, hộp, bảng hiệu chuẩn) giữ nguyên qua ô ẩn `shape` và vẫn hiện đúng các ô kích thước của nó; kích thước dạng bảng như Đo mức (trụ đứng: V m³, đường kính m, chiều cao m), ngưỡng cảnh báo (chỉ nhập kg, hiện % thể tích ngay dưới ô). `deleteTank`: hỏi lại rồi xóa một bồn cùng giao dịch của bồn đó. Phiếu Điều chỉnh: chọn *Tăng tồn* / *Giảm tồn* (bắt buộc, gõ dấu − trước số cũng tự chọn Giảm), ô số lượng luôn dương; lưu `qty_kg` có dấu như trước. `openAlert` / `alertOff`: hộp thoại ngưỡng cảnh báo và tắt nhanh cho nút gạt ở cột “Cảnh báo” của bảng Bồn chứa. `setUse`: bật / tắt dùng một bồn ngay (nút gạt `KN.ui.useSwitch`, bấm ở trang nào cũng qua `data-action="tank-use"` trong `app.js`). `openPack`: hộp thoại **Quy cách nạp**, mở từ trang Quy cách nạp (`data-action="tank-pack"` trong `app.js`) hoặc từ phiếu Nạp; form bồn không có mục quy cách. Phiếu Nạp của mã đã khai báo có ô Số phuy / Số tote cạnh ô số kg, xem mục **Quy cách nạp**. |
+| `frontend/js/pages/` | Từng trang: Tổng quan (chọn kỳ từ ngày – đến ngày; khối “Tổng tồn kho trong kỳ” = phép tính Tồn đầu kỳ + Nạp vào − Xuất dùng ± Đo mức, điều chỉnh = Tồn cuối kỳ, cùng chữ và số với phần đầu file Excel; bảng mọi bồn), Giám sát (mở ra là Giám sát tổng, lọc theo nhóm chất lỏng / chất rắn / pasti và theo loại lỏng / bột / tote / phuy / jumbo), Bồn (lọc từng cột như Excel; dưới mã bồn là dòng loại bồn — 2m3, 14m3, Tote, Phuy…, mã gồm nhiều bồn thì tên bồn của dòng đó; trang chi tiết của mã gồm nhiều bồn xếp mỗi hàng hai bồn, mỗi bồn một cột), Lịch sử nạp, Tiêu thụ và Quy cách nạp (chọn bồn trước bằng hàng nút, `#/refills?tank=…`, `#/consumption?tank=…`, `#/packs?tank=…`; cuối trang Lịch sử nạp và Tiêu thụ là bảng lịch sử tất cả bồn — mọi lần nạp / mọi phiếu xuất dùng, khoảng ngày, sắp xếp, Excel riêng, có cả khi chưa chọn bồn), Nhật ký (bấm tên cột để sắp xếp), Hướng dẫn (menu "Trợ giúp"; `#/guide?sec=g-pack` mở thẳng một mục), Tài khoản, Cài đặt. Trang Nguyên liệu và trang Tính bồn đã bỏ (xưởng không theo dõi tên nguyên liệu; bảng `kovanano_materials` chỉ giữ dữ liệu cũ; tính khối lượng dùng phiếu Đo mức). Tài khoản (`#/account`) và Cài đặt & sao lưu (`#/settings`) không có trên menu — máy chủ tự sao lưu; khi cần thì mở bằng địa chỉ. |
+| `frontend/js/forms.js` | Các hộp thoại nhập liệu. "Đo mức" của bồn trụ đứng là bảng đo giống bảng Excel của xưởng (xem mục **Đo mức bồn**), của bồn Jumbo là đếm bao (mục **Đếm bao jumbo**), kèm nút gạt đặt ngưỡng cảnh báo. Một form bồn (`openTank`) cho cả thêm mã mới, thêm bồn vào mã đã có, sửa một bồn: mã bồn, nhóm giám sát, loại (lỏng / bột / tote / phuy / jumbo), “Hình dạng bồn” chọn bằng hình (2m3 … Phuy → tự điền thể tích V và chiều cao theo loại, sửa được; Jumbo và “Cỡ khác” → gõ số m³; Jumbo ẩn ô đường kính, chiều cao). Gõ V là số tròn khác cỡ đang chọn thì bồn đổi sang cỡ đó (7m3 → 10 = 10m3), số lẻ lệch không quá 15% thì giữ cỡ (`modelForVolume`). Đường kính và chiều cao để trống được: ô trống ghi “chưa có dữ liệu”. **Đường kính do xưởng tự nhập** (quyết định 21/12/2026): không tự tính từ V và chiều cao, không tự điền, không gợi ý số. Chưa có đường kính (`noD`) mà biết chiều cao thì mức trong bồn chia đều theo thể tích; trống cả hai thì chỉ có dung tích và %, chưa có chiều cao mức. Không còn ô chọn hình dạng: bồn mới luôn là trụ đứng; bồn đã có hình dạng khác (nằm ngang, hộp, bảng hiệu chuẩn) giữ nguyên qua ô ẩn `shape` và vẫn hiện đúng các ô kích thước của nó; kích thước dạng bảng như Đo mức (trụ đứng: V m³, đường kính m, chiều cao m), ngưỡng cảnh báo (chỉ nhập kg, hiện % thể tích ngay dưới ô). `deleteTank`: hỏi lại rồi xóa một bồn cùng giao dịch của bồn đó. Phiếu Điều chỉnh: chọn *Tăng tồn* / *Giảm tồn* (bắt buộc, gõ dấu − trước số cũng tự chọn Giảm), ô số lượng luôn dương; lưu `qty_kg` có dấu như trước. `openAlert` / `alertOff`: hộp thoại ngưỡng cảnh báo và tắt nhanh cho nút gạt ở cột “Cảnh báo” của bảng Bồn chứa. `setUse`: bật / tắt dùng một bồn ngay (nút gạt `KN.ui.useSwitch`, bấm ở trang nào cũng qua `data-action="tank-use"` trong `app.js`). `openPack`: hộp thoại **Quy cách nạp**, mở từ trang Quy cách nạp (`data-action="tank-pack"` trong `app.js`) hoặc từ phiếu Nạp; form bồn không có mục quy cách. Phiếu Nạp của mã đã khai báo có ô Số phuy / Số tote / Số bao jumbo cạnh ô số kg, xem mục **Quy cách nạp**. |
 | `frontend/js/xlsx.js` | Ghi file .xlsx không cần thư viện (ZIP lưu không nén + Office Open XML). Mọi nút “Xuất Excel” gọi `KN.ui.exportXlsx(tên file, phần đầu, sheet)` → **báo cáo chuẩn**: logo + dòng nhận diện, phần đầu văn bản (đơn vị bên trái; Quốc hiệu – Tiêu ngữ – ngày lập bên phải), TÊN BÁO CÁO, các dòng “nhãn: giá trị”, “I. TÊN PHẦN”, bảng có cột STT (cùng các cột, bộ lọc và thứ tự như bảng trên web), dòng tổng, chỗ ký; A4 ngang vừa một trang chiều ngang, lặp dòng tiêu đề bảng khi in, chân trang “Báo cáo xuất từ KovaNanoPro · ngày giờ | Trang x/y”. Số giữ dạng số (định dạng #,##0.0; cột có dấu +/−; cột %), ngày giờ là ngày giờ Excel theo giờ Việt Nam. |
 | `backend/` | Máy chủ API NestJS: `auth` (đăng nhập), `users` (tài khoản), `inventory` (dữ liệu kho), `events` (cập nhật tức thì), `backup` (sao lưu tự động mỗi ngày), `database` (kết nối + migration). |
 | `database/migrations/` | Các file SQL thay đổi cấu trúc cơ sở dữ liệu, máy chủ tự chạy khi khởi động. Xem `database/HUONG_DAN_SUPABASE.md`. |
@@ -109,6 +109,30 @@ Khối lượng (tấn)  = 3,14 × r × r × (Phần còn lại ÷ 100) × d
 - Bồn nằm ngang, hình hộp hoặc theo bảng hiệu chuẩn không dùng được công thức trụ đứng nên vẫn nhập theo chiều cao, khoảng trống,
   thể tích hoặc khối lượng như trước.
 
+### Đếm bao jumbo (bồn Jumbo)
+
+Yêu cầu ngày 25/12/2026 (“thêm cách đo nguyên liệu là jumbo”; xưởng chọn cả ba: nạp theo bao jumbo, loại chứa mới Jumbo, đo mức bằng
+đếm bao). Hàng để nguyên trong bao jumbo (bao lớn đựng bột) được theo dõi như một bồn: chọn hình **Jumbo** ở form bồn
+(`extra.models = ['jumbo']`) hoặc ô Loại = Jumbo (`extra.kind = 'jumbo'`) — `C.bagTank`.
+
+```
+Khối lượng (kg) = Số bao nguyên × Kg mỗi bao + Kg bao đang dùng dở
+```
+
+- Phiếu Đo mức của bồn Jumbo thay bảng đo bằng ba ô: số bao nguyên (nút − / +, số nguyên từ 0), kg mỗi bao (bắt buộc khi có bao), kg
+  bao đang dùng dở (không bắt buộc) — `C.bagMass`. VD 3 × 1.000 + 250 = 3.250 kg.
+- **Không có số có sẵn**: Jumbo không có thể tích, chiều cao, đường kính mặc định (`TANK_MODELS.jumbo.m3 = 0`), bao jumbo không có kg
+  mặc định (`PACK_TYPES.jumbo.kg = 0`) — xưởng tự nhập. Thể tích của bồn Jumbo (sức chứa chỗ để bao, ô V của form bồn) chỉ để tính % và
+  chặn số đếm quá sức chứa; form bồn ẩn ô đường kính, chiều cao.
+- Kg mỗi bao điền sẵn theo quy cách nạp bao jumbo của mã, chưa có thì theo lần đếm trước. Nhập số khác (mã chưa có quy cách hoặc đang
+  là bao jumbo) thì phiếu hỏi lưu luôn vào quy cách nạp (mặc định có), ghi cùng kết quả đếm trong **một** lần gửi
+  (`store.addMeasure(tx, {...bồn, pack})`); mã đang khai báo phuy / tote thì không đổi quy cách.
+- Giao dịch lưu `measured_kg` = tổng kg, `density` = tỉ trọng hiện tại của bồn (chưa có thì 1), `volume_l` = kg ÷ tỉ trọng, `input` =
+  `{ mode: 'bags', n, kg, rest }` (`C.txBags` đọc lại; Nhật ký và trang bồn ghi “Đếm bao: 3 bao × 1.000 kg + 250 kg bao dở”,
+  `KN.ui.txBagsText`). Đếm nhiều hơn sức chứa của bồn thì máy báo và chỉ sang nút Sửa để tăng thể tích.
+- Nạp, Xuất dùng, Điều chỉnh, cảnh báo, bật / tắt dùng như mọi bồn; Màn hình giám sát lọc được ô Loại = Jumbo. View
+  `kovanano_tank_stock` ghi `size` = `Jumbo` (migration 029).
+
 ## Ngưỡng cảnh báo, nhóm giám sát, loại bồn, bật / tắt dùng bồn
 
 Tất cả lưu trong cột `extra` (JSON) của `kovanano_tanks`, không cần cột mới:
@@ -122,9 +146,9 @@ Tất cả lưu trong cột `extra` (JSON) của `kovanano_tanks`, không cần 
   205 (P3), 206 (PC), 207 (P6), 208 (P5), 218 (PD2), 219 (PA) → pasti; còn lại → chất lỏng. Nhóm **chất lỏng** hiện mọi bồn
   trừ nhóm chất rắn, nên gồm cả các bồn pasti. Migration 008 thêm bồn 214, 215; 011 thêm bồn
   501 (35 m³), 502 (50 m³), 600 (75 m³) và chuyển 214, 215 thành bồn 50 m³.
-- `kind: 'liquid' | 'powder' | 'tote' | 'drum'` — loại Lỏng / Bột / Tote / Phuy, hiện trên thẻ bồn và trang chi tiết bồn,
+- `kind: 'liquid' | 'powder' | 'tote' | 'drum' | 'jumbo'` — loại Lỏng / Bột / Tote / Phuy / Jumbo, hiện trên thẻ bồn và trang chi tiết bồn,
   lọc được ở Màn hình giám sát. Chưa chọn (hoặc chọn đúng bằng loại tự tính) thì không lưu, tự theo hình bồn (`models` có
-  tote → Tote, phuy → Phuy), rồi theo nhóm (chất rắn → Bột), còn lại → Lỏng (`defaultKind`). Giá trị lạ bị bỏ khi lưu.
+  tote → Tote, phuy → Phuy, jumbo → Jumbo), rồi theo nhóm (chất rắn → Bột), còn lại → Lỏng (`defaultKind`). Giá trị lạ bị bỏ khi lưu.
 - `active: false` — bồn (kể cả tote, phuy) **không dùng**; chỉ lưu khi tắt, đang dùng thì không có trường này. Nút gạt xanh ✓ /
   đỏ ✕ ở cột Trạng thái của bảng Bồn chứa, thẻ bồn trên Màn hình giám sát, trang chi tiết và form bồn; bấm là lưu ngay
   (`store.setTankActive` chỉ đổi cờ này, không kiểm tra kích thước). Trạng thái `off` (“Không dùng”) đứng trước mọi trạng thái
@@ -132,7 +156,7 @@ Tất cả lưu trong cột `extra` (JSON) của `kovanano_tanks`, không cần 
   kho, lịch sử và ngưỡng đã đặt giữ nguyên, tồn vẫn cộng vào tổng. Phiếu Nạp / Xuất dùng cho bồn đang tắt vẫn ghi được nhưng
   hỏi lại. Dấu ✓ / ✕ nằm trong núm gạt, kèm nhãn chữ, nên không phải phân biệt bằng màu; nhãn “Không dùng” là viền đỏ nền trống
   để không lẫn với nhãn báo động (nền tô đỏ).
-- `pack: { type, kg }` — quy cách nạp (phuy / tote, kg mỗi cái), xem mục **Quy cách nạp**.
+- `pack: { type, kg }` — quy cách nạp (phuy / tote / bao jumbo, kg mỗi cái), xem mục **Quy cách nạp**.
 - `parts`, `basePart`, `oldNames`, `partNo` — mã gồm nhiều bồn, xem mục dưới.
 - Màn hình giám sát mở ra là **Giám sát tổng** (mọi bồn); nhóm và loại đang chọn ghi trên địa chỉ trang
   (`#/monitor?group=…&kind=…`) để màn hình treo tường mở lại đúng chỗ. Không còn tự chuyển nhóm.
@@ -172,23 +196,24 @@ chọn, biểu đồ và file Excel (38 mã có sẵn → 40 bồn). Không cầ
   dòng. Cách tính nằm ở hai nơi: đổi `C.TANK_MODELS` / `C.tankUnits` / `C.tankHeight` / `C.txSplitter` / `C.replay` thì viết migration mới cho view —
   `backend/test/stock-view.spec.ts` so từng số của view với `store.metrics` nên sẽ báo lỗi khi hai bên lệch nhau.
 
-## Quy cách nạp (phuy, tote)
+## Quy cách nạp (phuy, tote, bao jumbo)
 
-Khai báo hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, để khi nhập kg trên phiếu Nạp chọn được luôn số phuy / tote (VD 101:
+Khai báo hàng về bằng phuy, tote hay bao jumbo, mỗi cái nặng bao nhiêu kg, để khi nhập kg trên phiếu Nạp chọn được luôn số phuy / tote / bao (VD 101:
 1 phuy = 200 kg). Không tính theo pallet — bản đầu có, xưởng bỏ ngày 21/12/2026 (migration 015).
 
-- **Lưu** ở `extra.pack = { type, kg }` của dòng `kovanano_tanks`: `type` là `'phuy'` hoặc `'tote'`; `kg` khối lượng một phuy /
-  tote (lớn hơn 0, tối đa 100.000 kg, làm tròn 3 chữ số lẻ). Chưa khai báo thì không có trường. `C.packNorm` bỏ giá trị sai và
+- **Lưu** ở `extra.pack = { type, kg }` của dòng `kovanano_tanks`: `type` là `'phuy'`, `'tote'` hoặc `'jumbo'` (bao jumbo, từ 25/12/2026); `kg` khối lượng một phuy /
+  tote / bao (lớn hơn 0, tối đa 100.000 kg, làm tròn 3 chữ số lẻ). Chưa khai báo thì không có trường. `C.packNorm` bỏ giá trị sai và
   trường thừa khi lưu (`store.putTank`) và khi đọc, nên dữ liệu lạ trong cơ sở dữ liệu không làm hỏng trang. Số điền sẵn khi
-  chọn loại (`C.PACK_TYPES`): phuy 200 kg, tote 1.000 kg.
+  chọn loại (`C.PACK_TYPES`): phuy 200 kg, tote 1.000 kg; bao jumbo không có số điền sẵn — xưởng tự nhập. Chữ trong câu lấy từ
+  `C.packWord` (phuy, tote, bao jumbo).
 - **Dùng chung cho cả mã** như mã bồn và nhóm giám sát (`C.withUnit` đưa `pack` lên mức mã): 117 khai báo một lần cho cả hai bồn.
 - **Khai báo**: trang **Quy cách nạp** (`frontend/js/pages/packs.js`, `#/packs?tank=…`, menu Sổ kho) — chọn bồn trước như Lịch sử
-  nạp; thẻ quy cách của mã có nút *Khai báo quy cách nạp* / *Sửa quy cách* (hộp thoại `KN.forms.openPack`: Không / Phuy / Tote,
+  nạp; thẻ quy cách của mã có nút *Khai báo quy cách nạp* / *Sửa quy cách* (hộp thoại `KN.forms.openPack`: Không / Phuy / Tote / Bao jumbo,
   kg mỗi cái), thẻ *Cách tính* với đúng số của bồn (tỉ trọng, còn trống, vừa bao nhiêu phuy), bảng các mã
   đã khai báo (bấm tên cột để sắp xếp). Cũng khai báo được ngay trên phiếu Nạp (hộp thoại mở chồng lên phiếu; lưu xong phiếu hiện
   ngay ô Số phuy / Số tote). Form thêm / sửa bồn **không** có mục quy cách: khi lưu, form gửi lại đúng `pack`
   đang lưu của mã (đọc lại lúc lưu, máy khác có thể vừa đổi) vì `C.withUnit` lấy `pack` từ bồn gửi lên; mã mới chưa có quy cách.
-- **Phiếu Nạp**: nhập số lượng theo kg, tấn, lít như mọi phiếu; bồn đã khai báo có thêm ô *Số phuy* (*Số tote*) bên cạnh với nút
+- **Phiếu Nạp**: nhập số lượng theo kg, tấn, lít như mọi phiếu; bồn đã khai báo có thêm ô *Số phuy* (*Số tote*, *Số bao jumbo*) bên cạnh với nút
   − / +, không bắt buộc. Hai ô đi cùng nhau (`openTx`, trạng thái `picked` / `typed` / `filled`):
   - chọn số phuy → số lượng tự điền = số phuy × kg mỗi phuy, viết theo đơn vị đang chọn (giữ đúng số kg, không lệch vì làm tròn
     khi đổi ra tấn, lít); đổi đơn vị thì viết lại, vẫn chừng đó phuy;
@@ -206,9 +231,10 @@ Khai báo hàng về bằng phuy hay tote, mỗi cái nặng bao nhiêu kg, đ�
 - **Supabase**: migration 013 tạo view `kovanano_refill_specs` (mỗi mã một dòng, cùng luật hợp lệ với `C.packNorm`; chưa khai báo
   thì các cột quy cách để trống) và điền sẵn 101; 014 thêm cột `formula`; 015 bỏ pallet: xóa `per` khỏi `pack` của các mã, bỏ
   cột `per_pallet`, `pallet_kg` của view (VD `spec` = `1 phuy = 200 kg`, `formula` = `Khối lượng nạp = số phuy × 200 kg`); 016 sửa
-  chú thích cột `unit`, `input` của giao dịch theo cách ghi phiếu ở trên.
+  chú thích cột `unit`, `input` của giao dịch theo cách ghi phiếu ở trên; 029 nhận bao jumbo (`pack_type` = `jumbo`, VD `spec` =
+  `1 bao jumbo = 1.000 kg`, `formula` = `Khối lượng nạp = số bao jumbo × 1.000 kg`).
   `backend/test/migrations.spec.ts` so view với `C.packOf`; đổi luật ở `calc.js` thì viết migration mới cho view.
-- **Công thức** (trang Hướng dẫn & công thức, mục 11): khối lượng nạp = số phuy / tote × kg mỗi cái, ngược lại số phuy = khối lượng ÷ kg mỗi cái; thể tích = khối lượng ÷
+- **Công thức** (trang Hướng dẫn & công thức, mục 11): khối lượng nạp = số phuy / tote / bao jumbo × kg mỗi cái, ngược lại số phuy = khối lượng ÷ kg mỗi cái; thể tích = khối lượng ÷
   tỉ trọng; phần trống vừa ⌊còn trống ÷ kg mỗi cái⌋ phuy / tote (`C.packFit`).
 
 ## Ngày giờ theo giờ Việt Nam

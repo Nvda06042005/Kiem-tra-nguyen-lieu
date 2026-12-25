@@ -407,12 +407,24 @@
     const lim = fmt.kg(+a.kg, 3) + (p != null ? ` (≈ ${fmt.pct(p, p < 10 ? 1 : 0)})` : '');
     return `Báo dưới ${lim} · ${near}`;
   }
-  /** Quy cách nạp viết gọn (p: C.packOf của bồn): "1 phuy = 200 kg", "1 tote = 1.000 kg"; chưa khai báo → ''. */
-  const packText = (p) => (p ? `1 ${p.type} = ${fmt.kg(p.kg)}` : '');
-  /** Số phuy / tote ghi ở phiếu nạp: "4 phuy × 200 kg"; cân thực tế khác số phuy × kg (VD 780 kg) thì chỉ "4 phuy"; không ghi → ''. */
+  /** Quy cách nạp viết gọn (p: C.packOf của bồn): "1 phuy = 200 kg", "1 tote = 1.000 kg", "1 bao jumbo = 1.000 kg"; chưa khai báo → ''. */
+  const packText = (p) => (p ? `1 ${C.packWord(p.type)} = ${fmt.kg(p.kg)}` : '');
+  /**
+   * Số phuy / tote / bao jumbo ghi ở phiếu nạp: "4 phuy × 200 kg"; cân thực tế khác số phuy × kg (VD 780 kg) thì chỉ "4 phuy"; không
+   * ghi → ''.
+   */
   function txPackText(x) {
     const p = C.txPack(x);
-    return p ? `${fmt.n(p.items, 3)} ${p.type}${p.even ? ` × ${fmt.kg(p.kg)}` : ''}` : '';
+    return p ? `${fmt.n(p.items, 3)} ${C.packWord(p.type)}${p.even ? ` × ${fmt.kg(p.kg)}` : ''}` : '';
+  }
+  /** Phiếu Đo mức bằng đếm bao jumbo: "3 bao × 1.000 kg + 250 kg bao dở", "0 bao"; phiếu khác → ''. */
+  function txBagsText(x) {
+    const b = C.txBags(x);
+    if (!b) return '';
+    const bits = [];
+    if (b.n > 0) bits.push(`${fmt.n(b.n, 0)} bao × ${fmt.kg(b.kg)}`);
+    if (b.rest > 0) bits.push(`${fmt.kg(b.rest)} bao dở`);
+    return bits.join(' + ') || '0 bao';
   }
   function tankOptions(selected, { all = false, allLabel = 'Tất cả bồn', onlyValid = false } = {}) {
     const st = KN.store;
@@ -666,7 +678,7 @@
 
   KN.ui = {
     html, raw, esc, icon, injectIcons, badge, meter, txChip, txLabel, empty, TONE_FILL, BRAND, plantName,
-    toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText, packText, txPackText,
+    toInputDT, toInputDate, fromInputDT, RANGES, resolveRange, rangeNow, rangeControls, bindRange, alertText, packText, txPackText, txBagsText,
     sortTh, toggleSort, sortBy, sortNote, sortText, tankPicker, tankHead, tankHeadSlot, refreshTankHead, useSwitch, useKnob, tankName, listText, tankFile, tankOptions, modal, confirmBox, toast, clearToasts, showTip, hideTip,
     downloadText, debounce, stamp, readNum, exportXlsx, pad, keepFocus,
   };

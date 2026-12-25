@@ -83,6 +83,9 @@
     '75m3': { label: '75m3', m3: 75, img: 'bon-75m3.webp' },
     tote: { label: 'Tote', m3: 1, img: 'tote.webp' },
     phuy: { label: 'Phuy', m3: 0.2, img: 'phuy.webp' },
+    // Bao jumbo (hàng để nguyên trong bao lớn, yêu cầu 25/12/2026): không có thể tích chuẩn — xưởng tự nhập thể tích (m³) khi thêm
+    // bồn, chọn hình Jumbo không tự điền số. Đo mức bằng đếm bao (bagMass). pic: hình vẽ cỡ như 1 m³ (tote), chỉ để hiển thị.
+    jumbo: { label: 'Jumbo', m3: 0, pic: 1, img: 'jumbo.webp' },
   };
   const SIZE_KEY = /^(\d{1,4}(?:\.\d{1,2})?)m3$/;
 
@@ -110,13 +113,13 @@
    * Loại bồn sau khi sửa thể tích của bồn loại key thành V (m³):
    *   V là số tròn khác cỡ đang có (7m3 → 10) là đổi sang cỡ đó ("10m3"; trùng cỡ có sẵn thì thành loại có sẵn);
    *   V là số lẻ lệch không quá 15% (6m3 → 6,65) là thể tích đo thật của chính bồn đó nên giữ loại; lệch hơn thì theo V.
-   * Tote và phuy giữ loại dù sửa thể tích.
+   * Tote, phuy và jumbo giữ loại dù sửa thể tích.
    */
   function modelForVolume(key, V) {
     const cur = modelInfo(key);
     if (!(V > 0)) return cur ? key : '';
     if (!cur) return sizeModel(V);
-    if (key === 'tote' || key === 'phuy' || V === cur.m3) return key;
+    if (key === 'tote' || key === 'phuy' || key === 'jumbo' || V === cur.m3) return key;
     const whole = Math.abs(V - Math.round(V)) < 1e-9;
     return !whole && Math.abs(V - cur.m3) <= cur.m3 * 0.15 ? key : sizeModel(V);
   }
@@ -186,8 +189,8 @@
   const tankRef = (t) => (t && t.partName ? `${t.code} (${t.partName})` : String((t && t.code) || ''));
 
   /**
-   * Loại của bồn (ô "Loại"): Lỏng, Bột, Tote, Phuy — để biết bồn chứa gì / là bồn gì và lọc trên Màn hình giám sát.
-   * Chưa chọn thì tự theo hình bồn và nhóm: hình tote → Tote, hình phuy → Phuy, nhóm chất rắn → Bột,
+   * Loại của bồn (ô "Loại"): Lỏng, Bột, Tote, Phuy, Jumbo — để biết bồn chứa gì / là bồn gì và lọc trên Màn hình giám sát.
+   * Chưa chọn thì tự theo hình bồn và nhóm: hình tote → Tote, hình phuy → Phuy, hình jumbo → Jumbo, nhóm chất rắn → Bột,
    * còn lại → Lỏng. Chọn khác mặc định thì lưu ở trường kind (cột extra).
    */
   const TANK_KINDS = {
@@ -195,17 +198,21 @@
     powder: { label: 'Bột' },
     tote: { label: 'Tote' },
     drum: { label: 'Phuy' },
+    jumbo: { label: 'Jumbo' },
   };
   function defaultKind(t) {
     const ms = tankModels(t);
     if (ms.includes('tote')) return 'tote';
     if (ms.includes('phuy')) return 'drum';
+    if (ms.includes('jumbo')) return 'jumbo';
     return tankGroup(t) === 'solid' ? 'powder' : 'liquid';
   }
-  /** Loại của 1 bồn: 'liquid' | 'powder' | 'tote' | 'drum'. */
+  /** Loại của 1 bồn: 'liquid' | 'powder' | 'tote' | 'drum' | 'jumbo'. */
   function tankKind(t) {
     return t && Object.prototype.hasOwnProperty.call(TANK_KINDS, t.kind) ? t.kind : defaultKind(t);
   }
+  /** Bồn đo mức bằng đếm bao jumbo (không dùng bảng đo): hình bồn Jumbo, hoặc ô Loại chọn Jumbo. */
+  const bagTank = (t) => !!t && (tankModels(t).includes('jumbo') || tankKind(t) === 'jumbo');
 
   /**
    * Bồn đang dùng hay không (nút gạt xanh ✓ / đỏ ✕) — cho mọi mã bồn, kể cả tote và phuy. Chỉ lưu khi tắt:
@@ -491,19 +498,25 @@
   }
 
   /* ------------------------------------------------------------------ *
-   *  QUY CÁCH NẠP — VD bồn 101: 1 phuy = 200 kg; hàng về bằng tote: 1 tote = 1.000 kg. Không tính theo pallet (xưởng bỏ).
+   *  QUY CÁCH NẠP — VD bồn 101: 1 phuy = 200 kg; hàng về bằng tote: 1 tote = 1.000 kg; hàng về bằng bao jumbo (25/12/2026):
+   *  1 bao jumbo = số kg xưởng nhập. Không tính theo pallet (xưởng bỏ).
    *  Khai báo theo mã bồn (dùng chung cho mọi bồn của mã), lưu ở cột extra: pack = { type, kg }
-   *    type  'phuy' | 'tote' — hàng về bằng phuy hay tote
-   *    kg    khối lượng mỗi phuy / tote (kg)
+   *    type  'phuy' | 'tote' | 'jumbo' — hàng về bằng phuy, tote hay bao jumbo
+   *    kg    khối lượng mỗi phuy / tote / bao jumbo (kg)
    *  Phiếu Nạp của bồn đã khai báo có ô "Số phuy" (tote) cạnh ô số lượng: chọn số phuy thì số kg tự điền = số phuy × kg, gõ kg thì
    *  số phuy tự hiện (packCount). Phiếu ghi như mọi phiếu (qtyKg là số kg thật, unit = 'kg' | 't' | 'L') và thêm số phuy đã chọn ở
    *  input = { mode: 'pack', n, type, kg } — chép quy cách lúc nạp nên đổi quy cách sau này không đổi phiếu cũ.
    * ------------------------------------------------------------------ */
+  // label: tên ở nút chọn · word: tên trong câu ("Số phuy", "3 bao jumbo") · kg: số hay gặp điền sẵn khi chọn (bao jumbo: không có,
+  // xưởng tự nhập)
   const PACK_TYPES = {
-    phuy: { label: 'Phuy', kg: 200 },
-    tote: { label: 'Tote', kg: 1000 },
+    phuy: { label: 'Phuy', word: 'phuy', kg: 200 },
+    tote: { label: 'Tote', word: 'tote', kg: 1000 },
+    jumbo: { label: 'Bao jumbo', word: 'bao jumbo', kg: 0 },
   };
-  const PACK_MAX_KG = 100000; // một phuy / tote nặng tối đa (kg)
+  /** Tên loại quy cách viết trong câu: 'phuy', 'tote', 'bao jumbo'. */
+  const packWord = (type) => (Object.prototype.hasOwnProperty.call(PACK_TYPES, type) ? PACK_TYPES[type].word : String(type || ''));
+  const PACK_MAX_KG = 100000; // một phuy / tote / bao jumbo nặng tối đa (kg)
   const kg3 = (v) => Math.round(v * 1000) / 1000;
   /** Quy cách đã lưu hoặc vừa nhập → { type, kg } chuẩn; không có / sai → null. */
   function packNorm(p) {
@@ -542,6 +555,26 @@
   function packFit(t, kg) {
     const p = packOf(t);
     return p && kg >= 0 ? { ...p, items: Math.floor(kg / p.kg + 1e-9) } : null;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  ĐO MỨC BẰNG ĐẾM BAO JUMBO (yêu cầu 25/12/2026) — hàng để nguyên trong bao jumbo (bồn loại Jumbo, bagTank):
+   *    khối lượng (kg) = số bao nguyên × kg mỗi bao + số kg còn trong bao đang dùng dở
+   *  kg mỗi bao: quy cách nạp "bao jumbo" của bồn, chưa khai báo thì xưởng nhập ở phiếu (lưu luôn vào quy cách nạp nếu muốn).
+   *  Phiếu ghi như mọi phiếu đo (measuredKg; thể tích = kg ÷ tỉ trọng của bồn) và input = { mode: 'bags', n, kg, rest }.
+   * ------------------------------------------------------------------ */
+  /** n bao nguyên × kg mỗi bao + rest kg bao dở → kg (3 số lẻ); số sai (n không phải số nguyên ≥ 0, có bao mà thiếu kg) → NaN. */
+  function bagMass(n, kg, rest) {
+    const N = num(n, NaN), K = num(kg, NaN), R = rest === '' || rest == null ? 0 : num(rest, NaN);
+    if (!(N >= 0) || !Number.isInteger(N) || !(R >= 0) || (N > 0 && !(K > 0))) return NaN;
+    return kg3(N * (N > 0 ? K : 0) + R);
+  }
+  /** Phiếu đo bằng đếm bao → { n, kg, rest, totalKg }; phiếu khác → null. */
+  function txBags(x) {
+    const i = x && x.type === 'measure' ? x.input : null;
+    if (!i || i.mode !== 'bags') return null;
+    const n = num(i.n, NaN), kg = num(i.kg, 0), rest = num(i.rest, 0);
+    return n >= 0 ? { n, kg, rest, totalKg: kg3(n * kg + rest) } : null;
   }
 
   /** Độ sâu phần đáy (mm) của bồn trụ đứng. */
@@ -1214,8 +1247,8 @@
   return {
     PI, MM3_PER_L, num, clamp,
     SHAPES, HEAD_TYPES, BOTTOM_TYPES, TX_TYPES, STATUS, ATTENTION, TANK_MODELS, modelInfo, sizeModel, modelForVolume, pictureRatio, tankModels, tankModelText,
-    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, tankActive, NEAR_EMPTY_PCT, alertOf,
-    PACK_TYPES, packNorm, packOf, packWhole, packNear, packCount, txPack, packFit,
+    TANK_GROUPS, PASTI_LABELS, tankGroup, inGroup, tankLabel, tankRef, TANK_KINDS, defaultKind, tankKind, bagTank, tankActive, NEAR_EMPTY_PCT, alertOf,
+    PACK_TYPES, packWord, packNorm, packOf, packWhole, packNear, packCount, txPack, packFit, bagMass, txBags,
     sizeName, tankParts, withParts, unitId, parseUnitId, tankUnits, resizeTank, withUnit, addUnit, removeUnit, txSplitter, slipKeeper,
     tankHeight, heightKnown,
     segmentArea, vBottomDepth, normalizeTable, interp, interpInverse, bisect, geometry,

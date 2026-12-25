@@ -297,6 +297,7 @@
     '75m3': { src: 'bon-75m3.webp', w: 950, liquid: [561.5, 138, 124, 943], blank: 'bon-75m3-trong.webp', num: [291, 320, 140] },
     tote: { src: 'tote.webp', w: 1294, liquid: [826.5, 223.5, 133, 931.5] },
     phuy: { src: 'phuy.webp', w: 986, liquid: [697.5, 122.5, 130, 1135.5] },
+    jumbo: { src: 'jumbo.webp', w: 1336, liquid: [897, 250.5, 156, 943] },
   };
   const PIC_WIDEST = PICS['75m3'].w / PIC_H; // hình to nhất: rộng ÷ cao
   /**
@@ -304,7 +305,8 @@
    * loại, như số vẽ sẵn trong ảnh (bồn "2m3" in "2 m³" dù thật là 2,1 m³); tote, phuy không có. ratio: cỡ hình theo thể tích.
    */
   function picOf(model) {
-    const { m3 } = C.modelInfo(model);
+    const info = C.modelInfo(model);
+    const m3 = info.pic || info.m3; // jumbo: không có thể tích chuẩn, vẽ cỡ như tote
     const own = PICS[model];
     const near = m3 < 3.5 ? '2m3' : m3 < 10 ? '6m3' : m3 < 17 ? '14m3' : m3 < 26.5 ? '20m3' : m3 < 42 ? '35m3' : m3 < 61 ? '50m3' : '75m3';
     const pic = own || PICS[near];

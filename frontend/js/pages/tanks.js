@@ -565,7 +565,9 @@
     } else if (x.type === 'adjust') {
       if (x.reason) bits.push(x.reason);
     } else if (x.type === 'measure') {
-      if (x.heightMm != null) bits.push('Cao ' + fmt.mm(x.heightMm));
+      const bags = KN.ui.txBagsText(x); // đếm bao jumbo, VD "3 bao × 1.000 kg + 250 kg bao dở"
+      if (bags) bits.push('Đếm bao: ' + bags);
+      else if (x.heightMm != null) bits.push('Cao ' + fmt.mm(x.heightMm));
       if (r && r.opening) bits.push('Tồn đầu kỳ');
       else if (r && r.before > 0) bits.push(`Chênh lệch ${fmt.signed((r.variance / r.before) * 100, '%', 2)}`);
     }
